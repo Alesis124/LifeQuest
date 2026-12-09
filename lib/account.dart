@@ -1,4 +1,5 @@
 import 'api.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'avatar.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:flutter/services.dart';
@@ -8,6 +9,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 export 'api.dart';
+
+const lifeQuestLogoSvg = '''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><path d="M32 3L58 17V46L32 61L6 46V17Z" fill="#9580ed" fill-opacity="0.13333" stroke="#9580ed" stroke-width="2"/><path d="M35 10L17 35H31L28 54L48 26H34Z" fill="#9580ed"/></svg>''';
 
 class AccountGate extends StatelessWidget {
  final Widget Function(User) home;
@@ -47,18 +50,20 @@ class _WelcomeProfileState extends State<WelcomeProfile>{
  @override void initState(){super.initState();display=TextEditingController(text:widget.user.displayName??'');}
  @override void dispose(){username.dispose();display.dispose();super.dispose();}
  Future<void> save()async{
-  final name=username.text.trim(); final problem=usernameError(name);
+  final name=username.text.trim().replaceFirst(RegExp(r'^@'),''); final problem=usernameError(name);
   if(problem!=null){setState(()=>error=problem);return;}
   setState((){busy=true;error=null;});
+  var stage='Firebase display name';
   try{
    if(display.text.trim().isNotEmpty && display.text.trim()!=widget.user.displayName){await widget.user.updateDisplayName(display.text.trim());}
+   stage='PUT /profile';
    await api('/profile',method:'PUT',body:{'name':name});
    if(mounted)widget.onDone();
-  }catch(e){if(mounted)setState(()=>error=apiErrorMessage(e));}
+  }catch(e){debugPrint('LifeQuest onboarding failed at $stage: ${apiDiagnostic(e)}');if(mounted)setState(()=>error=apiErrorMessage(e));}
   finally{if(mounted)setState(()=>busy=false);}
  }
  @override Widget build(BuildContext context)=>Scaffold(body:SafeArea(child:Center(child:SingleChildScrollView(padding:const EdgeInsets.all(24),child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:440),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-  Text('lifequest.',textAlign:TextAlign.center,style:Theme.of(context).textTheme.headlineMedium),const SizedBox(height:32),Text('Comienza tu aventura',textAlign:TextAlign.center,style:Theme.of(context).textTheme.headlineSmall),const SizedBox(height:12),const Text('Elige cómo te encontrarán tus amigos.',textAlign:TextAlign.center),const SizedBox(height:24),const ProfilePhoto(editable:true),const SizedBox(height:24),TextField(controller:display,enabled:!busy,maxLength:64,decoration:const InputDecoration(labelText:'Nombre de tu cuenta (opcional)')),const SizedBox(height:16),TextField(controller:username,enabled:!busy,maxLength:32,autocorrect:false,decoration:const InputDecoration(labelText:'Nombre de usuario único',prefixText:'@',helperText:'Será visible en la clasificación.')),const SizedBox(height:16),if(error!=null)...[Text(error!,style:TextStyle(color:Theme.of(context).colorScheme.error)),const SizedBox(height:12)],FilledButton(onPressed:busy?null:save,child:const Text('Comenzar mi aventura')),const SizedBox(height:12),TextButton(onPressed:busy?null:()=>FirebaseAuth.instance.signOut(),child:const Text('Cerrar sesión')),if(busy)const LinearProgressIndicator()
+  Center(child:SvgPicture.string(lifeQuestLogoSvg,width:64,height:64)),const SizedBox(height:12),Text('lifequest.',textAlign:TextAlign.center,style:Theme.of(context).textTheme.headlineMedium),const SizedBox(height:32),Text('Comienza tu aventura',textAlign:TextAlign.center,style:Theme.of(context).textTheme.headlineSmall),const SizedBox(height:12),const Text('Elige cómo te encontrarán tus amigos.',textAlign:TextAlign.center),const SizedBox(height:24),const ProfilePhoto(editable:true),const SizedBox(height:24),TextField(controller:display,enabled:!busy,maxLength:64,decoration:const InputDecoration(labelText:'Nombre de tu cuenta (opcional)')),const SizedBox(height:16),TextField(controller:username,enabled:!busy,maxLength:32,autocorrect:false,decoration:const InputDecoration(labelText:'Nombre de usuario único',prefixText:'@',helperText:'Será visible en la clasificación.')),const SizedBox(height:16),if(error!=null)...[Text(error!,style:TextStyle(color:Theme.of(context).colorScheme.error)),const SizedBox(height:12)],FilledButton(onPressed:busy?null:save,child:const Text('Comenzar mi aventura')),const SizedBox(height:12),TextButton(onPressed:busy?null:()=>FirebaseAuth.instance.signOut(),child:const Text('Cerrar sesión')),if(busy)const LinearProgressIndicator()
  ]))))));
 }
 class LoginPage extends StatefulWidget {const LoginPage({super.key});@override State<LoginPage> createState()=>_LoginPageState();}
@@ -66,7 +71,7 @@ class _LoginPageState extends State<LoginPage>{final email=TextEditingController
  @override void dispose(){email.dispose();password.dispose();super.dispose();}
  Future<void> run(Future<void> Function() action)async{setState((){busy=true;error='';});try{await action();}catch(e){if(mounted)setState(()=>error=e.toString());}finally{if(mounted)setState(()=>busy=false);}}
  Future<void> google()async{if(kIsWeb){await FirebaseAuth.instance.signInWithPopup(GoogleAuthProvider());}else if(defaultTargetPlatform==TargetPlatform.android||defaultTargetPlatform==TargetPlatform.iOS||defaultTargetPlatform==TargetPlatform.macOS){final account=await GoogleSignIn().signIn();if(account==null)return;final a=await account.authentication;await FirebaseAuth.instance.signInWithCredential(GoogleAuthProvider.credential(accessToken:a.accessToken,idToken:a.idToken));}else{throw Exception('Usa correo o la versión web para Google en este escritorio.');}}
- @override Widget build(BuildContext context)=>Scaffold(body:Center(child:SingleChildScrollView(padding:const EdgeInsets.all(24),child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:420),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[const Icon(Icons.bolt,size:64,color:Color(0xffad94ff)),Text('lifequest.',textAlign:TextAlign.center,style:Theme.of(context).textTheme.displaySmall),const SizedBox(height:32),TextField(controller:email,keyboardType:TextInputType.emailAddress,decoration:const InputDecoration(labelText:'Correo electrónico')),const SizedBox(height:16),TextField(controller:password,obscureText:true,decoration:const InputDecoration(labelText:'Contraseña')),const SizedBox(height:20),FilledButton(onPressed:busy?null:()=>run(()async{if(register){final r=await FirebaseAuth.instance.createUserWithEmailAndPassword(email:email.text.trim(),password:password.text);await r.user?.sendEmailVerification();}else{await FirebaseAuth.instance.signInWithEmailAndPassword(email:email.text.trim(),password:password.text);}}),child:Text(register?'Crear cuenta':'Iniciar sesión')),const SizedBox(height:12),OutlinedButton(onPressed:busy?null:()=>run(google),child:const Text('Continuar con Google')),const SizedBox(height:12),TextButton(onPressed:busy?null:()=>setState(()=>register=!register),child:Text(register?'Ya tengo cuenta':'Crear una cuenta')),TextButton(onPressed:busy?null:()=>run(()async{await FirebaseAuth.instance.sendPasswordResetEmail(email:email.text.trim());if(mounted)setState(()=>error='Correo de recuperación solicitado.');}),child:const Text('Recuperar contraseña')),if(busy)const LinearProgressIndicator(),if(error.isNotEmpty)Text(error)])))));
+ @override Widget build(BuildContext context)=>Scaffold(body:Center(child:SingleChildScrollView(padding:const EdgeInsets.all(24),child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:420),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[Center(child:SvgPicture.string(lifeQuestLogoSvg,width:64,height:64)),Text('lifequest.',textAlign:TextAlign.center,style:Theme.of(context).textTheme.displaySmall),const SizedBox(height:32),TextField(controller:email,keyboardType:TextInputType.emailAddress,decoration:const InputDecoration(labelText:'Correo electrónico')),const SizedBox(height:16),TextField(controller:password,obscureText:true,decoration:const InputDecoration(labelText:'Contraseña')),const SizedBox(height:20),FilledButton(onPressed:busy?null:()=>run(()async{if(register){final r=await FirebaseAuth.instance.createUserWithEmailAndPassword(email:email.text.trim(),password:password.text);await r.user?.sendEmailVerification();}else{await FirebaseAuth.instance.signInWithEmailAndPassword(email:email.text.trim(),password:password.text);}}),child:Text(register?'Crear cuenta':'Iniciar sesión')),const SizedBox(height:12),OutlinedButton(onPressed:busy?null:()=>run(google),child:const Text('Continuar con Google')),const SizedBox(height:12),TextButton(onPressed:busy?null:()=>setState(()=>register=!register),child:Text(register?'Ya tengo cuenta':'Crear una cuenta')),TextButton(onPressed:busy?null:()=>run(()async{await FirebaseAuth.instance.sendPasswordResetEmail(email:email.text.trim());if(mounted)setState(()=>error='Correo de recuperación solicitado.');}),child:const Text('Recuperar contraseña')),if(busy)const LinearProgressIndicator(),if(error.isNotEmpty)Text(error)])))));
 }
 class SocialPage extends StatefulWidget {final Future<void> Function() sync;const SocialPage({super.key,required this.sync});@override State<SocialPage> createState()=>_SocialPageState();}
 class _SocialPageState extends State<SocialPage>{final name=TextEditingController();String period='day',error='';Map<String,dynamic>? profile;List friends=[],ranking=[];bool busy=false;
