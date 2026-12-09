@@ -1,0 +1,29 @@
+name: lifequest
+description: Personal quests and seasonal progression
+publish_to: none
+version: 0.6.0+6
+environment:
+  sdk: '>=3.4.0 <4.0.0'
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_svg: ^2.0.10
+  shared_preferences: ^2.3.2
+  http: ^1.2.2
+  firebase_core: ^3.15.2
+  firebase_auth: ^5.7.0
+  firebase_messaging: ^15.2.10
+  home_widget: ^0.7.0
+  google_sign_in: ^6.3.0
+  flutter_local_notifications: ^18.0.1
+  timezone: ^0.10.0
+  qr_flutter: ^4.1.0
+  image_picker: ^1.1.2
+  image: ^4.3.0
+  share_plus: ^10.1.4
+dev_dependencies:
+  flutter_lints: ^6.0.0
+  flutter_test:
+    sdk: flutter
+flutter:
+  uses-material-design: true

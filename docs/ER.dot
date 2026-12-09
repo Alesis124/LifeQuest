@@ -1,0 +1,16 @@
+digraph ER { graph [rankdir=LR,bgcolor="white",pad=.35,nodesep=.38,ranksep=.9,label="LifeQuest | Modelo entidad-relación lógico y almacenamiento actual",labelloc=t,fontsize=23,fontname="DejaVu Sans"]; node [shape=record,style="rounded,filled",fillcolor="#f1edfc",color="#7163a6",fontname="DejaVu Sans",fontsize=11]; edge [fontname="DejaVu Sans",fontsize=10,color="#64748b",dir=none];
+user [label="{USUARIO / profiles|PK uid (Firebase)|UQ name, code|visible, revision|state: JSON}",fillcolor="#dcd3fb"];
+friend [label="{AMISTAD / links|PK sender, receiver|accepted}"]; user -> friend [label="1 : N (emisor)"]; user -> friend [label="1 : N (receptor)"];
+season [label="{TEMPORADA / seasons|PK id|start, end (exclusivo)|name, closed}"]; result [label="{RESULTADO / season_results|PK/FK season_id, uid|xp, level, rank, friend_position}"]; user -> result [label="1 : N"]; season -> result [label="1 : N"];
+device [label="{DISPOSITIVO / devices|PK token|FK uid|platform}"]; notification [label="{ENVÍO / notifications|PK uid, event_key, token|sent_at}"]; user -> device [label="1 : N"]; device -> notification [label="1 : N lógica"]; user -> notification [label="1 : N"];
+subgraph cluster_json {label="Entidades lógicas dentro de profiles.state (JSON, no tablas SQL)";color="#c5b9e8";style=rounded; node [fillcolor="#f7f5ff"];
+quest [label="{MISIÓN|id, title, category|start, end, frequency, interval|time, deadline, xp|required, medication}"]; recurrence [label="{FILTROS DE RECURRENCIA|weekdays, months, monthDays}"]; item [label="{SUBTAREA|índice, texto}"]; completion [label="{REALIZACIÓN|clave misión@fecha|date, at, xp}"]; move [label="{APLAZAMIENTO|clave misión@fecha|fecha destino}"]; check [label="{CHECK DE SUBTAREA|clave misión@fecha|lista de índices}"]; note [label="{NOTA|texto}"]; pass [label="{PASE|id temporada}"]; badge [label="{INSIGNIA RECLAMADA|temporada, rango, año}"]; cosmetic [label="{ECONOMÍA / PERFIL|spent, frame}"];
+quest -> recurrence [label="1 : 1"];quest -> item [label="1 : N"];quest -> completion [label="1 : N"];quest -> move [label="1 : N"];quest -> check [label="1 : N"];pass -> badge [label="1 : N lógica"];
+}
+user -> quest [label="1 : N",style=dashed];user -> note [label="1 : N",style=dashed];user -> pass [label="1 : N",style=dashed];user -> cosmetic [label="1 : 1",style=dashed];user -> badge [label="1 : N",style=dashed];season -> pass [label="1 : N lógica",style=dashed];
+calendar [label="{GOOGLE CALENDAR (externo)|calendarios seleccionables|lectura y edición por OAuth|sin persistencia en servidor}",fillcolor="#e2f5ee"];user -> calendar [label="0 : 1 conexión temporal",style=dashed];
+metrics [label="{VISTAS CALCULADAS|XP diaria / semanal / mensual / temporada|nivel permanente y de temporada|racha, monedas, récord|ranking de amistades aceptadas}",fillcolor="#e2f5ee"];completion -> metrics [label="deriva",style=dashed];friend -> metrics [label="filtra",style=dashed];quest -> metrics [label="deriva",style=dashed];
+avatar [label="{AVATAR / avatars|PK/FK uid|avatar_base64 (WebP)|updated_at}"];user -> avatar [label="1 : 0..1"];
+snapshot [label="{SNAPSHOT / snapshots|PK uid, revision|state JSON}"];user -> snapshot [label="1 : N"];
+award [label="{PREMIO / season_awards|PK uid, season_id|rank, year}"];user -> award [label="1 : N"];season -> award [label="1 : N"];
+}

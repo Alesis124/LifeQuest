@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "212375016876",
+    "project_id": "lifequest-alesis",
+    "storage_bucket": "lifequest-alesis.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:212375016876:android:837d01f0a83c0927195609",
+        "android_client_info": {
+          "package_name": "es.alesis.lifequest"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "212375016876-6vpnri56g3ba6rjm8eblvud6m39clg66.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "es.alesis.lifequest",
+            "certificate_hash": "b991de3a750f6ae44db344d790585fdf81281e75"
+          }
+        },
+        {
+          "client_id": "212375016876-3hdi7q773p6bk9v52v274c6ojhg7otge.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDff3x80Wzo4IrxOZLYB0zNJBUSmHBLFcc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "212375016876-3hdi7q773p6bk9v52v274c6ojhg7otge.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
