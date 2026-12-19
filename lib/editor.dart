@@ -1,0 +1,403 @@
+import 'package:material_ui/material_ui.dart';
+import 'model.dart';
+
+class QuestEditor extends StatefulWidget {
+  final DateTime date;
+  final Quest? existing, suggestion;
+  const QuestEditor({
+    super.key,
+    required this.date,
+    this.existing,
+    this.suggestion,
+  });
+  @override
+  State<QuestEditor> createState() => _QuestEditorState();
+}
+
+class _QuestEditorState extends State<QuestEditor> {
+  late final TextEditingController title,
+      start,
+      end,
+      time,
+      deadline,
+      items,
+      interval;
+  late String frequency;
+  late int xp;
+  late bool required, medication;
+  late List<int> days, months, dates;
+  String? error;
+  @override
+  void initState() {
+    super.initState();
+    final q = widget.existing ?? widget.suggestion;
+    title = TextEditingController(text: q?.title ?? '');
+    start = TextEditingController(text: q?.start ?? dayKey(widget.date));
+    end = TextEditingController(text: q?.end ?? '');
+    time = TextEditingController(text: q?.time ?? '');
+    deadline = TextEditingController(text: q?.deadline ?? '');
+    items = TextEditingController(text: q?.items.join('\n') ?? '');
+    interval = TextEditingController(text: '${q?.interval ?? 1}');
+    frequency = q?.frequency ?? 'once';
+    xp = q?.xp ?? 25;
+    required = q?.required ?? true;
+    medication = q?.medication ?? false;
+    days = [...?q?.weekdays];
+    months = [...?q?.months];
+    dates = [...?q?.monthDays];
+  }
+
+  @override
+  void dispose() {
+    for (final c in [title, start, end, time, deadline, items, interval])
+      c.dispose();
+    super.dispose();
+  }
+
+  Widget field(TextEditingController c, String label, {int lines = 1}) =>
+      Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: TextField(
+          controller: c,
+          maxLines: lines,
+          decoration: InputDecoration(
+            labelText: label,
+            border: const OutlineInputBorder(),
+          ),
+        ),
+      );
+  Widget chips(List<int> values, List<int> selected, List<String> names) =>
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (var i = 0; i < values.length; i++)
+            FilterChip(
+              label: Text(names[i]),
+              selected: selected.contains(values[i]),
+              onSelected: (v) => setState(
+                () => v ? selected.add(values[i]) : selected.remove(values[i]),
+              ),
+            ),
+        ],
+      );
+  void save() {
+    bool validDate(String s) {
+      final d = DateTime.tryParse(s);
+      return d != null && dayKey(d) == s;
+    }
+
+    bool validTime(String s) =>
+        s.isEmpty || RegExp(r'^([01]\d|2[0-3]):[0-5]\d$').hasMatch(s);
+    if (title.text.trim().isEmpty) {
+      setState(() => error = 'Escribe el nombre de la tarea.');
+      return;
+    }
+    if (time.text.isNotEmpty &&
+        deadline.text.isNotEmpty &&
+        deadline.text.compareTo(time.text) < 0) {
+      setState(() => error = 'La hora límite debe ser posterior al inicio.');
+      return;
+    }
+    if (frequency != 'once' &&
+        months.isNotEmpty &&
+        dates.isNotEmpty &&
+        !months.any(
+          (m) => dates.any((day) => DateTime(2024, m, day).month == m),
+        )) {
+      setState(() => error = 'Ese día no existe en los meses elegidos.');
+      return;
+    }
+    if (title.text.trim().length > 512 ||
+        !validDate(start.text) ||
+        (end.text.isNotEmpty &&
+            (!validDate(end.text) || end.text.compareTo(start.text) < 0)) ||
+        !validTime(time.text) ||
+        !validTime(deadline.text) ||
+        frequency == "interval" &&
+            ((int.tryParse(interval.text) ?? 0) < 1 ||
+                (int.tryParse(interval.text) ?? 0) > 1000000)) {
+      setState(
+        () => error =
+            'Comprueba nombre, fechas AAAA-MM-DD, horas HH:mm e intervalo.',
+      );
+      return;
+    }
+    Navigator.pop(
+      context,
+      Quest(
+        id:
+            widget.existing?.id ??
+            DateTime.now().microsecondsSinceEpoch.toString(),
+        title: title.text.trim(),
+        category: widget.existing?.category ?? 'Personal',
+        start: start.text,
+        end: end.text,
+        time: time.text,
+        deadline: deadline.text,
+        frequency: frequency,
+        weekdays: days,
+        months: months,
+        monthDays: dates,
+        interval: frequency == "interval" ? int.parse(interval.text) : 1,
+        xp: medication ? 10 : xp,
+        required: required,
+        medication: medication,
+        items: items.text
+            .split('\n')
+            .map((e) => e.trim())
+            .where((e) => e.isNotEmpty)
+            .toList(),
+      ),
+    );
+  }
+
+  String get dateLabel {
+    final d = DateTime.tryParse(start.text);
+    if (d == null) return 'Elegir fecha';
+    if (dayKey(d) == dayKey(DateTime.now())) return 'Hoy';
+    final now = DateTime.now();
+    if (dayKey(d) == dayKey(DateTime(now.year, now.month, now.day + 1)))
+      return 'Mañana';
+    return '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
+  }
+
+  Future<void> pickDate(TextEditingController c) async {
+    final min = DateTime(1900), max = DateTime(2200);
+    final current =
+        DateTime.tryParse(c.text) ??
+        DateTime.tryParse(start.text) ??
+        widget.date;
+    final initial = current.isBefore(min)
+        ? min
+        : current.isAfter(max)
+        ? max
+        : current;
+    final d = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: min,
+      lastDate: max,
+    );
+    if (d != null && mounted)
+      setState(() {
+        c.text = dayKey(d);
+        error = null;
+      });
+  }
+
+  Future<void> pickTime(TextEditingController c) async {
+    final p = c.text.split(':');
+    final initial = p.length == 2
+        ? TimeOfDay(
+            hour: int.tryParse(p[0]) ?? 9,
+            minute: int.tryParse(p[1]) ?? 0,
+          )
+        : TimeOfDay.now();
+    final t = await showTimePicker(context: context, initialTime: initial);
+    if (t != null && mounted)
+      setState(() {
+        c.text =
+            '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+        error = null;
+      });
+  }
+
+  Widget pickerRow(
+    String label,
+    TextEditingController c,
+    VoidCallback pick,
+    IconData icon,
+  ) => Row(
+    children: [
+      Expanded(
+        child: OutlinedButton.icon(
+          onPressed: pick,
+          icon: Icon(icon),
+          label: Text(c.text.isEmpty ? label : '$label: ${c.text}'),
+        ),
+      ),
+      if (c.text.isNotEmpty)
+        IconButton(
+          tooltip: 'Quitar $label',
+          onPressed: () => setState(() => c.clear()),
+          icon: const Icon(Icons.close),
+        ),
+    ],
+  );
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    insetPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 24),
+    title: Text(widget.existing == null ? 'Nueva tarea' : 'Editar tarea'),
+    content: SizedBox(
+      width: 460,
+      child: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: title,
+              autofocus: widget.existing == null,
+              textCapitalization: TextCapitalization.sentences,
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) => save(),
+              decoration: const InputDecoration(
+                labelText: '¿Qué tienes que hacer?',
+                hintText: 'Ej. Comprar pan',
+              ),
+            ),
+            const SizedBox(height: 16),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: () => pickDate(start),
+                  icon: const Icon(Icons.calendar_today_outlined),
+                  label: Text(dateLabel),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () => pickTime(time),
+                  icon: const Icon(Icons.schedule),
+                  label: Text(time.text.isEmpty ? 'Sin hora' : time.text),
+                ),
+                if (time.text.isNotEmpty)
+                  IconButton(
+                    tooltip: 'Quitar hora',
+                    onPressed: () => setState(() => time.clear()),
+                    icon: const Icon(Icons.close),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              childrenPadding: const EdgeInsets.only(bottom: 12),
+              initiallyExpanded:
+                  widget.existing != null ||
+                  widget.suggestion?.frequency == "repeat",
+              title: const Text('Más opciones'),
+              subtitle: const Text('Repetición, XP, subtareas y límites'),
+              children: [
+                DropdownButtonFormField<String>(
+                  isExpanded: true,
+                  initialValue: frequency,
+                  decoration: const InputDecoration(labelText: 'Repetir'),
+                  items: const [
+                    DropdownMenuItem(value: 'once', child: Text('No repetir')),
+                    DropdownMenuItem(
+                      value: 'repeat',
+                      child: Text('Personalizar días'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'interval',
+                      child: Text('Cada N días'),
+                    ),
+                  ],
+                  onChanged: (v) => setState(() => frequency = v!),
+                ),
+                const SizedBox(height: 12),
+                if (frequency != 'once') ...[
+                  if (frequency == 'interval')
+                    field(interval, 'Intervalo en días'),
+                  const Text('Días de semana (vacío = todos)'),
+                  chips(List.generate(7, (i) => i + 1), days, [
+                    'L',
+                    'M',
+                    'X',
+                    'J',
+                    'V',
+                    'S',
+                    'D',
+                  ]),
+                  const SizedBox(height: 12),
+                  const Text('Meses (vacío = todos)'),
+                  chips(List.generate(12, (i) => i + 1), months, [
+                    'Ene',
+                    'Feb',
+                    'Mar',
+                    'Abr',
+                    'May',
+                    'Jun',
+                    'Jul',
+                    'Ago',
+                    'Sep',
+                    'Oct',
+                    'Nov',
+                    'Dic',
+                  ]),
+                  const SizedBox(height: 12),
+                  const Text('Días del mes (vacío = todos)'),
+                  chips(
+                    List.generate(31, (i) => i + 1),
+                    dates,
+                    List.generate(31, (i) => '${i + 1}'),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                pickerRow(
+                  'Fecha de fin',
+                  end,
+                  () => pickDate(end),
+                  Icons.event_outlined,
+                ),
+                const SizedBox(height: 12),
+                pickerRow(
+                  'Hora límite',
+                  deadline,
+                  () => pickTime(deadline),
+                  Icons.schedule,
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Cuenta para la racha'),
+                  value: required,
+                  onChanged: (v) => setState(() => required = v),
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Registro de medicación'),
+                  value: medication,
+                  onChanged: (v) => setState(() => medication = v),
+                ),
+                if (!medication)
+                  DropdownButtonFormField<int>(
+                    isExpanded: true,
+                    initialValue: xp,
+                    decoration: const InputDecoration(labelText: 'Experiencia'),
+                    items: [
+                      for (final x in {10, 25, 50, 100, xp})
+                        DropdownMenuItem(value: x, child: Text('$x XP')),
+                    ],
+                    onChanged: (v) => setState(() => xp = v!),
+                  ),
+                field(items, 'Subtareas: una por línea', lines: 3),
+              ],
+            ),
+            if (error != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  error!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ),
+          ],
+        ),
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Cancelar'),
+      ),
+      FilledButton(
+        onPressed: save,
+        child: Text(
+          widget.existing == null ? 'Crear tarea' : 'Guardar cambios',
+        ),
+      ),
+    ],
+  );
+}

@@ -1,53 +1,1484 @@
-import 'avatar.dart';
 import 'dart:async';
+import 'package:flutter/foundation.dart' as platform;
 import 'dart:convert';
-import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'model.dart';
-import 'account.dart';
-import 'extras.dart';
-import 'firebase_options.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:share_plus/share_plus.dart';
+import 'firebase_options.dart';
+import 'account.dart';
+import 'model.dart';
+import 'editor.dart';
+import 'extras.dart';
+import 'cache.dart';
 import 'vector.dart';
+import 'avatar.dart';
 import 'dashboard.dart';
+import 'style.dart';
 import 'cosmetics.dart';
 import 'reminders.dart';
 import 'integrations.dart';
+import 'lifequest_ai_page.dart';
+import 'phone.dart';
+import 'model_install.dart';
+import 'note_data.dart';
+import 'notes.dart';
+import 'device_calendar.dart';
+export 'editor.dart';
 
-void main() async {WidgetsFlutterBinding.ensureInitialized();await Firebase.initializeApp(options:DefaultFirebaseOptions.currentPlatform);final prefs=await SharedPreferences.getInstance();runApp(LifeQuest(prefs));}
-class LifeQuest extends StatelessWidget {final SharedPreferences prefs;const LifeQuest(this.prefs,{super.key});@override Widget build(BuildContext context)=>MaterialApp(title:'LifeQuest',debugShowCheckedModeBanner:false,theme:ThemeData(useMaterial3:true,brightness:Brightness.dark,colorScheme:ColorScheme.fromSeed(seedColor:const Color(0xff9f85f7),brightness:Brightness.dark),scaffoldBackgroundColor:const Color(0xff11121b),fontFamily:null,navigationBarTheme:const NavigationBarThemeData(labelTextStyle:WidgetStatePropertyAll(TextStyle(fontSize:10,fontWeight:FontWeight.w500))),filledButtonTheme:FilledButtonThemeData(style:FilledButton.styleFrom(minimumSize:const Size(0,48))),outlinedButtonTheme:OutlinedButtonThemeData(style:OutlinedButton.styleFrom(minimumSize:const Size(0,48))),inputDecorationTheme:const InputDecorationTheme(border:OutlineInputBorder())),home:AccountGate(home:(u)=>Home(prefs,uid:u.uid)));}
-class Home extends StatefulWidget {final SharedPreferences prefs;final String uid;const Home(this.prefs,{super.key,required this.uid});@override State<Home> createState()=>_HomeState();}
-class _HomeState extends State<Home>{late Game g;int tab=0;DateTime selected=DateTime.now();Timer? timer;bool dirty=false,syncing=false;int revision=0;String syncStatus="Sin conectar";final labels=['Hoy','Agenda','Notas','Temporada','Clasificación','Perfil'];final icons=[Icons.dashboard_outlined,Icons.calendar_month_outlined,Icons.edit_note,Icons.shield_outlined,Icons.people_outline,Icons.person_outline];
- @override void initState(){super.initState();try{g=Game.decode(widget.prefs.getString('lifequest-${widget.uid}')??'');}catch(_){g=Game();}dirty=widget.prefs.getBool('dirty-${widget.uid}')??false;revision=widget.prefs.getInt('rev-${widget.uid}')??0;sync();refreshReminders();if(widget.prefs.getBool('push-${widget.uid}')??false){PushService.enable((v){if(mounted)message(v);}).catchError((Object e){debugPrint('$e');});}timer=Timer.periodic(const Duration(minutes:1),(_){if(mounted){setState((){});sync();}});}
- Future<void> refreshReminders()async{try{await QuestWidget.update(g);await Reminders.refresh(g,enabled:widget.prefs.getBool('reminders-${widget.uid}')??false);}catch(e){debugPrint('Reminder error: $e');}}
- @override void dispose(){timer?.cancel();super.dispose();}
- void change(VoidCallback f){if(syncing){message('Sincronización en curso; vuelve a intentarlo.');return;}setState(f);refreshReminders();widget.prefs.setString('lifequest-${widget.uid}',g.encode());dirty=true;widget.prefs.setBool('dirty-${widget.uid}',true);}
- Future<void> sync() async {if(syncing||!mounted)return;syncing=true;try{final remote=await api('/state');if(!mounted)return;final rev=remote['revision'] as int;if(dirty){final snapshot=g.encode();final r=await api('/state',method:'PUT',body:{'revision':revision,'state':jsonDecode(snapshot)});if(!mounted)return;revision=r['revision'];dirty=g.encode()!=snapshot;if(!dirty&&r['state']!=null){g=Game.decode(jsonEncode(r['state']));await widget.prefs.setString('lifequest-${widget.uid}',g.encode());refreshReminders();}else if(dirty&&rev!=revision-1){syncStatus='Cambios simultáneos: revisa antes de sincronizar';return;}}else if(rev!=revision&&remote['state']!=null){setState(()=>g=Game.decode(jsonEncode(remote['state'])));revision=rev;refreshReminders();await widget.prefs.setString('lifequest-${widget.uid}',g.encode());}await widget.prefs.setInt('rev-${widget.uid}',revision);await widget.prefs.setBool('dirty-${widget.uid}',dirty);syncStatus='Sincronizado';}catch(e){syncStatus=apiErrorMessage(e);}finally{syncing=false;if(mounted)setState((){});}}
- void message(String s){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s)));}
- DateTime get now=>DateTime.now();Season get season=>Season.at(now);int get seasonXp=>g.xpBetween(season.start,season.end);int get level=>1+g.xp~/250;int get sl=>1+seasonXp~/250;
- Widget panel(Widget child)=>Card(margin:const EdgeInsets.only(bottom:16),child:Padding(padding:const EdgeInsets.all(18),child:child));
- Widget heading(String s)=>Padding(padding:const EdgeInsets.symmetric(vertical:12),child:Text(s,style:Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight:FontWeight.w700)));
- Future<void> create()async{final q=await showDialog<Quest>(context:context,builder:(_)=>QuestEditor(date:tab==1?selected:now));if(q!=null)change(()=>g.quests.add(q));}
- void complete(Quest q,DateTime d){if(!g.done(q,d)&&q.items.isNotEmpty&&(g.checks[g.key(q,d)]??[]).length<q.items.length){message('Completa primero las subtareas.');return;}if(dayKey(d).compareTo(dayKey(now))>0){message('No puedes completar una misión futura.');return;}final old=g.bestDay;final was=g.done(q,d);change(()=>g.toggle(q,d));if(!was){final xp=g.xpBetween(d,d);message(g.completeDay(d)?'Día completado. Llama encendida.':xp>old&&old>0?'Nuevo récord personal: $xp XP':'+${q.xp} XP');}}
- Widget questTile(Quest q,DateTime d){final key=g.key(q,d);final done=g.done(q,d);final items=g.checks[key]??[];return panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Row(children:[Icon(q.medication?Icons.medication_outlined:Icons.task_alt,color:const Color(0xffb49af7)),const SizedBox(width:12),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(q.title,style:TextStyle(fontSize:16,fontWeight:FontWeight.w600,decoration:done?TextDecoration.lineThrough:null)),Text([q.category,if(q.time.isNotEmpty)q.time,if(q.deadline.isNotEmpty)'Límite ${q.deadline}'].join(' · '),style:Theme.of(context).textTheme.bodySmall)])),Text('+${q.xp} XP'),Checkbox(value:done,onChanged:(_)=>complete(q,d)),PopupMenuButton<String>(onSelected:(v){if(v=='move'){change(()=>g.moved[key]=dayKey(DateTime(d.year,d.month,d.day+1)));}else if(v=='edit'){showDialog<Quest>(context:context,builder:(_)=>QuestEditor(date:d,existing:q)).then((v){if(v!=null&&mounted)change(()=>g.quests[g.quests.indexOf(q)]=v);});}},itemBuilder:(_)=>[const PopupMenuItem(value:'edit',child:Text('Editar rutina')),if(!q.medication&&!done)const PopupMenuItem(value:'move',child:Text('Posponer a mañana'))])]),if(q.items.isNotEmpty)ExpansionTile(title:Text('Lista · ${items.length}/${q.items.length}'),children:[for(var i=0;i<q.items.length;i++)CheckboxListTile(value:items.contains(i),title:Text(q.items[i]),onChanged:(v)=>change((){final list=List<int>.from(items);if(v==true){list.add(i);}else{list.remove(i);}g.checks[key]=list;}))]) ]));}
- Widget quests(DateTime d){final list=g.due(d);return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[heading('Misiones · ${dayKey(d)}'),LinearProgressIndicator(value:list.isEmpty?0:list.where((q)=>g.done(q,d)).length/list.length),const SizedBox(height:12),if(list.isEmpty)panel(const Text('No hay misiones previstas. Crea una con el botón +.')),for(final q in list)questTile(q,d)]);}
- Widget overview()=>panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Tu día, tu misión.',style:Theme.of(context).textTheme.headlineSmall),const SizedBox(height:15),Row(children:[Crest(rank:rankIndex(sl),season:season.id,year:season.year,size:80),const SizedBox(width:16),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Nivel permanente $level',style:Theme.of(context).textTheme.titleLarge),Text('Temporada · Nivel $sl'),const SizedBox(height:8),LinearProgressIndicator(value:(seasonXp%250)/250),Text('$seasonXp XP de temporada')]))]),const SizedBox(height:12),Row(children:[Text('${g.xpBetween(now,now)} XP hoy'),const Spacer(),Text('${g.coins} monedas')]) ]));
- Widget streakCard()=>panel(Row(children:[AnimatedSwitcher(duration:const Duration(milliseconds:450),child:SvgPicture.string(fireSvg(g.completeDay(now)),key:ValueKey(g.completeDay(now)),width:72,height:90)),const SizedBox(width:16),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('${g.streak(now)} días de racha',style:Theme.of(context).textTheme.titleLarge),Text(g.completeDay(now)?'Llama encendida':'Completa tus objetivos obligatorios'),const SizedBox(height:8),Wrap(spacing:8,children:[for(var i=6;i>=0;i--)Icon(Icons.local_fire_department_outlined,color:g.completeDay(DateTime(now.year,now.month,now.day-i))?Colors.deepOrangeAccent:Colors.grey)])]))]));
- Widget today(bool wide)=>DashboardLayout(prefs:widget.prefs,uid:widget.uid,panels:{'Nivel y experiencia':overview(),'Misiones de hoy':quests(now),'Racha':streakCard(),'Concentración':const FocusTimer(),'Récord personal':panel(Text('Mejor día: ${g.bestDay} XP')),'Reto diario':panel(Text(g.completeDay(now)?'Reto completado':'Completa tus objetivos de hoy.')),'Agenda':panel(Text('Misiones de mañana: ${g.due(DateTime(now.year,now.month,now.day+1)).length}'))});
- Widget agenda()=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[CalendarDatePicker(initialDate:selected,firstDate:DateTime(2020),lastDate:DateTime(2100),onDateChanged:(v)=>setState(()=>selected=v)),quests(selected),GoogleAgenda(day:selected)]);
- Widget notes()=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[heading('Notas'),FilledButton.icon(onPressed:()async{final c=TextEditingController();final value=await showDialog<String>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Nueva nota'),content:TextField(controller:c,maxLines:5),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancelar')),FilledButton(onPressed:()=>Navigator.pop(ctx,c.text.trim()),child:const Text('Guardar'))]));c.dispose();if(value!=null&&value.isNotEmpty)change(()=>g.notes.add(value));},icon:const Icon(Icons.add),label:const Text('Nueva nota')),const SizedBox(height:12),if(g.notes.isEmpty)panel(const Column(children:[Icon(Icons.edit_note,size:42),SizedBox(height:12),Text('Tus ideas, en un solo lugar.'),SizedBox(height:6),Text('Crea tu primera nota.',textAlign:TextAlign.center)])),for(var i=0;i<g.notes.length;i++)panel(Row(children:[Expanded(child:Text(g.notes[i])),IconButton(onPressed:()=>change(()=>g.notes.removeAt(i)),icon:const Icon(Icons.delete_outline))]))]);
- Widget seasonPage()=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[heading('${season.id} · ${season.name}'),panel(Column(children:[Crest(rank:rankIndex(sl),season:season.id,year:season.year),Text('${ranks[rankIndex(sl)]} · Nivel $sl'),Text('Hasta ${dayKey(season.end)}'),const SizedBox(height:12),Text('${g.coins} QuestCoins'),const SizedBox(height:8),LinearProgressIndicator(value:(seasonXp%250)/250),const SizedBox(height:6),Text('${seasonXp%250} / 250 XP para el siguiente nivel'),const SizedBox(height:12),FilledButton(onPressed:g.passes.contains(season.id)||g.coins<10?null:()=>change((){g.spent+=10;g.passes.add(season.id);}),child:Text(g.passes.contains(season.id)?'Pase desbloqueado':'Desbloquear pase · 10 monedas'))])),for(var i=0;i<ranks.length;i++)panel(Row(children:[Crest(rank:i,season:season.id,year:season.year,size:54),const SizedBox(width:12),Expanded(child:Text('${ranks[i]} · Nivel ${thresholds[i]}')),if(g.claimed.contains('${season.id}|$i|${season.year}'))const Icon(Icons.check_circle_outline) else TextButton(onPressed:g.passes.contains(season.id)&&sl>=thresholds[i]?()=>change(()=>g.claimed.add('${season.id}|$i|${season.year}')):null,child:const Text('Reclamar'))]))]);
- Widget profile()=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[heading('Perfil'),panel(Column(children:[ProfilePhoto(editable:true,frameColor:g.frame=='default'?const Color(0xff39304f):(g.frame.contains('|')?Color(int.parse(rankColors[int.parse(g.frame.split('|')[1])].replaceFirst('#','0xff'))):const Color(0xffbb8bf2))),Text('Nivel permanente $level',style:Theme.of(context).textTheme.titleLarge),Text('${g.xp} XP históricos'),Cosmetics(game:g,select:(v)=>change(()=>g.frame=v))])),const SeasonHistory(),const SeasonAwards(),heading('Vitrina'),Wrap(spacing:12,runSpacing:12,children:[for(final k in g.claimed) Crest(rank:int.parse(k.split('|')[1]),season:k.split('|')[0],year:k.split('|')[2])]),SwitchListTile(title:const Text('Recordatorios locales'),subtitle:const Text('Android/iOS · zona Europe/Madrid'),value:widget.prefs.getBool('reminders-${widget.uid}')??false,onChanged:Reminders.supported?(v)async{try{if(v)await Reminders.permission();await widget.prefs.setBool('reminders-${widget.uid}',v);await refreshReminders();if(mounted)setState((){});}catch(e){if(mounted)message(e.toString());}}:null),SwitchListTile(title:const Text('Notificaciones push'),value:widget.prefs.getBool('push-${widget.uid}')??false,onChanged:PushService.supported?(v)async{try{if(v){await PushService.enable((v){if(mounted)message(v);});}else{await PushService.disable();}await widget.prefs.setBool('push-${widget.uid}',v);if(mounted)setState((){});}catch(e){if(mounted)message('$e');}}:null),panel(Text(syncStatus)),const SizedBox(height:12),OutlinedButton(onPressed:sync,child:const Text('Sincronizar ahora')),const SizedBox(height:12),OutlinedButton(onPressed:()=>Share.share('Mi racha en LifeQuest: ${g.streak(now)} días · Nivel $level'),child:const Text('Compartir progreso')),const SizedBox(height:12),OutlinedButton(onPressed:()async{try{await Reminders.refresh(g,enabled:false);}catch(_){}if(PushService.supported){try{await PushService.disable();}catch(e){if(mounted)message('No se pudo desactivar push: $e');return;}}await QuestWidget.clear();await FirebaseAuth.instance.signOut();},child:const Text('Cerrar sesión'))]);
- @override Widget build(BuildContext context)=>LayoutBuilder(builder:(context,box){final wide=box.maxWidth>=840;final rail=box.maxWidth>=600;final content=SingleChildScrollView(padding:EdgeInsets.all(wide?32:16),child:Align(alignment:Alignment.topCenter,child:ConstrainedBox(constraints:BoxConstraints(maxWidth:tab==0?1200:tab==2?900:760),child:tab==0?today(wide):tab==1?agenda():tab==2?notes():tab==3?seasonPage():tab==4?SocialPage(sync:sync):profile())));return Scaffold(appBar:AppBar(title:const Text('lifequest.',style:TextStyle(fontWeight:FontWeight.w800,letterSpacing:-1)),actions:[if(tab==0||tab==1)IconButton(onPressed:create,icon:const Icon(Icons.add_circle_outline),tooltip:'Crear misión')]),body:Row(children:[if(rail)NavigationRail(extended:wide,selectedIndex:tab,onDestinationSelected:(i)=>setState(()=>tab=i),destinations:[for(var i=0;i<labels.length;i++)NavigationRailDestination(icon:Icon(icons[i]),label:Text(labels[i]))]),Expanded(child:content)]),bottomNavigationBar:rail?null:NavigationBar(height:72,selectedIndex:tab,onDestinationSelected:(i)=>setState(()=>tab=i),destinations:[for(var i=0;i<labels.length;i++)NavigationDestination(icon:Icon(icons[i]),label:const ['Hoy','Agenda','Notas','Pase','Ranking','Perfil'][i])]));});
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  var local =
+      (!platform.kIsWeb &&
+          platform.defaultTargetPlatform == platform.TargetPlatform.android) ||
+      const bool.fromEnvironment('LOCAL_MODE');
+  try {
+    if (!local) {
+      FirebaseOptions? options;
+      try {
+        options = DefaultFirebaseOptions.currentPlatform;
+      } on UnsupportedError {
+        local = true;
+      }
+      if (!local) await Firebase.initializeApp(options: options);
+    }
+    runApp(LifeQuest(await SharedPreferences.getInstance(), local: local));
+  } catch (e) {
+    runApp(
+      MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: lifeTheme(),
+        home: Scaffold(
+          body: Center(
+            child: Panel(
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(apiErrorMessage(e)),
+                  FilledButton(
+                    onPressed: main,
+                    child: const Text('Reintentar'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
-class QuestEditor extends StatefulWidget{final DateTime date;final Quest? existing;const QuestEditor({super.key,required this.date,this.existing});@override State<QuestEditor> createState()=>_QuestEditorState();}
-class _QuestEditorState extends State<QuestEditor>{late final TextEditingController title,start,end,time,deadline,items,interval;late String frequency;late int xp;late bool required,medication;late List<int> days,months,dates;String? error;
-@override void initState(){super.initState();final q=widget.existing;title=TextEditingController(text:q?.title??'');start=TextEditingController(text:q?.start??dayKey(widget.date));end=TextEditingController(text:q?.end??'');time=TextEditingController(text:q?.time??'');deadline=TextEditingController(text:q?.deadline??'');items=TextEditingController(text:q?.items.join('\n')??'');interval=TextEditingController(text:'${q?.interval??1}');frequency=q?.frequency??'once';xp=q?.xp??25;required=q?.required??true;medication=q?.medication??false;days=[...?q?.weekdays];months=[...?q?.months];dates=[...?q?.monthDays];}
-@override void dispose(){for(final c in [title,start,end,time,deadline,items,interval])c.dispose();super.dispose();}
-Widget field(TextEditingController c,String label,{int lines=1})=>Padding(padding:const EdgeInsets.symmetric(vertical:8),child:TextField(controller:c,maxLines:lines,decoration:InputDecoration(labelText:label,border:const OutlineInputBorder())));
-Widget chips(List<int> values,List<int> selected,List<String> names)=>Wrap(spacing:8,runSpacing:8,children:[for(var i=0;i<values.length;i++)FilterChip(label:Text(names[i]),selected:selected.contains(values[i]),onSelected:(v)=>setState(()=>v?selected.add(values[i]):selected.remove(values[i])))]);
-void save(){bool validDate(String s){final d=DateTime.tryParse(s);return d!=null&&dayKey(d)==s;}bool validTime(String s)=>s.isEmpty||RegExp(r'^([01]\d|2[0-3]):[0-5]\d$').hasMatch(s);if(title.text.trim().isEmpty||!validDate(start.text)||(end.text.isNotEmpty&&(!validDate(end.text)||end.text.compareTo(start.text)<0))||!validTime(time.text)||!validTime(deadline.text)||(int.tryParse(interval.text)??0)<1){setState(()=>error='Comprueba nombre, fechas AAAA-MM-DD, horas HH:mm e intervalo.');return;}Navigator.pop(context,Quest(id:widget.existing?.id??DateTime.now().microsecondsSinceEpoch.toString(),title:title.text.trim(),start:start.text,end:end.text,time:time.text,deadline:deadline.text,frequency:frequency,weekdays:days,months:months,monthDays:dates,interval:int.parse(interval.text),xp:medication?10:xp,required:required,medication:medication,items:items.text.split('\n').map((e)=>e.trim()).where((e)=>e.isNotEmpty).toList()));}
-@override Widget build(BuildContext context)=>AlertDialog(title:Text(widget.existing==null?'Nueva misión':'Editar misión'),content:SizedBox(width:540,child:SingleChildScrollView(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[field(title,'Nombre'),DropdownButtonFormField<String>(value:frequency,items:const [DropdownMenuItem(value:'once',child:Text('Una vez')),DropdownMenuItem(value:'repeat',child:Text('Repetición personalizada')),DropdownMenuItem(value:'interval',child:Text('Cada N días'))],onChanged:(v)=>setState(()=>frequency=v!)),field(start,'Inicio AAAA-MM-DD'),field(end,'Fin inclusivo (opcional)'),if(frequency!='once')...[if(frequency=='interval')field(interval,'Intervalo en días'),const Text('Días de semana (vacío = todos)'),chips(List.generate(7,(i)=>i+1),days,['L','M','X','J','V','S','D']),const Text('Meses (vacío = todos)'),chips(List.generate(12,(i)=>i+1),months,['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic']),const Text('Días del mes (vacío = todos)'),chips(List.generate(31,(i)=>i+1),dates,List.generate(31,(i)=>'${i+1}'))],field(time,'Hora HH:mm (opcional)'),field(deadline,'Hora límite HH:mm (opcional)'),SwitchListTile(title:const Text('Cuenta para la racha'),value:required,onChanged:(v)=>setState(()=>required=v)),SwitchListTile(title:const Text('Registro de medicación'),value:medication,onChanged:(v)=>setState(()=>medication=v)),if(!medication)DropdownButtonFormField<int>(value:xp,items:[for(final x in [10,25,50,100])DropdownMenuItem(value:x,child:Text('$x XP'))],onChanged:(v)=>setState(()=>xp=v!)),field(items,'Subtareas: una por línea',lines:3),if(error!=null)Text(error!,style:TextStyle(color:Theme.of(context).colorScheme.error))]))),actions:[TextButton(onPressed:()=>Navigator.pop(context),child:const Text('Cancelar')),FilledButton(onPressed:save,child:const Text('Guardar'))]);}
+
+class LifeQuest extends StatelessWidget {
+  final SharedPreferences prefs;
+  final bool local;
+  const LifeQuest(this.prefs, {super.key, this.local = false});
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    title: 'LifeQuest',
+    debugShowCheckedModeBanner: false,
+    theme: lifeTheme(),
+    locale: const Locale('es', 'ES'),
+    supportedLocales: const [Locale('es', 'ES')],
+    localizationsDelegates: GlobalMaterialLocalizations.delegates,
+    builder: (c, w) => MediaQuery(
+      data: MediaQuery.of(c).copyWith(alwaysUse24HourFormat: true),
+      child: w!,
+    ),
+    home: local
+        ? Home(prefs, uid: '__offline_v7__', local: true)
+        : AccountGate(
+            home: (u) => Home(prefs, uid: u.uid, key: ValueKey(u.uid)),
+          ),
+  );
+}
+
+class Home extends StatefulWidget {
+  final SharedPreferences prefs;
+  final String uid;
+  final bool local;
+  const Home(this.prefs, {super.key, required this.uid, this.local = false});
+  @override
+  State<Home> createState() => _HomeState();
+}
+
+class _HomeState extends State<Home> with WidgetsBindingObserver {
+  Game g = Game();
+  late final QuestCache cache;
+  int tab = 0, revision = 0, edits = 0;
+  DateTime selected = DateTime.now(), lastDay = DateTime.now();
+  Timer? timer, soon;
+  bool dirty = false,
+      syncing = false,
+      damaged = false,
+      storageError = false,
+      pendingOnly = false,
+      loggingOut = false;
+  String syncStatus = 'Conectando…', query = '';
+  final taskSearch = TextEditingController(),
+      noteSearch = TextEditingController();
+  Future<void> notices = Future.value();
+  static const labels = [
+    'Hoy',
+    'Agenda',
+    'Notas',
+    'Temporada',
+    'Clasificación',
+    'Perfil',
+  ];
+  static const icons = [
+    Icons.home_rounded,
+    Icons.calendar_month_outlined,
+    Icons.edit_note_rounded,
+    Icons.shield_outlined,
+    Icons.leaderboard_outlined,
+    Icons.person_outline_rounded,
+  ];
+  bool get local => widget.local;
+  String get space => local ? 'offline:${widget.uid}' : widget.uid;
+  bool get assistantAvailable => local
+      ? const bool.fromEnvironment('LOCAL_ASSISTANT', defaultValue: true)
+      : const bool.fromEnvironment('AI_PREVIEW_UI');
+  DateTime get now => DateTime.now();
+  Season get season => Season.at(now);
+  int get seasonXp => g.xpBetween(season.start, season.end);
+  int get level => 1 + g.xp ~/ 250;
+  int get sl => 1 + seasonXp ~/ 250;
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    cache = QuestCache(widget.prefs, space);
+    try {
+      final initial = cache.read();
+      g = initial.game;
+      dirty = initial.dirty;
+      revision = initial.revision;
+    } catch (_) {
+      damaged = true;
+      return;
+    }
+    if (!local) {
+      sync();
+      if (PushService.supported &&
+          (widget.prefs.getBool('push-$space') ?? false)) {
+        PushService.enable(message).catchError((Object _) {
+          message('No se pudieron activar los avisos. Revisa los permisos.');
+        });
+      }
+    }
+    refreshReminders();
+    timer = Timer.periodic(const Duration(minutes: 1), (_) => resume());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) resume();
+  }
+
+  void resume() {
+    if (!mounted || damaged || loggingOut) return;
+    final d = now;
+    if (dayKey(d) != dayKey(lastDay)) {
+      if (dayKey(selected) == dayKey(lastDay)) selected = d;
+      lastDay = d;
+      refreshReminders();
+    }
+    setState(() {});
+    if (!local) sync();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    taskSearch.dispose();
+    noteSearch.dispose();
+    timer?.cancel();
+    soon?.cancel();
+    super.dispose();
+  }
+
+  void message(String s, {SnackBarAction? action}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(s), action: action));
+  }
+
+  Future<void> refreshReminders() {
+    notices = notices.then((_) async {
+      if (!mounted || loggingOut) return;
+      try {
+        await QuestWidget.update(g);
+      } catch (_) {
+        debugPrint('Widget unavailable');
+      }
+      final enabled = widget.prefs.getBool('reminders-$space') ?? false;
+      try {
+        await Reminders.refresh(g, enabled: enabled);
+      } catch (_) {
+        if (enabled)
+          message(
+            'No se han podido programar los avisos. Revisa los permisos.',
+          );
+      }
+    });
+    return notices;
+  }
+
+  Future<void> persist() async {
+    try {
+      await cache.write(g, revision, dirty);
+      if (mounted && storageError) setState(() => storageError = false);
+    } catch (_) {
+      if (mounted) setState(() => storageError = true);
+    }
+  }
+
+  void change(VoidCallback f) {
+    if (!mounted || damaged || loggingOut) return;
+    setState(() {
+      f();
+      edits++;
+      dirty = !local;
+    });
+    persist();
+    refreshReminders();
+    if (!local) {
+      soon?.cancel();
+      soon = Timer(const Duration(milliseconds: 450), sync);
+    }
+  }
+
+  Future<void> sync() async {
+    if (local || syncing || !mounted || loggingOut || damaged) return;
+    final stamp = edits;
+    setState(() {
+      syncing = true;
+      syncStatus = 'Pendiente de sincronizar';
+    });
+    try {
+      final remote = dirty
+          ? await api(
+              '/state',
+              method: 'PUT',
+              body: {'revision': revision, 'state': jsonDecode(g.encode())},
+              expectedUser: widget.uid,
+            )
+          : await api('/state', expectedUser: widget.uid);
+      if (!mounted || loggingOut) return;
+      if (stamp != edits) {
+        soon?.cancel();
+        soon = Timer(const Duration(milliseconds: 300), sync);
+        return;
+      }
+      final rev = remote['revision'] as int;
+      if (rev < revision) {
+        syncStatus = 'La copia del servidor es anterior. Conservamos la local.';
+        return;
+      }
+      if ((dirty || rev != revision) && remote['state'] != null) {
+        final parsed = Game.decode(jsonEncode(remote['state']));
+        g = parsed;
+        revision = rev;
+        dirty = false;
+        await persist();
+        refreshReminders();
+      }
+      if (mounted && stamp == edits) syncStatus = 'Sincronizado';
+    } catch (e) {
+      syncStatus = apiErrorMessage(e);
+    } finally {
+      syncing = false;
+      if (mounted) setState(() {});
+    }
+  }
+
+  Future<void> create([Quest? suggestion]) async {
+    final q = await showDialog<Quest>(
+      context: context,
+      builder: (_) =>
+          QuestEditor(date: tab == 1 ? selected : now, suggestion: suggestion),
+    );
+    if (q == null || !mounted) return;
+    change(() {
+      g.quests.add(q);
+      taskSearch.clear();
+      query = '';
+      pendingOnly = false;
+    });
+    message(
+      q.due(now)
+          ? 'Tarea creada para hoy.'
+          : 'Tarea creada desde el ${q.start}.',
+    );
+  }
+
+  Future<void> openAi() async {
+    final q = await Navigator.push<Quest>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => androidPhone && local
+            ? ModelInstall(uid: space, prefs: widget.prefs)
+            : LifeQuestAiPage(uid: space, prefs: widget.prefs, local: local),
+      ),
+    );
+    if (mounted && q != null) await create(q);
+  }
+
+  void complete(Quest q, DateTime d) {
+    if (!g.quests.contains(q) || !g.due(d).contains(q)) return;
+    if (dayKey(d).compareTo(dayKey(now)) > 0) {
+      message('Podrás completarla cuando llegue ese día.');
+      return;
+    }
+    if (!g.done(q, d) && !g.checked(q, d)) {
+      message('Completa las subtareas primero.');
+      return;
+    }
+    change(() => g.toggle(q, d));
+    message(
+      g.done(q, d)
+          ? '¡Tarea completada! +${q.xp} XP'
+          : 'Tarea pendiente de nuevo.',
+    );
+  }
+
+  Future<void> manage(String v, Quest q, DateTime d) async {
+    if (v == 'move') {
+      final target = DateTime(d.year, d.month, d.day + 1);
+      if (q.due(target) || g.due(target).contains(q)) {
+        message('Ya tienes esa tarea al día siguiente.');
+        return;
+      }
+      bool moved = false;
+      change(() => moved = g.moveTo(q, d, target));
+      message(
+        moved
+            ? 'Pospuesta al ${pretty(target)}.'
+            : 'No se puede mover a esa fecha.',
+      );
+      return;
+    }
+    if (v == 'edit') {
+      final edit = await showDialog<Quest>(
+        context: context,
+        builder: (_) => QuestEditor(date: d, existing: q),
+      );
+      if (edit != null && mounted) {
+        if (!g.quests.contains(q)) {
+          message('La tarea ha cambiado. Ábrela de nuevo.');
+          return;
+        }
+        change(() => g.updateQuest(q, edit));
+      }
+      return;
+    }
+    if (!await confirm(
+          'Eliminar tarea',
+          q.frequency == 'once'
+              ? '¿Quieres quitar «${q.title}»?'
+              : 'Se quitará «${q.title}» de todos los días. Se conservará la experiencia ganada.',
+          'Eliminar',
+        ) ||
+        !mounted ||
+        !g.quests.contains(q))
+      return;
+    final i = g.quests.indexOf(q);
+    change(() => g.quests.remove(q));
+    message(
+      'Tarea eliminada.',
+      action: SnackBarAction(
+        label: 'Deshacer',
+        onPressed: () {
+          if (!g.quests.any((x) => x.id == q.id))
+            change(() => g.quests.insert(i.clamp(0, g.quests.length), q));
+        },
+      ),
+    );
+  }
+
+  Future<bool> confirm(String title, String body, String action) async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: Text(title),
+          content: Text(body),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(c, true),
+              child: Text(action),
+            ),
+          ],
+        ),
+      ) ??
+      false;
+  Widget questTile(Quest q, DateTime d) {
+    final done = g.done(q, d), items = g.checks[g.key(q, d)] ?? [];
+    final meta = [
+      if (q.time.isNotEmpty) q.time,
+      if (q.deadline.isNotEmpty) 'hasta ${q.deadline}',
+      if (q.frequency != 'once') 'Recurrente',
+      if (q.medication) 'Medicación',
+      '+${q.xp} XP',
+    ];
+    return Column(
+      children: [
+        const Divider(height: 19),
+        Row(
+          children: [
+            Tooltip(
+              message: done ? 'Marcar como pendiente' : 'Completar tarea',
+              child: Checkbox(
+                value: done,
+                shape: const CircleBorder(),
+                activeColor: mint,
+                onChanged: (_) => complete(q, d),
+              ),
+            ),
+            Expanded(
+              child: InkWell(
+                onTap: () => complete(q, d),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      q.title,
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: done ? subtle : null,
+                        decoration: done ? TextDecoration.lineThrough : null,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      meta.join(' · '),
+                      style: TextStyle(
+                        color: done ? mint : subtle,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            PopupMenuButton<String>(
+              tooltip: 'Opciones de ${q.title}',
+              onSelected: (v) => manage(v, q, d),
+              itemBuilder: (_) => [
+                const PopupMenuItem(value: 'edit', child: Text('Editar tarea')),
+                if (!done && !q.medication)
+                  const PopupMenuItem(
+                    value: 'move',
+                    child: Text('Posponer un día'),
+                  ),
+                const PopupMenuItem(
+                  value: 'remove',
+                  child: Text('Eliminar tarea'),
+                ),
+              ],
+            ),
+          ],
+        ),
+        if (q.items.isNotEmpty)
+          ExpansionTile(
+            tilePadding: const EdgeInsets.only(left: 14),
+            title: Text('Subtareas · ${items.length}/${q.items.length}'),
+            children: [
+              for (var i = 0; i < q.items.length; i++)
+                CheckboxListTile(
+                  value: items.contains(i),
+                  title: Text(q.items[i]),
+                  onChanged: (v) =>
+                      change(() => g.setChecked(q, d, i, v == true)),
+                ),
+            ],
+          ),
+      ],
+    );
+  }
+
+  Widget quests(DateTime d) {
+    final list = g.due(d), done = list.where((q) => g.done(q, d)).length;
+    final shown = list
+        .where(
+          (q) =>
+              (!pendingOnly || !g.done(q, d)) &&
+              q.title.toLowerCase().contains(query.toLowerCase()),
+        )
+        .toList();
+    return Panel(
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  tab == 0 ? 'Misiones de hoy' : 'Tareas del día',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 19,
+                  ),
+                ),
+              ),
+              Text(
+                '$done/${list.length}',
+                style: const TextStyle(
+                  color: lilac,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              IconButton(
+                tooltip: pendingOnly ? 'Mostrar todas' : 'Solo pendientes',
+                onPressed: () => setState(() => pendingOnly = !pendingOnly),
+                icon: Icon(
+                  pendingOnly ? Icons.filter_alt : Icons.filter_alt_outlined,
+                  color: pendingOnly ? mint : subtle,
+                  size: 22,
+                ),
+              ),
+            ],
+          ),
+          if (list.length >= 5 || query.isNotEmpty)
+            TextFormField(
+              controller: taskSearch,
+              onChanged: (v) => setState(() => query = v),
+              decoration: const InputDecoration(
+                prefixIcon: Icon(Icons.search),
+                hintText: 'Buscar tarea',
+              ),
+            ),
+          if (list.isNotEmpty)
+            LinearProgressIndicator(
+              value: done / list.length,
+              color: mint,
+              minHeight: 4,
+              borderRadius: BorderRadius.circular(20),
+            ),
+          for (final q in shown) questTile(q, d),
+          if (shown.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 20),
+              child: Column(
+                children: [
+                  Icon(
+                    list.isEmpty ? Icons.add_task : Icons.task_alt_rounded,
+                    color: mint,
+                    size: 42,
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    list.isEmpty
+                        ? 'Tu agenda está libre'
+                        : query.isNotEmpty
+                        ? 'Sin coincidencias'
+                        : '¡Todo completado!',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 7),
+                  Text(
+                    list.isEmpty
+                        ? 'Empieza con una tarea sencilla.'
+                        : query.isNotEmpty
+                        ? 'Prueba con otro nombre.'
+                        : 'No hay tareas pendientes.',
+                    style: const TextStyle(color: subtle),
+                  ),
+                  const SizedBox(height: 15),
+                  OutlinedButton.icon(
+                    onPressed: () => create(),
+                    icon: const Icon(Icons.add),
+                    label: const Text('Crear tarea'),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget streak() {
+    final visits = g.streak(now);
+    return Panel(
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.local_fire_department_rounded, color: gold),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  '$visits ${visits == 1 ? "día" : "días"} de racha',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 18,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            g.rest(now)
+                ? 'Día libre para tu racha'
+                : g.completeDay(now)
+                ? '¡Objetivos cumplidos!'
+                : 'Completa tus tareas para sumar un día.',
+            style: const TextStyle(fontSize: 13, color: subtle),
+          ),
+          const SizedBox(height: 15),
+          Row(
+            children: [
+              for (int i = 1; i <= 7; i++)
+                Expanded(
+                  child: weekDay(
+                    DateTime(now.year, now.month, now.day + i - now.weekday),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget weekDay(DateTime d) {
+    final done = g.completeDay(d), active = dayKey(d) == dayKey(now);
+    return Tooltip(
+      message: pretty(d),
+      child: InkWell(
+        onTap: () => go(1, d),
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Text(
+                'LMXJVSD'[d.weekday - 1],
+                style: const TextStyle(
+                  color: subtle,
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+            Container(
+              width: 32,
+              height: 32,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: done
+                    ? mint
+                    : active
+                    ? const Color(0xff493872)
+                    : bg,
+                border: active ? Border.all(color: lilac) : null,
+              ),
+              child: done
+                  ? const Icon(Icons.check, size: 17, color: ink)
+                  : FittedBox(
+                      child: Text(
+                        '${d.day}',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget insight(
+    IconData icon,
+    String name,
+    String value,
+    VoidCallback onTap,
+  ) => Card(
+    child: ListTile(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      leading: Icon(icon, color: lilac),
+      title: Text(name, style: const TextStyle(fontWeight: FontWeight.w700)),
+      subtitle: Text(value),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: onTap,
+    ),
+  );
+  Widget today() {
+    final tomorrow = DateTime(now.year, now.month, now.day + 1),
+        n = g.due(tomorrow).length;
+    return DashboardLayout(
+      prefs: widget.prefs,
+      uid: space,
+      panels: {
+        'Nivel y experiencia': Adventure(g.xp, g.xpBetween(now, now), g.coins),
+        'Misiones de hoy': quests(now),
+        'Racha': streak(),
+        'Concentración': FocusTimer(widget.prefs, space),
+        'Agenda': insight(
+          Icons.event_outlined,
+          'Mañana',
+          '$n ${n == 1 ? "tarea prevista" : "tareas previstas"}',
+          () => go(1, tomorrow),
+        ),
+        'Temporada': insight(
+          Icons.shield_outlined,
+          season.name,
+          'Nivel $sl · ${ranks[rankIndex(sl)]}',
+          () => go(3),
+        ),
+        'Récord personal': insight(
+          Icons.emoji_events_outlined,
+          'Mejor día',
+          '${g.bestDay} XP',
+          () => go(5),
+        ),
+      },
+    );
+  }
+
+  Widget agenda() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Card(
+        child: CalendarDatePicker(
+          key: ValueKey(dayKey(selected)),
+          initialDate: selected,
+          firstDate: DateTime(1900),
+          lastDate: DateTime(2200, 12, 31),
+          onDateChanged: (v) => go(1, v),
+        ),
+      ),
+      const SizedBox(height: 16),
+      Row(
+        children: [
+          Expanded(
+            child: Text(
+              pretty(selected),
+              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17),
+            ),
+          ),
+          TextButton(onPressed: () => go(1, now), child: const Text('Hoy')),
+        ],
+      ),
+      const SizedBox(height: 12),
+      quests(selected),
+      if (local && androidPhone)
+        DeviceCalendar(
+          day: selected,
+          game: g,
+          prefs: widget.prefs,
+          scope: space,
+          revision: edits,
+          changed: change,
+        )
+      else if (!local)
+        GoogleAgenda(day: selected),
+    ],
+  );
+  Future<void> editNote([int? i, NoteKind kind = NoteKind.text]) async {
+    final original = i == null ? null : g.notes[i];
+    final value = await Navigator.push<String>(
+      context,
+      MaterialPageRoute<String>(
+        builder: (_) => MemoPage(original: original, kind: kind),
+      ),
+    );
+    if (!mounted || value == null) return;
+    if (i != null && (i >= g.notes.length || g.notes[i] != original)) {
+      change(() => g.notes.add(value));
+      message('La nota cambió durante la edición. Se ha guardado otra copia.');
+      return;
+    }
+    change(() {
+      noteSearch.clear();
+      if (i == null) {
+        g.notes.add(value);
+      } else {
+        g.notes[i] = value;
+      }
+    });
+    if (original != null) await releaseUnused(original);
+  }
+
+  Future<void> releaseUnused(String old) async {
+    if (!local || !androidPhone) return;
+    final ids = Memo.read(old).media.toSet();
+    if (ids.isEmpty) return;
+    await cache.queue;
+    if (!mounted || storageError || damaged) return;
+    try {
+      // Check both the saved copy and the live one, including an undone deletion.
+      for (final text in [...cache.read().game.notes, ...g.notes]) {
+        ids.removeAll(Memo.read(text).media);
+      }
+      for (final id in ids) {
+        await discardMedia(id);
+      }
+    } catch (_) {
+      /* Keep media if the saved snapshot cannot be read. */
+    }
+  }
+
+  Widget notes() => NotesBoard(
+    notes: g.notes,
+    search: noteSearch,
+    filter: (_) => setState(() {}),
+    open: (i, k) => editNote(i, k),
+    update: (i, m) => change(() => g.notes[i] = m.encode()),
+    remove: (i) {
+      final removed = g.notes[i];
+      change(() => g.notes.removeAt(i));
+      final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
+      final bar = messenger.showSnackBar(
+        SnackBar(
+          content: const Text('Nota eliminada.'),
+          action: SnackBarAction(
+            label: 'Deshacer',
+            onPressed: () => change(
+              () => g.notes.insert(i.clamp(0, g.notes.length), removed),
+            ),
+          ),
+        ),
+      );
+      bar.closed.then((_) {
+        if (mounted) releaseUnused(removed);
+      });
+    },
+  );
+
+  Widget heading(String s) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 14),
+    child: Text(
+      s,
+      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 20),
+    ),
+  );
+  Widget panel(Widget child) =>
+      Padding(padding: const EdgeInsets.only(bottom: 16), child: Panel(child));
+  Widget seasonPage() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      heading('${season.id} · ${season.name}'),
+      panel(
+        Column(
+          children: [
+            Crest(rank: rankIndex(sl), season: season.id, year: season.year),
+            Text('${ranks[rankIndex(sl)]} · Nivel $sl'),
+            Text('Hasta ${dayKey(season.end)}'),
+            const SizedBox(height: 12),
+            Text('${g.coins} QuestCoins'),
+            const SizedBox(height: 8),
+            LinearProgressIndicator(value: (seasonXp % 250) / 250),
+            const SizedBox(height: 6),
+            Text('${seasonXp % 250} / 250 XP para el siguiente nivel'),
+            const SizedBox(height: 12),
+            FilledButton(
+              onPressed: g.passes.contains(season.id) || g.coins < 10
+                  ? null
+                  : () => change(() {
+                      g.spent += 10;
+                      g.passes.add(season.id);
+                    }),
+              child: Text(
+                g.passes.contains(season.id)
+                    ? 'Pase desbloqueado'
+                    : 'Desbloquear pase · 10 monedas',
+              ),
+            ),
+          ],
+        ),
+      ),
+      for (var i = 0; i < ranks.length; i++)
+        panel(
+          Row(
+            children: [
+              Crest(rank: i, season: season.id, year: season.year, size: 54),
+              const SizedBox(width: 12),
+              Expanded(child: Text('${ranks[i]} · Nivel ${thresholds[i]}')),
+              if (g.claimed.contains('${season.id}|$i|${season.year}'))
+                const Icon(Icons.check_circle_outline)
+              else
+                TextButton(
+                  onPressed: g.passes.contains(season.id) && sl >= thresholds[i]
+                      ? () => change(
+                          () => g.claimed.add('${season.id}|$i|${season.year}'),
+                        )
+                      : null,
+                  child: const Text('Reclamar'),
+                ),
+            ],
+          ),
+        ),
+    ],
+  );
+  Future<void> backup() async {
+    try {
+      await Clipboard.setData(
+        ClipboardData(text: damaged ? cache.raw ?? '' : g.encode()),
+      );
+      message(
+        'Copia en el portapapeles. Las fotos y los audios se quedan en este teléfono.',
+      );
+    } catch (_) {
+      message('El dispositivo no permite copiar los datos.');
+    }
+  }
+
+  Future<void> restore() async {
+    try {
+      final raw = (await Clipboard.getData(Clipboard.kTextPlain))?.text ?? '';
+      if (raw.length > 2000000) throw const FormatException();
+      final obj = jsonDecode(raw);
+      final fresh = Game.decode(jsonEncode(obj['game'] ?? obj));
+      if (!mounted ||
+          !await confirm(
+            'Restaurar copia',
+            'Se sustituirán las tareas y notas del perfil local por ${fresh.quests.length} tareas y ${fresh.notes.length} notas.',
+            'Restaurar',
+          ) ||
+          !mounted)
+        return;
+      // Never publish changes from a restored profile under an old calendar link.
+      final binding = 'google-device-v1-$space';
+      if (widget.prefs.containsKey(binding)) await widget.prefs.remove(binding);
+      for (final k in widget.prefs.getKeys().where(
+        (k) => k.startsWith('[${jsonEncode(binding)},'),
+      )) {
+        await widget.prefs.remove(k);
+      }
+      await cache.write(fresh, 0, false);
+      if (mounted) {
+        setState(() {
+          damaged = false;
+          g = fresh;
+          revision = 0;
+          dirty = false;
+          storageError = false;
+        });
+        timer ??= Timer.periodic(const Duration(minutes: 1), (_) => resume());
+        refreshReminders();
+        message('Copia restaurada.');
+      }
+    } catch (_) {
+      message('No se pudo restaurar. Comprueba el contenido copiado.');
+    }
+  }
+
+  Widget profile() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      panel(
+        Column(
+          children: [
+            ProfilePhoto(
+              localStore: local ? widget.prefs : null,
+              editable: true,
+              frameColor: g.frame == 'default'
+                  ? const Color(0xff39304f)
+                  : Color(
+                      int.parse(
+                        rankColors[int.parse(g.frame.split('|')[1])]
+                            .replaceFirst('#', '0xff'),
+                      ),
+                    ),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              local ? 'Perfil local' : 'Mi perfil',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            Text(
+              'Nivel $level · ${g.xp} XP',
+              style: const TextStyle(color: subtle),
+            ),
+            const SizedBox(height: 24),
+            Cosmetics(game: g, select: (v) => change(() => g.frame = v)),
+          ],
+        ),
+      ),
+      if (!local) ...[const SeasonHistory(), const SeasonAwards()],
+      if (g.claimed.isNotEmpty) ...[
+        heading('Vitrina'),
+        Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          children: [
+            for (final k in g.claimed)
+              Crest(
+                rank: int.parse(k.split('|')[1]),
+                season: k.split('|')[0],
+                year: k.split('|')[2],
+              ),
+          ],
+        ),
+      ],
+      if (local)
+        panel(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Tus datos',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'El portapapeles copia tareas, textos, listas y dibujos. Las fotos y los audios solo se guardan en la app y se pierden al desinstalarla. Las tareas vinculadas también están en tu calendario de Google.',
+                style: TextStyle(color: subtle),
+              ),
+              const SizedBox(height: 14),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: backup,
+                    icon: const Icon(Icons.copy_rounded),
+                    label: const Text('Copiar datos'),
+                  ),
+                  TextButton(
+                    onPressed: restore,
+                    child: const Text('Restaurar desde el portapapeles'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      SwitchListTile(
+        title: const Text('Recordatorios locales'),
+        subtitle: const Text('Android/iOS · zona Europe/Madrid'),
+        value: widget.prefs.getBool('reminders-$space') ?? false,
+        onChanged: Reminders.supported
+            ? (v) async {
+                try {
+                  if (v && !(await Reminders.permission())) {
+                    if (mounted)
+                      message(
+                        'Permiso de notificaciones no concedido. Puedes habilitarlo en Ajustes.',
+                      );
+                    return;
+                  }
+                  await widget.prefs.setBool('reminders-$space', v);
+                  await refreshReminders();
+                  if (mounted) setState(() {});
+                } catch (e) {
+                  if (mounted) message(e.toString());
+                }
+              }
+            : null,
+      ),
+      if (!local)
+        SwitchListTile(
+          title: const Text('Notificaciones push'),
+          value: widget.prefs.getBool('push-$space') ?? false,
+          onChanged: PushService.supported
+              ? (v) async {
+                  try {
+                    if (v) {
+                      await PushService.enable((v) {
+                        if (mounted) message(v);
+                      });
+                    } else {
+                      await PushService.disable();
+                    }
+                    await widget.prefs.setBool('push-$space', v);
+                    if (mounted) setState(() {});
+                  } catch (e) {
+                    if (mounted) message('$e');
+                  }
+                }
+              : null,
+        ),
+      if (!local) panel(Text(syncStatus)),
+      const SizedBox(height: 12),
+      if (!local)
+        OutlinedButton(onPressed: sync, child: const Text('Sincronizar ahora')),
+      const SizedBox(height: 12),
+      OutlinedButton(
+        onPressed: () => Share.share(
+          'Mi racha en LifeQuest: ${g.streak(now)} días · Nivel $level',
+        ),
+        child: const Text('Compartir progreso'),
+      ),
+      const SizedBox(height: 12),
+      if (!local)
+        OutlinedButton(
+          onPressed: () async {
+            if (dirty || storageError) {
+              message('Guarda y sincroniza los cambios antes de salir.');
+              return;
+            }
+            try {
+              await Reminders.refresh(g, enabled: false);
+            } catch (_) {}
+            if (PushService.supported) {
+              try {
+                await PushService.disable();
+              } catch (e) {
+                if (mounted) message('No se pudo desactivar push: $e');
+                return;
+              }
+            }
+            await QuestWidget.clear();
+            await FirebaseAuth.instance.signOut();
+          },
+          child: const Text('Cerrar sesión'),
+        ),
+      const SizedBox(height: 22),
+      const Center(
+        child: Text('LifeQuest 0.9', style: TextStyle(color: subtle)),
+      ),
+    ],
+  );
+  void go(int i, [DateTime? day]) {
+    setState(() {
+      tab = i;
+      taskSearch.clear();
+      query = '';
+      noteSearch.clear();
+      pendingOnly = false;
+      if (day != null) selected = day;
+    });
+  }
+
+  List<int> get tabs => [0, 1, 2, 3, if (!local) 4, 5];
+  Widget content() => switch (tab) {
+    0 => today(),
+    1 => agenda(),
+    2 => notes(),
+    3 => seasonPage(),
+    4 => SocialPage(sync: sync),
+    _ => profile(),
+  };
+  Widget assistant() => IconButton.filledTonal(
+    tooltip: 'Asistente de LifeQuest',
+    onPressed: openAi,
+    icon: const Icon(Icons.auto_awesome_outlined, color: lilac),
+  );
+  Widget status() => !local
+      ? IconButton(
+          onPressed: syncing ? null : sync,
+          tooltip: syncStatus,
+          icon: Icon(
+            syncing
+                ? Icons.sync
+                : dirty
+                ? Icons.cloud_upload_outlined
+                : Icons.cloud_done_outlined,
+            color: dirty ? gold : subtle,
+          ),
+        )
+      : const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 7),
+          child: Text('Local', style: TextStyle(color: subtle, fontSize: 13)),
+        );
+  Widget side(bool wide) => Container(
+    width: wide ? 222 : 80,
+    decoration: const BoxDecoration(
+      color: Color(0xff151521),
+      border: Border(right: BorderSide(color: line)),
+    ),
+    child: SafeArea(
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 29),
+            child: wide
+                ? const Brand()
+                : const Icon(Icons.bolt, color: lilac, size: 36),
+          ),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              children: [
+                for (final i in tabs)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Tooltip(
+                      message: labels[i],
+                      child: Material(
+                        color: tab == i
+                            ? const Color(0xff342a52)
+                            : Colors.transparent,
+                        borderRadius: BorderRadius.circular(18),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(18),
+                          onTap: () => go(i),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 16),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                if (wide) const SizedBox(width: 16),
+                                Icon(
+                                  icons[i],
+                                  size: 21,
+                                  color: tab == i ? lilac : subtle,
+                                ),
+                                if (wide) ...[
+                                  const SizedBox(width: 22),
+                                  Expanded(
+                                    child: Text(
+                                      labels[i],
+                                      style: TextStyle(
+                                        color: tab == i ? lilac : subtle,
+                                        fontWeight: FontWeight.w600,
+                                        fontSize: 15,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                if (assistantAvailable) ...[
+                  const Divider(height: 34),
+                  wide
+                      ? OutlinedButton.icon(
+                          onPressed: openAi,
+                          icon: const Icon(Icons.auto_awesome_outlined),
+                          label: const Text('Asistente IA'),
+                        )
+                      : assistant(),
+                ],
+              ],
+            ),
+          ),
+          if (!local) status(),
+          if (wide)
+            Material(
+              color: Colors.transparent,
+              child: ListTile(
+                onTap: () => go(5),
+                leading: const CircleAvatar(
+                  backgroundColor: Color(0xff483367),
+                  child: Icon(Icons.person_outline, color: lilac),
+                ),
+                title: Text(
+                  local ? 'Perfil local' : 'Mi perfil',
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+                subtitle: Text('Nivel $level'),
+                trailing: const Icon(Icons.chevron_right),
+              ),
+            ),
+          const SizedBox(height: 18),
+        ],
+      ),
+    ),
+  );
+  @override
+  Widget build(BuildContext context) {
+    if (damaged)
+      return Scaffold(
+        body: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(22),
+            child: Panel(
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'No se ha podido abrir la copia local. Se conserva para recuperarla.',
+                  ),
+                  TextButton(
+                    onPressed: backup,
+                    child: const Text('Copiar datos'),
+                  ),
+                  if (local)
+                    TextButton(
+                      onPressed: restore,
+                      child: const Text('Restaurar copia'),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    final size = MediaQuery.sizeOf(context),
+        narrow = size.width < 700,
+        scale = MediaQuery.textScalerOf(context).scale(14),
+        wide = size.width >= 1120 && scale < 21,
+        short = size.width < 380 || scale > 17;
+    final entries = tabs;
+    final label = tab == 2 ? 'Nueva nota' : 'Nueva tarea';
+    void add() {
+      if (tab == 2) {
+        editNote();
+      } else {
+        create();
+      }
+    }
+
+    return Scaffold(
+      appBar: narrow
+          ? AppBar(
+              title: const Brand(),
+              actions: [
+                if (!short || !local) status(),
+                if (assistantAvailable) assistant(),
+                if (tab <= 2) const SizedBox(width: 5),
+                if (tab <= 2)
+                  IconButton.filled(
+                    tooltip: label,
+                    onPressed: add,
+                    icon: const Icon(Icons.add_rounded, size: 27, color: ink),
+                  ),
+                const SizedBox(width: 10),
+              ],
+            )
+          : null,
+      body: Row(
+        children: [
+          if (!narrow) side(wide),
+          Expanded(
+            child: SafeArea(
+              child: Column(
+                children: [
+                  if (storageError)
+                    MaterialBanner(
+                      content: const Text(
+                        'No se pudo guardar. Conserva una copia antes de salir.',
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: backup,
+                          child: const Text('Copiar'),
+                        ),
+                        TextButton(
+                          onPressed: persist,
+                          child: const Text('Reintentar'),
+                        ),
+                      ],
+                    ),
+                  if (!local &&
+                      dirty &&
+                      !syncing &&
+                      syncStatus != 'Pendiente de sincronizar')
+                    MaterialBanner(
+                      content: Text(syncStatus),
+                      actions: [
+                        TextButton(
+                          onPressed: sync,
+                          child: const Text('Reintentar'),
+                        ),
+                      ],
+                    ),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      key: PageStorageKey('tab-$tab'),
+                      padding: EdgeInsets.symmetric(
+                        horizontal: narrow ? 16 : 30,
+                        vertical: narrow ? 12 : 28,
+                      ),
+                      child: Align(
+                        alignment: Alignment.topCenter,
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: tab == 0 ? 1170 : 760,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          labels[tab],
+                                          style: TextStyle(
+                                            fontSize: narrow ? 28 : 32,
+                                            fontWeight: FontWeight.w900,
+                                            letterSpacing: -1,
+                                          ),
+                                        ),
+                                        if (tab == 0)
+                                          Text(
+                                            pretty(now),
+                                            style: const TextStyle(
+                                              color: subtle,
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                  if (tab <= 2 && !narrow)
+                                    FilledButton.icon(
+                                      onPressed: add,
+                                      icon: const Icon(Icons.add),
+                                      label: Text(label),
+                                    ),
+                                ],
+                              ),
+                              const SizedBox(height: 20),
+                              KeyedSubtree(
+                                key: ValueKey(tab),
+                                child: content(),
+                              ),
+                              const SizedBox(height: 20),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+      bottomNavigationBar: !narrow
+          ? null
+          : NavigationBar(
+              height: 70,
+              selectedIndex: entries.indexOf(tab),
+              labelBehavior: short
+                  ? NavigationDestinationLabelBehavior.onlyShowSelected
+                  : NavigationDestinationLabelBehavior.alwaysShow,
+              onDestinationSelected: (i) => go(entries[i]),
+              destinations: [
+                for (final i in entries)
+                  NavigationDestination(
+                    icon: Icon(icons[i]),
+                    label: const [
+                      'Hoy',
+                      'Agenda',
+                      'Notas',
+                      'Pase',
+                      'Ranking',
+                      'Perfil',
+                    ][i],
+                  ),
+              ],
+            ),
+    );
+  }
+}

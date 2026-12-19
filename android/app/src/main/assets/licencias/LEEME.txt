@@ -1,0 +1,27 @@
+LifeQuest IA 40 | Componentes del asistente local
+
+El diccionario es una obra derivada de Wikcionario en español, de sus
+colaboradores. Se distribuye bajo Creative Commons Atribución-CompartirIgual
+4.0 Internacional (CC BY-SA 4.0), incluida en esta carpeta.
+https://es.wiktionary.org/
+https://creativecommons.org/licenses/by-sa/4.0/
+Cada definición recuperada de Wikcionario permite identificar su artículo.
+Para consultar sus autores, abre el historial del artículo correspondiente.
+La descarga utilizada es la extracción de Kaikki realizada con Wiktextract.
+https://kaikki.org/dictionary/downloads/es/es-extract.jsonl.gz
+Cambios de LifeQuest para es40.sqlite: se seleccionaron entradas en español,
+se eligió una acepción breve por clave, se normalizó la ortografía para la
+búsqueda y se indexaron formas verbales. La licencia se aplica a estos datos.
+El glosario local y las equivalencias del usuario son fuentes distintas.
+
+Modelo paraphrase-multilingual-MiniLM-L12-v2 de sentence-transformers
+https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
+Apache License 2.0. El archivo semantica40.onnx es la variante original
+onnx/model_qint8_arm64.onnx, renombrada sin modificar los pesos.
+vocab40.gz es un subconjunto latino de tokenizer.json que conserva los
+identificadores y las puntuaciones. meanings40.npy contiene vectores de
+ejemplos de actividades calculados con esa variante del modelo.
+
+ONNX Runtime de Microsoft, licencia MIT. Python integrado mediante Chaquopy.
+Los avisos de Python, NumPy y dependencias se distribuyen también en sus
+paquetes. Las licencias de Flutter se incluyen en el paquete Flutter.

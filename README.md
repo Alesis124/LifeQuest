@@ -1,63 +1,91 @@
-# LifeQuest 0.2 — desarrollo, no producción
-Gratis, sin pagos ni anuncios. Flutter/Dart, Firebase Authentication y FastAPI/SQLite en Raspberry Pi. Se conserva la base 0.1. No contiene credenciales ni binarios.
+# LifeQuest 0.9 para Android
 
-## 1. Flutter y Firebase
-Desde la carpeta del proyecto (PowerShell):
+Esta edición de prueba es para teléfonos ARM64 como el Pixel 9. El identificador es `es.alesis.lifequest.v09`. Android puede conservar LifeQuest 40 y LifeQuest 0.9 una al lado de otra. Cada una tiene sus propios datos.
 
-```powershell
-flutter doctor -v
-flutter create --platforms=android,web,windows,linux,ios,macos --org es.alesis --project-name lifequest .
+| IA opcional | Notas | Lista de la compra |
+| --- | --- | --- |
+| ![Instalación](docs/capturas/install.png) | ![Vista de notas](docs/capturas/notas.png) | ![Editor](docs/capturas/lista.png) |
+
+Estas capturas corresponden a vistas de prueba de Flutter con datos de ejemplo. Consulta [las verificaciones de la versión](docs/PRUEBAS-09.md) para ver qué queda por comprobar en un teléfono físico.
+
+## Empezar en el móvil
+
+1. Instala **LifeQuest-0.9-arm64.apk** y abre **LifeQuest 0.9**. Puedes crear tareas y notas sin configurar nada.
+2. Para trasladar las tareas y notas de la versión anterior, usa **Perfil → Copiar datos** en la app anterior y **Perfil → Restaurar desde el portapapeles** en la nueva. Lee la confirmación antes de sustituir datos. Conserva la instalación anterior hasta comprobar la copia.
+3. Si quieres el asistente, guarda **LifeQuest-IA40-datos.zip** en Descargas y mantenlo comprimido. Pulsa el icono de destellos de LifeQuest, elige **Instalar desde un ZIP** y selecciona el archivo. Tras verificarlo e instalarlo se abre la conversación. Puedes probarla en modo avión.
+4. Si el ZIP estaba en Descargas, puedes borrar esa copia tras comprobar que el asistente se abre. Para recuperar el espacio del modelo usa **⋮ → Gestionar modelo → Quitar modelo**. Se conservan las tareas, notas y conversación.
+
+El ZIP ocupa 98,44 MB (98 442 271 bytes) y los datos instalados ocupan 155,89 MB. Durante la instalación conviene tener otros 263 MB libres en el teléfono además del APK instalado y del ZIP que hayas guardado manualmente. El instalador retira su propia copia temporal tras instalar. Al descargar desde GitHub, la app puede reanudar una descarga parcial si el servidor admite rangos.
+
+## Notas
+
+Elige **Texto**, **Lista**, **Audio**, **Dibujo** o **Imagen**. El título es opcional. En el editor puedes combinar texto, una lista, una grabación, una imagen y un dibujo. Guarda la nota con **Guardar**. La chincheta coloca una nota al principio.
+
+- Toca la casilla de una compra para ocultarla. Abre la nota y pulsa el contador de marcados para desplegar esas filas y poder desmarcarlas.
+- La búsqueda incluye el título, el texto y todas las filas, incluso las ocultas. Admite diferencias de mayúsculas y tildes. Las fotos y el audio se pueden buscar por el texto que añadas.
+- La grabación pide acceso al micrófono al usarlo. Se detiene al salir de la app o tras una hora. El selector de imágenes permite usar cámara o galería. El dibujo permite elegir color, deshacer y rehacer.
+- Las imágenes y los audios se guardan en los archivos privados de la app. La copia del portapapeles conserva los textos, listas y trazos. Los archivos multimedia se pierden al desinstalar y requieren conservar esta instalación. El portapapeles tampoco traslada conversaciones ni vínculos de calendario.
+
+## Google Calendar
+
+En **Agenda** baja hasta **Google Calendar → Conectar calendario**. Elige un calendario de Google visible y con la sincronización activada en Android. Si la lista está vacía, revisa la cuenta en los ajustes de Android. Se solicita lectura al conectar y escritura al vincular la primera tarea.
+
+- **Copiar como tarea** crea una copia independiente del evento. En una serie se copia esa aparición. En eventos de varios días se toma el día de inicio.
+- **Vincular una tarea** publica la tarea que elijas como evento y mantiene enlazados título, fecha y horario. Las tareas sin hora se exportan como eventos de todo el día. Si solo indicas un inicio se reservan 30 minutos. Se excluyen medicación, repeticiones y aplazamientos. Los puntos, subtareas y notas se quedan en LifeQuest.
+- LifeQuest comprueba los vínculos al abrir Agenda, cambiar de fecha, editar en esa vista, regresar a ella o pulsar **Actualizar**. La cuenta de Google configurada en Android se encarga del intercambio con la nube. El teléfono puede tardar en reflejar un cambio de otro dispositivo.
+- Si hay cambios simultáneos se conservan las dos versiones y se muestra un aviso. Si desaparece una de las copias, la otra se conserva. **Desvincular** mantiene ambos registros por separado. **Desconectar** pausa la sincronización del calendario elegido.
+
+## Distribuir la IA desde GitHub
+
+La app busca la etiqueta `ia40-datos-v1` y el archivo adjunto `LifeQuest-IA40-datos.zip` en [Alesis124/LifeQuest](https://github.com/Alesis124/LifeQuest). El ZIP del proyecto y los archivos automáticos de código fuente de GitHub no sirven como paquete de datos.
+
+Este proyecto no publica archivos durante la compilación. Para crear la publicación privada manualmente, instala GitHub CLI, inicia sesión con una cuenta autorizada y ejecuta desde la raíz en PowerShell lo siguiente. El script comprueba nombre, tamaño, límite y SHA-256 antes de crear la publicación. No reemplaza una etiqueta existente.
+
+~~~powershell
+gh auth login
+.\scripts\publicar-modelo.ps1 -Archivo "$env:USERPROFILE\Downloads\LifeQuest-IA40-datos.zip"
+~~~
+
+Mientras el repositorio sea privado, un colaborador puede usar **Descargar IA → Tengo acceso privado** con un token temporal de solo lectura de contenidos limitado al repositorio. La app solo envía el token a la API de GitHub y lo descarta al terminar. No lo compartas ni lo añadas al código. También puedes iniciar sesión en el navegador, descargar el adjunto e instalar el ZIP localmente.
+
+Para que cualquiera pueda descargar la IA manteniendo privado el proyecto, puedes crear un repositorio público solo para los datos. El ejemplo usa un nombre propuesto. Publica el ZIP allí y compila con ese mismo origen para obtener la descarga directa en un toque.
+
+~~~powershell
+$repo = "Alesis124/LifeQuest-Modelos"
+.\scripts\publicar-modelo.ps1 -Repositorio $repo
+flutter build apk --release --target-platform android-arm64 --dart-define=MODEL_REPO=$repo
+~~~
+
+El APK lleva las bibliotecas de ejecución y el código del asistente inactivos. Los pesos, vocabulario, índice de Wikcionario y modelo semántico vienen en el paquete opcional. Android comprueba la huella SHA-256 del archivo y las 20 entradas contra `android/app/src/main/assets/paquete.json`. Solo activa una instalación completa. No se descargan scripts ni ejecutables. Las licencias y atribuciones se incluyen en el ZIP y en `android/app/src/main/assets/licencias`.
+
+Se mantiene la comprensión de IA 40 y el límite de 16 000 caracteres por mensaje. La conversación se procesa en el dispositivo. Para crear una tarea hay que revisar la propuesta y confirmar en el editor. La IA no recibe los eventos del calendario.
+
+## Abrir en Android Studio
+
+Extrae el proyecto en una carpeta nueva y abre **LifeQuest-0.9**, donde están `pubspec.yaml`, `lib` y `android`. El modelo se puede instalar después en el teléfono. Esta edición ha usado Flutter 3.50.2, Java 21, Python 3.13, Android SDK 34 a 36, NDK 28.2.13676358 y CMake 3.22.1. La primera compilación descarga dependencias. El perfil local es el predeterminado en Android.
+
+~~~powershell
 flutter pub get
-npm install -g firebase-tools
-firebase login
-dart pub global activate flutterfire_cli
-flutterfire configure --project=TU_PROJECT_ID --platforms=android,web
-```
-Si Flutter no permite generar todas las plataformas desde tu SO, genera android,web,windows primero. No uses --overwrite. Si flutterfire no está en PATH usa `dart pub global run flutterfire_cli:flutterfire configure --project=TU_PROJECT_ID --platforms=android,web`.
-En Firebase Console crea proyecto, Authentication > Sign-in method > activa Email/Password y Google (correo de soporte). No es necesario Firestore. Para Android, en `android` ejecuta `./gradlew signingReport` (Windows ` .\gradlew signingReport`) y añade SHA-1/SHA-256 de debug y posteriormente release en configuración de la app Android. Vuelve a ejecutar flutterfire configure después de activar Google. `lib/firebase_options.dart` es un marcador que debe sustituirse con FlutterFire. Añade el dominio web real a Authentication > Settings > Authorized domains. Verifica el applicationId generado (previsto es.alesis.lifequest). No subas claves privadas.
-
-## 2. Raspberry Pi
-Copia backend, compose, .env.example. Copia .env.example a .env y rellena FIREBASE_PROJECT_ID. En Firebase > Project settings > Service accounts, genera clave de cuenta de servicio y guárdala exclusivamente en `secrets/firebase.json` en el servidor (permisos restringidos, legible por el usuario del contenedor 10001). No enviar por chat. `docker network inspect media`, `docker compose up -d --build`, `curl http://127.0.0.1:8098/health`. Configura proxy TLS hacia lifequest-api:8000 por red media. Si web y API comparten dominio, enruta las rutas de API al backend o usa un subdominio API independiente y configura CORS_ORIGINS. No exponer sin TLS ni controles de abuso. Ejemplo: `https://api-lifequest.alesis.es`.
-
-## 3. Ejecutar y probar
-```powershell
 flutter analyze
 flutter test
-flutter run -d chrome --dart-define=API_URL=https://api-lifequest.alesis.es
-flutter devices
-flutter run -d ID_ANDROID --dart-define=API_URL=https://api-lifequest.alesis.es
-```
-Google Sign-In usa google_sign_in 6.x en Android/iOS y popup Firebase en web. Windows: correo/contraseña cuando se configure su app Firebase; Google mediante web. Linux nativo no soportado por este adaptador FlutterFire: utilizar web hasta implementar un adaptador alternativo. iOS/macOS no configurados ni compilados. Firebase email/Google necesitan Internet para primer login. Datos locales segregados por UID. La sesión persiste según Firebase. Las cuentas antiguas de API 0.1 no migran automáticamente.
+flutter build apk --release --target-platform android-arm64 --dart-define=LOCAL_MODE=true --dart-define=LOCAL_ASSISTANT=true
+~~~
 
-## Implementado en fuente
-- Registro/login email, Google, recuperación y cierre de sesión; envío de verificación email (no se exige aún).
-- API valida ID token mediante Firebase Admin y utiliza UID, sin contraseñas propias. Solicitudes/aceptación/eliminación de amigos, alias único, código de amistad, visibilidad opt-in y rankings por XP del día, semana, mes y temporada. Sin títulos de tareas en API social.
-- Sincronización de instantáneas privadas con revisión optimista: conflictos se conservan localmente y se muestran; no hay fusión automática ni UI de resolución. El almacenamiento local SharedPreferences y SQLite servidor NO están cifrados de extremo a extremo. No usar datos sensibles reales todavía.
-- Base anterior: misiones, subtareas, filtros días/meses, intervalos, agenda, notas, aplazamiento básico, XP, niveles, rachas, pase gratuito, SVG de escudos y llama, colección, marco básico. Compartir progreso textual, temporizador en primer plano, bloqueo de completado futuro y requisitos de subtareas.
+El APK queda en `build\app\outputs\flutter-apk\app-release.apk`. Esta edición usa firma de prueba. Si recompilas en otro ordenador, su firma puede ser distinta. Conserva tus datos y utiliza tu propia firma estable para distribuir actualizaciones.
 
-## Limitaciones y pendientes reales
-No se ha compilado Flutter (SDK ausente). Validar dependencias y plataformas en equipo real. Notificaciones locales/push, widgets nativos y reordenables, Google Calendar OAuth, múltiples reglas por rutina y excepciones, historial inmutable, monedas resistentes a cambios, cierre automático de temporada, catálogo avanzado de marcos/banners, bloqueo de usuarios, QR, rachas sociales, traducciones, resolución de conflictos, persistencia Drift, PostgreSQL, pruebas de plegables y accesibilidad siguen pendientes. Rankings se calculan a partir de instantáneas aportadas por cliente, con límite 1000 XP/día y valores permitidos, no son antifraude robusto. Rachas locales se recalculan con las reglas actuales y no son históricamente inmutables. Temporizador no es servicio de fondo. No confiar en esta versión como recordatorio médico. Añadir limitación de peticiones, backups, cifrado, política de privacidad y pruebas antes de publicar. Iconos de interfaz Material vectoriales, no todos SVG; escudos y llama SVG. Sin integración real de Calendar ni notificaciones todavía.
+## Verificaciones opcionales
 
-## Actualización 0.3 (prevalece sobre el estado anterior)
-- Dashboard con widgets activables, reordenables y persistentes por cuenta.
-- QR de amistad y copia del código; catálogo de marcos basado en insignias reclamadas.
-- Programación local de avisos de misiones y resumen a las 22:30, ventana de siete días, zona Europe/Madrid, horarios aproximados; activación desde Perfil. No son avisos médicos fiables. Para Android, antes de compilar, seguir la configuración de manifiesto, desugaring y receptores del plugin https://pub.dev/packages/flutter_local_notifications/versions/18.0.1 ; en iOS configurar permisos y probar en el futuro. No hay push remoto ni acciones en notificaciones. El calendario de avisos se regenera al abrir y modificar datos; no garantiza renovación sin abrir la aplicación.
-- No se ha ejecutado Flutter ni verificado el comportamiento en dispositivos. Continúan pendientes Google Calendar, widgets externos, resolución de conflictos, cierre histórico de temporada, otras funciones descritas en limitaciones. No se debe considerar una versión final.
+Con Java y Python 3.13 disponibles, y el ZIP original en Descargas, las pruebas adicionales se ejecutan así.
 
-## v0.4: integraciones y archivo
-- Clasificación: el backend ya limita a amistades aceptadas con visibilidad activada y al propio usuario; no hay clasificación global. La interfaz se titula Clasificación.
-- Google Calendar: consulta del calendario principal con permiso de solo lectura y autorización explícita; Android/iOS/macOS y web. Habilitar Calendar API y configurar OAuth; no almacena tokens ni eventos. No incluye sincronización bidireccional ni selección de varios calendarios.
-- Push: `PUSH_ENABLED=true` en .env, credenciales Firebase Admin y Cloud Messaging configurado. Activar en perfil. El servidor revisa cada 30 segundos el estado sincronizado y envía avisos genéricos, con registro por dispositivo. No activar recordatorios locales y push simultáneamente si se quieren evitar duplicados. Push web y botones de completar/posponer desde notificación no implementados; iOS requiere APNs y pruebas futuras.
-- Widget Android: tras generar el proyecto Flutter con paquete es.alesis.lifequest, copiar `native/android/app/src/main/` a `android/app/src/main/` y añadir el receiver del snippet dentro de application. Widget de consulta y acceso a la app, no permite completar desde el launcher ni actualización autónoma a medianoche. iOS WidgetKit pendiente.
-- Temporadas: archivo automático en SQLite por worker del backend, desde diciembre 2026, fin exclusivo. Guarda XP, nivel y rango por usuario; consulta privada desde perfil. No archiva posiciones de amigos ni concede cosméticos finales automáticamente. Los cambios offline que lleguen después del cierre no recalculan el archivo.
-- Modelo ER: docs/ER.svg (vectorial), docs/ER.png, docs/ER.dot (editable Graphviz). Las tareas y progreso siguen en JSON; el diagrama distingue las relaciones lógicas de las tablas reales. No representa una migración a un esquema normalizado.
-- Sincronización sigue usando revisiones optimistas; conflictos requieren resolución manual. No es un motor de fusión offline completo.
-- No se ha compilado Flutter ni ejecutado Firebase/Google/Android; se necesita SDK y configuración real.
+~~~powershell
+$zip = "$env:USERPROFILE\Downloads\LifeQuest-IA40-datos.zip"
+py -3.13 .\scripts\test_install.py $zip
+py -3.13 -m venv .venv
+& .\.venv\Scripts\python.exe -m pip install numpy==2.2.6 onnxruntime==1.23.2
+& .\.venv\Scripts\python.exe .\scripts\test_apk.py .\build\app\outputs\flutter-apk\app-release.apk $zip
+~~~
 
-## v0.6 — estado vigente (prevalece sobre las secciones anteriores)
-- Avatar personal Base64 en tabla SQLite `avatars`, separado de los datos de progreso. Selección de galería, recorte cuadrado automático y compresión; servidor valida y convierte a WebP de 512×512, elimina metadatos y permite eliminar foto. Solo propietario y amigos aceptados pueden consultar la imagen. Se consulta al abrir perfil o clasificación; no hay caché persistente ni cámara ni recorte manual todavía.
-- Incluye los cambios acumulados de la base v0.5: fusión de cambios independientes con revisiones; conflictos concurrentes incompatibles siguen requiriendo resolución; selección de calendarios Google y creación/edición de eventos con permisos explícitos (no sincronización automática ni edición de eventos de día completo); archivo de posiciones entre amigos y registro de premios de cierre. No se ha comprobado que todas las recompensas archivadas sean equipables.
-- Diagrama ER actualizado: avatars, snapshots y season_awards.
-- Verificación local: `cd backend && python -m unittest discover -v` (12 pruebas superadas: imágenes, privacidad, fusión, temporadas); `python -m compileall -q .` correcto. Instalar requirements.txt para ejecutar la API completa. Firebase Admin y Flutter SDK ausentes del entorno de verificación; no se han probado endpoints HTTP autenticados, compilación Flutter, FCM, Google Calendar real o widgets nativos.
-- Siguen pendientes: widget externo interactivo y iOS, push web y acciones push, fusión de conflictos arbitrarios, integración Calendar automática, entrega/equipamiento completo de cosméticos, seguridad de producción y pruebas reales. No usar como recordatorio médico fiable. Base64 no es cifrado.
-- Para añadir cámara o permisos iOS en el futuro, configurar Info.plist según image_picker. Android/web se verificarán tras generar plataformas. No contiene credenciales.
+La primera prueba ejecuta la clase Java del instalador. La segunda verifica la separación y ejecuta los módulos Python empaquetados con el ZIP de IA en el ordenador. Para cambiar el paquete en desarrollo, extrae el ZIP en una carpeta aparte, ejecuta `py -3.13 scripts/pack_model.py CARPETA_DATOS CARPETA_SALIDA`, cambia la etiqueta de la nueva versión y vuelve a compilar. El APK distribuido solo admite el archivo original verificado.
+
+Las novedades se centran en Android. Las carpetas de escritorio, el servidor y la web precompilada se conservan como material de versiones anteriores. El historial está en `docs` y las pruebas anteriores del motor están en `pruebas40`.
+
