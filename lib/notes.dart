@@ -14,7 +14,13 @@ const _icons = [
   Icons.gesture_rounded,
   Icons.image_outlined,
 ];
-const _colors = [lilac, mint, gold, Color(0xfffba6d0), Color(0xff9ec7ff)];
+List<Color> _noteColors(BuildContext context) => [
+  context.lq.lilac,
+  context.lq.mint,
+  context.lq.gold,
+  context.lq.light ? const Color(0xffa6316a) : const Color(0xfffba6d0),
+  context.lq.light ? const Color(0xff235ca4) : const Color(0xff9ec7ff),
+];
 String _duration(int s) =>
     '${(s ~/ 60).toString().padLeft(2, '0')}:${(s % 60).toString().padLeft(2, '0')}';
 String _count(int n) => n == 1 ? '1 elemento marcado' : '$n elementos marcados';
@@ -40,9 +46,9 @@ class _ImageState extends State<NoteImage> {
   Widget build(BuildContext context) => FutureBuilder<Uint8List?>(
     future: bytes,
     builder: (c, s) {
-      const missing = Text(
+      final missing = Text(
         'Imagen no disponible en este dispositivo.',
-        style: TextStyle(color: subtle),
+        style: TextStyle(color: context.lq.subtle),
       );
       if (s.hasError) return missing;
       if (s.connectionState == ConnectionState.done && !s.hasData)
@@ -96,14 +102,17 @@ class NotesBoard extends StatelessWidget {
         : m.checklist
         ? 1
         : 0;
-    final color = _colors[type];
+    final color = _noteColors(context)[type];
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(20),
-        color: Color.alphaBlend(color.withValues(alpha: .055), panelColor),
-        border: Border.all(color: m.pinned ? color : line),
+        color: Color.alphaBlend(
+          color.withValues(alpha: .055),
+          context.lq.panelColor,
+        ),
+        border: Border.all(color: m.pinned ? color : context.lq.line),
       ),
       child: Material(
         type: MaterialType.transparency,
@@ -127,7 +136,7 @@ class NotesBoard extends StatelessWidget {
                       },
                       icon: Icon(
                         m.pinned ? Icons.push_pin : Icons.push_pin_outlined,
-                        color: m.pinned ? gold : subtle,
+                        color: m.pinned ? context.lq.gold : context.lq.subtle,
                         size: 18,
                       ),
                     ),
@@ -135,10 +144,10 @@ class NotesBoard extends StatelessWidget {
                       tooltip: 'Eliminar nota',
                       visualDensity: VisualDensity.compact,
                       onPressed: () => remove(index),
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.delete_outline,
                         size: 19,
-                        color: subtle,
+                        color: context.lq.subtle,
                       ),
                     ),
                   ],
@@ -153,6 +162,7 @@ class NotesBoard extends StatelessWidget {
                     padding: const EdgeInsets.only(bottom: 10, right: 5),
                     child: Sketch(m.ink),
                   ),
+                if (m.empty) const Text('Nota vacía'),
                 if (m.title.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 5),
@@ -178,7 +188,7 @@ class NotesBoard extends StatelessWidget {
                     padding: const EdgeInsets.only(top: 8),
                     child: Row(
                       children: [
-                        const Icon(Icons.play_circle_outline, color: gold),
+                        Icon(Icons.play_circle_outline, color: context.lq.gold),
                         const SizedBox(width: 6),
                         Flexible(
                           child: Text('Audio · ${_duration(m.duration)}'),
@@ -196,10 +206,10 @@ class NotesBoard extends StatelessWidget {
                       constraints: const BoxConstraints(minHeight: 43),
                       child: Row(
                         children: [
-                          const Icon(
+                          Icon(
                             Icons.check_box_outline_blank_rounded,
                             size: 20,
-                            color: mint,
+                            color: context.lq.mint,
                           ),
                           const SizedBox(width: 7),
                           Expanded(
@@ -216,14 +226,14 @@ class NotesBoard extends StatelessWidget {
                 if (pending.length > 5)
                   Text(
                     'Y ${pending.length - 5} más',
-                    style: const TextStyle(color: subtle),
+                    style: TextStyle(color: context.lq.subtle),
                   ),
                 if (count > 0)
                   Padding(
                     padding: const EdgeInsets.only(top: 9),
                     child: Text(
                       _count(count),
-                      style: const TextStyle(color: mint, fontSize: 13),
+                      style: TextStyle(color: context.lq.mint, fontSize: 13),
                     ),
                   ),
               ],
@@ -288,13 +298,15 @@ class NotesBoard extends StatelessWidget {
                             Container(
                               padding: const EdgeInsets.all(11),
                               decoration: BoxDecoration(
-                                color: _colors[k.index].withValues(alpha: .13),
+                                color: _noteColors(
+                                  context,
+                                )[k.index].withValues(alpha: .13),
                                 borderRadius: BorderRadius.circular(16),
                               ),
                               child: Icon(
                                 _icons[k.index],
                                 size: 24,
-                                color: _colors[k.index],
+                                color: _noteColors(context)[k.index],
                               ),
                             ),
                             const SizedBox(height: 6),
@@ -325,7 +337,7 @@ class NotesBoard extends StatelessWidget {
                       ? Icons.sticky_note_2_outlined
                       : Icons.search_off_rounded,
                   size: 44,
-                  color: lilac,
+                  color: context.lq.lilac,
                 ),
                 const SizedBox(height: 14),
                 Text(
@@ -343,7 +355,7 @@ class NotesBoard extends StatelessWidget {
                       ? 'Elige un formato o pulsa + para escribir.'
                       : 'Prueba otra palabra del título, texto o lista.',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: subtle),
+                  style: TextStyle(color: context.lq.subtle),
                 ),
               ],
             ),
@@ -381,21 +393,71 @@ class NotesBoard extends StatelessWidget {
 class MemoPage extends StatefulWidget {
   final String? original;
   final NoteKind kind;
-  const MemoPage({super.key, this.original, required this.kind});
+  final Future<void> Function(String?) onSave;
+  const MemoPage({
+    super.key,
+    this.original,
+    required this.kind,
+    required this.onSave,
+  });
   @override
   State<MemoPage> createState() => _EditorState();
 }
 
 class _EditorState extends State<MemoPage> with WidgetsBindingObserver {
   late final note = Memo.read(widget.original ?? '');
-  late final String initial;
-  bool expanded = false,
-      recording = false,
-      playing = false,
-      waiting = false,
-      saved = false;
+  String? _stored;
+  Future<bool>? _writing;
+  Timer? _delay, _deadline;
+  int _revision = 0;
+  bool _failed = false, _leaving = false;
+
+  void changed({bool now = false}) {
+    _revision++;
+    _delay?.cancel();
+    if (now) {
+      unawaited(flush());
+    } else {
+      _delay = Timer(const Duration(milliseconds: 260), flush);
+      // Continuous typing still reaches storage at least once per burst.
+      _deadline ??= Timer(const Duration(seconds: 1), flush);
+    }
+  }
+
+  void edit(VoidCallback action) {
+    if (_leaving) return;
+    setState(action);
+    changed(now: true);
+  }
+
+  Future<bool> flush() {
+    _delay?.cancel();
+    _deadline?.cancel();
+    _deadline = null;
+    return _writing ??= _saveLatest().whenComplete(() => _writing = null);
+  }
+
+  Future<bool> _saveLatest() async {
+    while (mounted) {
+      final revision = _revision;
+      final text = note.empty && widget.original == null ? null : note.encode();
+      if (!_failed && text == _stored) return true;
+      try {
+        await widget.onSave(text);
+        _stored = text;
+        if (_failed && mounted) setState(() => _failed = false);
+      } catch (_) {
+        if (mounted) setState(() => _failed = true);
+        return false;
+      }
+      if (revision == _revision) return true;
+    }
+    return false;
+  }
+
+  bool expanded = false, recording = false, playing = false, waiting = false;
   int seconds = 0;
-  final fresh = <String>{};
+
   Timer? timer, playTimer;
   NoteLine? focused;
   @override
@@ -406,7 +468,7 @@ class _EditorState extends State<MemoPage> with WidgetsBindingObserver {
       note.checklist = true;
       addRow();
     }
-    initial = note.encode();
+    _stored = widget.original == null ? null : note.encode();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       if (widget.kind == NoteKind.drawing) draw();
@@ -431,6 +493,7 @@ class _EditorState extends State<MemoPage> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.inactive ||
         state == AppLifecycleState.paused) {
+      unawaited(flush());
       if (recording && !waiting) record();
       if (playing) stop();
     }
@@ -439,6 +502,8 @@ class _EditorState extends State<MemoPage> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _delay?.cancel();
+    _deadline?.cancel();
     timer?.cancel();
     playTimer?.cancel();
     if (playing) phone.invokeMethod('stopPlay');
@@ -446,19 +511,25 @@ class _EditorState extends State<MemoPage> with WidgetsBindingObserver {
       phone.invokeMethod<String>('endRecord').then((id) {
         if (id != null) discardMedia(id);
       });
-    for (final id in fresh) {
-      if (!saved || !note.media.contains(id)) discardMedia(id);
-    }
     super.dispose();
   }
 
   Future<void> draw() async {
     FocusManager.instance.primaryFocus?.unfocus();
-    final next = await Navigator.push<List<InkLine>>(
+    await Navigator.push<void>(
       context,
-      MaterialPageRoute(builder: (_) => DrawScreen(note.ink)),
+      MaterialPageRoute<void>(
+        builder: (_) => DrawScreen(
+          note.ink,
+          onChange: (strokes) {
+            if (!mounted) return;
+            setState(() => note.ink = List.of(strokes));
+            changed();
+          },
+        ),
+      ),
     );
-    if (mounted && next != null) setState(() => note.ink = next);
+    if (mounted) await flush();
   }
 
   Future<void> picture() async {
@@ -501,8 +572,8 @@ class _EditorState extends State<MemoPage> with WidgetsBindingObserver {
         discardMedia(id);
         return;
       }
-      fresh.add(id);
       note.photo = id;
+      changed(now: true);
     } catch (_) {
       message('No se pudo guardar la imagen. Prueba otra foto.');
     } finally {
@@ -526,9 +597,9 @@ class _EditorState extends State<MemoPage> with WidgetsBindingObserver {
           discardMedia(id);
           return;
         }
-        fresh.add(id);
         note.voice = id;
         note.duration = seconds.clamp(1, 3600);
+        changed(now: true);
       } else {
         if (!await permit(context, 'mic') || !mounted) return;
         await phone.invokeMethod('record');
@@ -577,42 +648,17 @@ class _EditorState extends State<MemoPage> with WidgetsBindingObserver {
   }
 
   Future<void> leave() async {
-    if (waiting) return;
+    if (waiting || _leaving) return;
+    _leaving = true;
+    FocusScope.of(context).unfocus();
     if (recording) await record();
     if (!mounted) return;
-    if (note.encode() != initial && !note.empty) {
-      final exit = await showDialog<bool>(
-        context: context,
-        builder: (c) => AlertDialog(
-          title: const Text('¿Guardar los cambios?'),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(c, false),
-              child: const Text('Descartar'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(c, true),
-              child: const Text('Guardar'),
-            ),
-          ],
-        ),
-      );
-      if (!mounted || exit == null) return;
-      if (exit) {
-        save();
-        return;
-      }
+    final ok = await flush();
+    if (mounted && ok) {
+      Navigator.pop(context);
+    } else {
+      _leaving = false;
     }
-    if (mounted) Navigator.pop(context);
-  }
-
-  void save() {
-    if (note.empty) {
-      message('Añade contenido a la nota antes de guardarla.');
-      return;
-    }
-    saved = true;
-    Navigator.pop(context, note.encode());
   }
 
   Widget row(NoteLine line) {
@@ -625,7 +671,7 @@ class _EditorState extends State<MemoPage> with WidgetsBindingObserver {
           onChanged: (_) {
             if (line.text.trim().isEmpty) return;
             FocusScope.of(context).unfocus();
-            setState(() {
+            edit(() {
               line.done = !line.done;
               focused = null;
             });
@@ -637,7 +683,7 @@ class _EditorState extends State<MemoPage> with WidgetsBindingObserver {
             autofocus: focused == line,
             style: TextStyle(
               decoration: line.done ? TextDecoration.lineThrough : null,
-              color: line.done ? subtle : null,
+              color: line.done ? context.lq.subtle : null,
             ),
             textInputAction: TextInputAction.next,
             maxLines: null,
@@ -648,14 +694,17 @@ class _EditorState extends State<MemoPage> with WidgetsBindingObserver {
               filled: false,
               isDense: true,
             ),
-            onChanged: (v) => line.text = v,
+            onChanged: (v) {
+              line.text = v;
+              changed();
+            },
             onFieldSubmitted: (_) => setState(addRow),
           ),
         ),
         IconButton(
           tooltip: 'Quitar elemento',
           icon: const Icon(Icons.close, size: 18),
-          onPressed: () => setState(() => note.lines.remove(line)),
+          onPressed: () => edit(() => note.lines.remove(line)),
         ),
       ],
     );
@@ -663,7 +712,7 @@ class _EditorState extends State<MemoPage> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    return PopScope<String>(
+    return PopScope<void>(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) leave();
@@ -682,16 +731,21 @@ class _EditorState extends State<MemoPage> with WidgetsBindingObserver {
           actions: [
             IconButton(
               tooltip: note.pinned ? 'Desfijar' : 'Fijar',
-              onPressed: () => setState(() => note.pinned = !note.pinned),
+              onPressed: () => edit(() => note.pinned = !note.pinned),
               icon: Icon(
                 note.pinned ? Icons.push_pin : Icons.push_pin_outlined,
-                color: note.pinned ? gold : null,
+                color: note.pinned ? context.lq.gold : null,
               ),
             ),
-            TextButton(
-              onPressed: waiting || recording ? null : save,
-              child: const Text('Guardar'),
-            ),
+            if (_failed)
+              IconButton(
+                tooltip: 'Error al guardar. Reintentar',
+                onPressed: flush,
+                icon: Icon(
+                  Icons.cloud_off_outlined,
+                  color: Theme.of(context).colorScheme.error,
+                ),
+              ),
           ],
         ),
         body: SafeArea(
@@ -703,9 +757,22 @@ class _EditorState extends State<MemoPage> with WidgetsBindingObserver {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    if (_failed)
+                      ListTile(
+                        leading: const Icon(Icons.error_outline),
+                        title: const Text(
+                          'No se pudo guardar. Comprueba el espacio disponible.',
+                        ),
+                        subtitle: const Text('Toca para reintentar'),
+                        onTap: flush,
+                      ),
                     TextFormField(
+                      key: const ValueKey('note-title'),
                       initialValue: note.title,
-                      onChanged: (s) => note.title = s,
+                      onChanged: (s) {
+                        note.title = s;
+                        changed();
+                      },
                       style: const TextStyle(
                         fontSize: 23,
                         fontWeight: FontWeight.w700,
@@ -740,7 +807,7 @@ class _EditorState extends State<MemoPage> with WidgetsBindingObserver {
                         ),
                       ),
                       TextButton(
-                        onPressed: () => setState(() => note.photo = null),
+                        onPressed: () => edit(() => note.photo = null),
                         child: const Text('Quitar imagen'),
                       ),
                     ],
@@ -755,7 +822,7 @@ class _EditorState extends State<MemoPage> with WidgetsBindingObserver {
                           ),
                           IconButton(
                             tooltip: 'Quitar dibujo',
-                            onPressed: () => setState(() => note.ink = []),
+                            onPressed: () => edit(() => note.ink = []),
                             icon: const Icon(Icons.delete_outline),
                           ),
                         ],
@@ -773,7 +840,7 @@ class _EditorState extends State<MemoPage> with WidgetsBindingObserver {
                               playing
                                   ? Icons.stop_circle_outlined
                                   : Icons.play_circle_outline,
-                              color: gold,
+                              color: context.lq.gold,
                             ),
                           ),
                           title: Text('Audio · ${_duration(note.duration)}'),
@@ -781,7 +848,7 @@ class _EditorState extends State<MemoPage> with WidgetsBindingObserver {
                             tooltip: 'Quitar audio',
                             onPressed: () {
                               if (playing) stop();
-                              setState(() => note.voice = null);
+                              edit(() => note.voice = null);
                             },
                             icon: const Icon(Icons.close),
                           ),
@@ -805,7 +872,7 @@ class _EditorState extends State<MemoPage> with WidgetsBindingObserver {
                           title: Text(_count(note.checked)),
                           leading: Icon(
                             expanded ? Icons.expand_less : Icons.expand_more,
-                            color: mint,
+                            color: context.lq.mint,
                           ),
                           onTap: () => setState(() => expanded = !expanded),
                         ),
@@ -815,11 +882,15 @@ class _EditorState extends State<MemoPage> with WidgetsBindingObserver {
                       ],
                     ],
                     TextFormField(
+                      key: const ValueKey('note-body'),
                       initialValue: note.body,
                       autofocus:
                           widget.original == null &&
                           widget.kind == NoteKind.text,
-                      onChanged: (s) => note.body = s,
+                      onChanged: (s) {
+                        note.body = s;
+                        changed();
+                      },
                       minLines: 4,
                       maxLines: null,
                       keyboardType: TextInputType.multiline,
@@ -842,7 +913,7 @@ class _EditorState extends State<MemoPage> with WidgetsBindingObserver {
         ),
         bottomNavigationBar: SafeArea(
           child: Material(
-            color: panelColor,
+            color: context.lq.panelColor,
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 12),
               child: recording
@@ -869,11 +940,11 @@ class _EditorState extends State<MemoPage> with WidgetsBindingObserver {
                           tooltip: 'Añadir lista',
                           onPressed: waiting
                               ? null
-                              : () => setState(() {
+                              : () => edit(() {
                                   note.checklist = true;
                                   addRow();
                                 }),
-                          icon: const Icon(Icons.checklist, color: mint),
+                          icon: Icon(Icons.checklist, color: context.lq.mint),
                         ),
                         if (androidPhone)
                           IconButton(
@@ -881,15 +952,18 @@ class _EditorState extends State<MemoPage> with WidgetsBindingObserver {
                             onPressed: waiting || playing || note.voice != null
                                 ? null
                                 : record,
-                            icon: const Icon(
+                            icon: Icon(
                               Icons.mic_none_rounded,
-                              color: gold,
+                              color: context.lq.gold,
                             ),
                           ),
                         IconButton(
                           tooltip: 'Dibujar',
                           onPressed: waiting ? null : draw,
-                          icon: Icon(Icons.gesture, color: _colors[3]),
+                          icon: Icon(
+                            Icons.gesture,
+                            color: _noteColors(context)[3],
+                          ),
                         ),
                         if (androidPhone)
                           IconButton(
@@ -897,7 +971,10 @@ class _EditorState extends State<MemoPage> with WidgetsBindingObserver {
                             onPressed: waiting || note.photo != null
                                 ? null
                                 : picture,
-                            icon: Icon(Icons.image_outlined, color: _colors[4]),
+                            icon: Icon(
+                              Icons.image_outlined,
+                              color: _noteColors(context)[4],
+                            ),
                           ),
                       ],
                     ),

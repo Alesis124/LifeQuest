@@ -142,18 +142,18 @@ class _InstallState extends State<ModelInstall> {
             ),
           ),
           ListTile(
-            leading: const Icon(Icons.folder_open_outlined, color: mint),
+            leading: Icon(Icons.folder_open_outlined, color: context.lq.mint),
             title: const Text('Elegir el ZIP del teléfono'),
             onTap: () => Navigator.pop(c, 'import'),
           ),
           ListTile(
-            leading: const Icon(Icons.lock_outline, color: lilac),
+            leading: Icon(Icons.lock_outline, color: context.lq.lilac),
             title: const Text('Tengo acceso privado'),
             subtitle: const Text('Usar un token temporal de solo lectura'),
             onTap: () => Navigator.pop(c, 'private'),
           ),
           ListTile(
-            leading: const Icon(Icons.public, color: subtle),
+            leading: Icon(Icons.public, color: context.lq.subtle),
             title: const Text('Descargar de la publicación pública'),
             subtitle: const Text(
               'Disponible cuando el repositorio sea público',
@@ -259,14 +259,14 @@ class _InstallState extends State<ModelInstall> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Align(
+                    Align(
                       alignment: Alignment.centerLeft,
                       child: CircleAvatar(
                         radius: 30,
-                        backgroundColor: Color(0xff3b2b61),
+                        backgroundColor: context.lq.selected,
                         child: Icon(
                           Icons.auto_awesome_rounded,
-                          color: lilac,
+                          color: context.lq.lilac,
                           size: 31,
                         ),
                       ),
@@ -285,8 +285,8 @@ class _InstallState extends State<ModelInstall> {
                       ready
                           ? 'El modelo está en este teléfono. Puedes usarlo en modo avión.'
                           : 'Escribe tus planes y recibe propuestas de tareas. La IA es opcional y, una vez instalada, funciona sin conexión.',
-                      style: const TextStyle(
-                        color: subtle,
+                      style: TextStyle(
+                        color: context.lq.subtle,
                         fontSize: 16,
                         height: 1.42,
                       ),
@@ -303,7 +303,7 @@ class _InstallState extends State<ModelInstall> {
                                   ready
                                       ? Icons.check_circle_outline
                                       : Icons.download_rounded,
-                                  color: mint,
+                                  color: context.lq.mint,
                                 ),
                                 const SizedBox(width: 10),
                                 const Expanded(
@@ -326,8 +326,8 @@ class _InstallState extends State<ModelInstall> {
                                 padding: const EdgeInsets.only(top: 10),
                                 child: Text(
                                   'Reserva ${((data!['disk'] + data!['size'] + 8000000) / 1000000).ceil()} MB libres durante la instalación. Después se borra la copia temporal.',
-                                  style: const TextStyle(
-                                    color: subtle,
+                                  style: TextStyle(
+                                    color: context.lq.subtle,
                                     fontSize: 13,
                                   ),
                                 ),
@@ -335,7 +335,7 @@ class _InstallState extends State<ModelInstall> {
                             if (!busy && !ready && partial > 0)
                               Text(
                                 'Descargados ${mb(partial)} MB',
-                                style: const TextStyle(color: gold),
+                                style: TextStyle(color: context.lq.gold),
                               ),
                           ],
                         ),
@@ -413,7 +413,10 @@ class _InstallState extends State<ModelInstall> {
                       Text(
                         'Origen · GitHub / $repository',
                         textAlign: TextAlign.center,
-                        style: const TextStyle(color: subtle, fontSize: 13),
+                        style: TextStyle(
+                          color: context.lq.subtle,
+                          fontSize: 13,
+                        ),
                       ),
                       if (repository == 'Alesis124/LifeQuest')
                         TextButton(

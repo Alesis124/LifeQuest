@@ -2,6 +2,9 @@ package es.alesis.lifequest
 
 import android.Manifest.permission.*
 import android.content.Intent
+import android.database.ContentObserver
+import android.provider.CalendarContract
+import android.provider.Settings
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -27,12 +30,46 @@ class MainActivity : FlutterActivity() {
     private val pack by lazy { ModelPack(applicationContext) }
     private val media by lazy { NoteMedia(applicationContext) }
     private val calendar by lazy { GoogleStore(applicationContext) }
+    private var updates: MethodChannel? = null
+    private var observing = false
+    private val announce = Runnable { updates?.invokeMethod("changed", null) }
+    private val calendarObserver = object : ContentObserver(ui) {
+        override fun onChange(selfChange: Boolean) {
+            ui.removeCallbacks(announce)
+            ui.postDelayed(announce, 500L)
+        }
+    }
+    private fun observe(enable: Boolean) {
+        if (observing == enable) return
+        if (enable) {
+            contentResolver.registerContentObserver(CalendarContract.CONTENT_URI, true, calendarObserver)
+        } else {
+            contentResolver.unregisterContentObserver(calendarObserver)
+            ui.removeCallbacks(announce)
+        }
+        observing = enable
+    }
     private var phone:MethodChannel?=null
     private var request:MethodChannel.Result?=null
     private var selector:MethodChannel.Result?=null
     override fun configureFlutterEngine(engine: FlutterEngine) {
         super.configureFlutterEngine(engine)
         val app = applicationContext
+        updates=MethodChannel(engine.dartExecutor.binaryMessenger, "$PLATFORM/calendar").apply {
+            setMethodCallHandler { call, result ->
+                try {
+                    if (call.method != "watch") result.notImplemented()
+                    else {
+                        observe(call.arguments == true)
+                        result.success(null)
+                    }
+                } catch (_: SecurityException) {
+                    result.error("permission", null, null)
+                } catch (_: Exception) {
+                    result.error("operation", null, null)
+                }
+            }
+        }
         phone=MethodChannel(engine.dartExecutor.binaryMessenger,PLATFORM).apply {setMethodCallHandler(::handle)}
         MethodChannel(engine.dartExecutor.binaryMessenger, AI).setMethodCallHandler { call, result ->
             val text = call.arguments as? String
@@ -95,6 +132,16 @@ class MainActivity : FlutterActivity() {
                         type="*/*"
                     },4101) } catch(e:Exception){selector=null;throw e}
                 }
+                "addGoogleAccount" -> {
+                    startActivity(Intent(Settings.ACTION_ADD_ACCOUNT).apply {
+                        putExtra(Settings.EXTRA_ACCOUNT_TYPES, arrayOf("com.google"))
+                    })
+                    result.success(null)
+                }
+                "syncSettings" -> {
+                    startActivity(Intent(Settings.ACTION_SYNC_SETTINGS))
+                    result.success(null)
+                }
                 "canWrite" -> result.success(checkSelfPermission(WRITE_CALENDAR)==PackageManager.PERMISSION_GRANTED)
                 "permission" -> {
                     val permissions=when(call.arguments){
@@ -140,6 +187,9 @@ class MainActivity : FlutterActivity() {
     }
     override fun onPause(){ media.pause();super.onPause() }
     override fun cleanUpFlutterEngine(engine:FlutterEngine) {
+        observe(false)
+        updates?.setMethodCallHandler(null)
+        updates=null
         phone?.setMethodCallHandler(null)
         phone=null
         media.close()

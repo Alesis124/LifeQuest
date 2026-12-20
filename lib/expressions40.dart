@@ -85,9 +85,9 @@ class _Expressions40State extends State<Expressions40> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
+        Text(
           'Elige cómo interpretar tus frases en este móvil. Solo se usarán en los próximos mensajes.',
-          style: TextStyle(color: subtle, fontSize: 14),
+          style: TextStyle(color: context.lq.subtle, fontSize: 14),
         ),
         const SizedBox(height: 18),
         if (words.length < 32) ...[
@@ -109,7 +109,8 @@ class _Expressions40State extends State<Expressions40> {
               hintText: 'estudiar matemáticas',
             ),
           ),
-          if (error != null) Text(error!, style: const TextStyle(color: gold)),
+          if (error != null)
+            Text(error!, style: TextStyle(color: context.lq.gold)),
           FilledButton.icon(
             onPressed: saving ? null : () => change(),
             icon: const Icon(Icons.add),

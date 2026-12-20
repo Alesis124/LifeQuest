@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'model.dart';
+import 'agenda_picker.dart';
 
 class QuestEditor extends StatefulWidget {
   final DateTime date;
@@ -163,7 +164,7 @@ class _QuestEditorState extends State<QuestEditor> {
   }
 
   Future<void> pickDate(TextEditingController c) async {
-    final min = DateTime(1900), max = DateTime(2200);
+    final min = DateTime(1900), max = DateTime(2200, 12, 31);
     final current =
         DateTime.tryParse(c.text) ??
         DateTime.tryParse(start.text) ??
@@ -173,12 +174,8 @@ class _QuestEditorState extends State<QuestEditor> {
         : current.isAfter(max)
         ? max
         : current;
-    final d = await showDatePicker(
-      context: context,
-      initialDate: initial,
-      firstDate: min,
-      lastDate: max,
-    );
+    FocusScope.of(context).unfocus();
+    final d = await chooseQuestDate(context, initial);
     if (d != null && mounted)
       setState(() {
         c.text = dayKey(d);
@@ -226,168 +223,14 @@ class _QuestEditorState extends State<QuestEditor> {
     ],
   );
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    insetPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 24),
-    title: Text(widget.existing == null ? 'Nueva tarea' : 'Editar tarea'),
-    content: SizedBox(
-      width: 460,
-      child: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: title,
-              autofocus: widget.existing == null,
-              textCapitalization: TextCapitalization.sentences,
-              textInputAction: TextInputAction.done,
-              onSubmitted: (_) => save(),
-              decoration: const InputDecoration(
-                labelText: '¿Qué tienes que hacer?',
-                hintText: 'Ej. Comprar pan',
-              ),
-            ),
-            const SizedBox(height: 16),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                OutlinedButton.icon(
-                  onPressed: () => pickDate(start),
-                  icon: const Icon(Icons.calendar_today_outlined),
-                  label: Text(dateLabel),
-                ),
-                OutlinedButton.icon(
-                  onPressed: () => pickTime(time),
-                  icon: const Icon(Icons.schedule),
-                  label: Text(time.text.isEmpty ? 'Sin hora' : time.text),
-                ),
-                if (time.text.isNotEmpty)
-                  IconButton(
-                    tooltip: 'Quitar hora',
-                    onPressed: () => setState(() => time.clear()),
-                    icon: const Icon(Icons.close),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            ExpansionTile(
-              tilePadding: EdgeInsets.zero,
-              childrenPadding: const EdgeInsets.only(bottom: 12),
-              initiallyExpanded:
-                  widget.existing != null ||
-                  widget.suggestion?.frequency == "repeat",
-              title: const Text('Más opciones'),
-              subtitle: const Text('Repetición, XP, subtareas y límites'),
-              children: [
-                DropdownButtonFormField<String>(
-                  isExpanded: true,
-                  initialValue: frequency,
-                  decoration: const InputDecoration(labelText: 'Repetir'),
-                  items: const [
-                    DropdownMenuItem(value: 'once', child: Text('No repetir')),
-                    DropdownMenuItem(
-                      value: 'repeat',
-                      child: Text('Personalizar días'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'interval',
-                      child: Text('Cada N días'),
-                    ),
-                  ],
-                  onChanged: (v) => setState(() => frequency = v!),
-                ),
-                const SizedBox(height: 12),
-                if (frequency != 'once') ...[
-                  if (frequency == 'interval')
-                    field(interval, 'Intervalo en días'),
-                  const Text('Días de semana (vacío = todos)'),
-                  chips(List.generate(7, (i) => i + 1), days, [
-                    'L',
-                    'M',
-                    'X',
-                    'J',
-                    'V',
-                    'S',
-                    'D',
-                  ]),
-                  const SizedBox(height: 12),
-                  const Text('Meses (vacío = todos)'),
-                  chips(List.generate(12, (i) => i + 1), months, [
-                    'Ene',
-                    'Feb',
-                    'Mar',
-                    'Abr',
-                    'May',
-                    'Jun',
-                    'Jul',
-                    'Ago',
-                    'Sep',
-                    'Oct',
-                    'Nov',
-                    'Dic',
-                  ]),
-                  const SizedBox(height: 12),
-                  const Text('Días del mes (vacío = todos)'),
-                  chips(
-                    List.generate(31, (i) => i + 1),
-                    dates,
-                    List.generate(31, (i) => '${i + 1}'),
-                  ),
-                  const SizedBox(height: 12),
-                ],
-                pickerRow(
-                  'Fecha de fin',
-                  end,
-                  () => pickDate(end),
-                  Icons.event_outlined,
-                ),
-                const SizedBox(height: 12),
-                pickerRow(
-                  'Hora límite',
-                  deadline,
-                  () => pickTime(deadline),
-                  Icons.schedule,
-                ),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Cuenta para la racha'),
-                  value: required,
-                  onChanged: (v) => setState(() => required = v),
-                ),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Registro de medicación'),
-                  value: medication,
-                  onChanged: (v) => setState(() => medication = v),
-                ),
-                if (!medication)
-                  DropdownButtonFormField<int>(
-                    isExpanded: true,
-                    initialValue: xp,
-                    decoration: const InputDecoration(labelText: 'Experiencia'),
-                    items: [
-                      for (final x in {10, 25, 50, 100, xp})
-                        DropdownMenuItem(value: x, child: Text('$x XP')),
-                    ],
-                    onChanged: (v) => setState(() => xp = v!),
-                  ),
-                field(items, 'Subtareas: una por línea', lines: 3),
-              ],
-            ),
-            if (error != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text(
-                  error!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
-              ),
-          ],
-        ),
-      ),
-    ),
-    actions: [
+  Widget build(BuildContext context) {
+    final screen = MediaQuery.of(context);
+    final compact =
+        screen.size.height -
+            screen.viewInsets.bottom -
+            screen.padding.vertical <
+        260;
+    final actions = <Widget>[
       TextButton(
         onPressed: () => Navigator.pop(context),
         child: const Text('Cancelar'),
@@ -398,6 +241,219 @@ class _QuestEditorState extends State<QuestEditor> {
           widget.existing == null ? 'Crear tarea' : 'Guardar cambios',
         ),
       ),
-    ],
-  );
+    ];
+    final footer = OverflowBar(
+      alignment: MainAxisAlignment.end,
+      spacing: 8,
+      children: actions,
+    );
+    return Dialog(
+      insetAnimationDuration: Duration.zero,
+      insetPadding: EdgeInsets.symmetric(
+        horizontal: 14,
+        vertical: compact ? 4 : 20,
+      ),
+      child: SizedBox(
+        width: 508,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: SingleChildScrollView(
+                padding: EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: compact ? 10 : 20,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (!compact)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 18),
+                        child: Text(
+                          widget.existing == null
+                              ? 'Nueva tarea'
+                              : 'Editar tarea',
+                          style: Theme.of(context).textTheme.headlineSmall,
+                        ),
+                      ),
+                    TextField(
+                      controller: title,
+                      autofocus: widget.existing == null,
+                      textCapitalization: TextCapitalization.sentences,
+                      textInputAction: TextInputAction.done,
+                      onSubmitted: (_) => save(),
+                      decoration: const InputDecoration(
+                        labelText: '¿Qué tienes que hacer?',
+                        hintText: 'Ej. Comprar pan',
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        OutlinedButton.icon(
+                          onPressed: () => pickDate(start),
+                          icon: const Icon(Icons.calendar_today_outlined),
+                          label: Text(dateLabel),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: () => pickTime(time),
+                          icon: const Icon(Icons.schedule),
+                          label: Text(
+                            time.text.isEmpty ? 'Sin hora' : time.text,
+                          ),
+                        ),
+                        if (time.text.isNotEmpty)
+                          IconButton(
+                            tooltip: 'Quitar hora',
+                            onPressed: () => setState(() => time.clear()),
+                            icon: const Icon(Icons.close),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    ExpansionTile(
+                      tilePadding: EdgeInsets.zero,
+                      childrenPadding: const EdgeInsets.only(bottom: 12),
+                      initiallyExpanded:
+                          widget.existing != null ||
+                          widget.suggestion?.frequency == "repeat",
+                      title: const Text('Más opciones'),
+                      subtitle: const Text(
+                        'Repetición, XP, subtareas y límites',
+                      ),
+                      children: [
+                        DropdownButtonFormField<String>(
+                          isExpanded: true,
+                          initialValue: frequency,
+                          decoration: const InputDecoration(
+                            labelText: 'Repetir',
+                          ),
+                          items: const [
+                            DropdownMenuItem(
+                              value: 'once',
+                              child: Text('No repetir'),
+                            ),
+                            DropdownMenuItem(
+                              value: 'repeat',
+                              child: Text('Personalizar días'),
+                            ),
+                            DropdownMenuItem(
+                              value: 'interval',
+                              child: Text('Cada N días'),
+                            ),
+                          ],
+                          onChanged: (v) => setState(() => frequency = v!),
+                        ),
+                        const SizedBox(height: 12),
+                        if (frequency != 'once') ...[
+                          if (frequency == 'interval')
+                            field(interval, 'Intervalo en días'),
+                          const Text('Días de semana (vacío = todos)'),
+                          chips(List.generate(7, (i) => i + 1), days, [
+                            'L',
+                            'M',
+                            'X',
+                            'J',
+                            'V',
+                            'S',
+                            'D',
+                          ]),
+                          const SizedBox(height: 12),
+                          const Text('Meses (vacío = todos)'),
+                          chips(List.generate(12, (i) => i + 1), months, [
+                            'Ene',
+                            'Feb',
+                            'Mar',
+                            'Abr',
+                            'May',
+                            'Jun',
+                            'Jul',
+                            'Ago',
+                            'Sep',
+                            'Oct',
+                            'Nov',
+                            'Dic',
+                          ]),
+                          const SizedBox(height: 12),
+                          const Text('Días del mes (vacío = todos)'),
+                          chips(
+                            List.generate(31, (i) => i + 1),
+                            dates,
+                            List.generate(31, (i) => '${i + 1}'),
+                          ),
+                          const SizedBox(height: 12),
+                        ],
+                        pickerRow(
+                          'Fecha de fin',
+                          end,
+                          () => pickDate(end),
+                          Icons.event_outlined,
+                        ),
+                        const SizedBox(height: 12),
+                        pickerRow(
+                          'Hora límite',
+                          deadline,
+                          () => pickTime(deadline),
+                          Icons.schedule,
+                        ),
+                        SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text('Cuenta para la racha'),
+                          value: required,
+                          onChanged: (v) => setState(() => required = v),
+                        ),
+                        SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text('Registro de medicación'),
+                          value: medication,
+                          onChanged: (v) => setState(() => medication = v),
+                        ),
+                        if (!medication)
+                          DropdownButtonFormField<int>(
+                            isExpanded: true,
+                            initialValue: xp,
+                            decoration: const InputDecoration(
+                              labelText: 'Experiencia',
+                            ),
+                            items: [
+                              for (final x in {10, 25, 50, 100, xp})
+                                DropdownMenuItem(
+                                  value: x,
+                                  child: Text('$x XP'),
+                                ),
+                            ],
+                            onChanged: (v) => setState(() => xp = v!),
+                          ),
+                        field(items, 'Subtareas: una por línea', lines: 3),
+                      ],
+                    ),
+                    if (error != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Text(
+                          error!,
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                        ),
+                      ),
+                    if (compact) footer,
+                  ],
+                ),
+              ),
+            ),
+            if (!compact)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+                child: footer,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 }

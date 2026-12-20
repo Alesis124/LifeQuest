@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 import 'note_data.dart';
-import 'style.dart';
 
 const colorsInk = [
   Color(0xff303349),
@@ -64,7 +63,8 @@ class Sketch extends StatelessWidget {
 
 class DrawScreen extends StatefulWidget {
   final List<InkLine> lines;
-  const DrawScreen(this.lines, {super.key});
+  final ValueChanged<List<InkLine>> onChange;
+  const DrawScreen(this.lines, {super.key, required this.onChange});
   @override
   State<DrawScreen> createState() => _DrawState();
 }
@@ -74,6 +74,11 @@ class _DrawState extends State<DrawScreen> {
   final List<InkLine> future = [];
   int active = 0;
   int? pointer;
+  void changed(VoidCallback action) {
+    setState(action);
+    widget.onChange(strokes);
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
@@ -83,20 +88,15 @@ class _DrawState extends State<DrawScreen> {
           tooltip: 'Deshacer',
           onPressed: strokes.isEmpty
               ? null
-              : () => setState(() => future.add(strokes.removeLast())),
+              : () => changed(() => future.add(strokes.removeLast())),
           icon: const Icon(Icons.undo),
         ),
         IconButton(
           tooltip: 'Rehacer',
           onPressed: future.isEmpty
               ? null
-              : () => setState(() => strokes.add(future.removeLast())),
+              : () => changed(() => strokes.add(future.removeLast())),
           icon: const Icon(Icons.redo),
-        ),
-        IconButton(
-          tooltip: 'Usar dibujo',
-          onPressed: () => Navigator.pop(context, strokes),
-          icon: const Icon(Icons.check_rounded, color: mint),
         ),
       ],
     ),
@@ -126,7 +126,7 @@ class _DrawState extends State<DrawScreen> {
                                     (data[data.length - 2] - x).abs() <
                                 3)
                           return;
-                        setState(() => data.addAll([x, y]));
+                        changed(() => data.addAll([x, y]));
                       }
 
                       return Listener(
@@ -186,7 +186,7 @@ class _DrawState extends State<DrawScreen> {
                   tooltip: 'Borrar dibujo',
                   onPressed: strokes.isEmpty
                       ? null
-                      : () => setState(() {
+                      : () => changed(() {
                           future.addAll(strokes.reversed);
                           strokes.clear();
                         }),

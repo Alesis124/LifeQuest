@@ -61,6 +61,20 @@ void main() {
     expect(calls.single['op'], 'new');
   }
 
+  testWidgets('Dictado en horizontal con el teclado abierto', (t) async {
+    await start(t);
+    t.view.physicalSize = const Size(640, 320);
+    addTearDown(t.view.resetViewInsets);
+    t.view.viewInsets = const FakeViewPadding(bottom: 202);
+    const text = 'Ir al mercado\nComprar arroz\nLlamar a Enrique\nCenar\nLeer';
+    await t.enterText(find.byType(TextField), text);
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+    await t.tap(find.byTooltip('Enviar'));
+    await t.pumpAndSettle();
+    expect(calls.last['text'], text);
+    t.view.resetViewInsets();
+  });
   testWidgets('Dictado largo y multilínea íntegro hasta 16000 caracteres', (
     t,
   ) async {

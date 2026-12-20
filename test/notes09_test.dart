@@ -57,7 +57,8 @@ void main() {
       await t.enterText(find.byType(TextField).at(1), 'Café');
       await tap(t, 'Añadir elemento');
       await t.enterText(find.byType(TextField).at(2), 'Huevos');
-      await tap(t, 'Guardar');
+      await t.tap(find.byTooltip('Volver'));
+      await t.pumpAndSettle();
       await tap(t, 'Café');
       expect(find.text('Café'), findsNothing);
       expect(find.text('1 elemento marcado'), findsOneWidget);
@@ -80,7 +81,8 @@ void main() {
       expect(find.text('Café'), findsOneWidget);
       await t.tap(find.byType(Checkbox).last);
       await t.pumpAndSettle();
-      await tap(t, 'Guardar');
+      await t.tap(find.byTooltip('Volver'));
+      await t.pumpAndSettle();
       expect(find.text('Café'), findsOneWidget);
       expect(find.text('1 elemento marcado'), findsNothing);
       await t.pumpWidget(const SizedBox.shrink());
@@ -98,9 +100,10 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.byTooltip('Rehacer'));
     await t.pumpAndSettle();
-    await t.tap(find.byTooltip('Usar dibujo'));
+    await t.binding.handlePopRoute();
     await t.pumpAndSettle();
-    await tap(t, 'Guardar');
+    await t.tap(find.byTooltip('Volver'));
+    await t.pumpAndSettle();
     expect(
       t.widget<Sketch>(find.byType(Sketch)).lines.single.points.length,
       greaterThan(2),
@@ -115,7 +118,8 @@ void main() {
     expect(find.text('Elegir de la galería'), findsOneWidget);
     await t.tapAt(const Offset(90, 110));
     await t.pumpAndSettle();
-    expect(find.text('Guardar'), findsOneWidget);
+    expect(find.text('Guardar'), findsNothing);
+    expect(find.byTooltip('Volver'), findsOneWidget);
     await t.pumpWidget(const SizedBox.shrink());
   });
   testWidgets('Audio solicita permiso al grabar, para y reproduce el archivo', (
@@ -144,7 +148,8 @@ void main() {
     await t.pump(const Duration(seconds: 3));
     await tap(t, 'Detener');
     expect(seen, ['permission', 'record', 'endRecord']);
-    await tap(t, 'Guardar');
+    await t.tap(find.byTooltip('Volver'));
+    await t.pumpAndSettle();
     await tap(t, 'Audio · 00:03');
     await t.tap(find.byTooltip('Reproducir audio'));
     await t.pumpAndSettle();

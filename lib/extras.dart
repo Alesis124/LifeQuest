@@ -89,7 +89,7 @@ class _FocusTimerState extends State<FocusTimer> {
       children: [
         Row(
           children: [
-            const Icon(Icons.timelapse, color: lilac, size: 20),
+            Icon(Icons.timelapse, color: context.lq.lilac, size: 20),
             const SizedBox(width: 8),
             const Expanded(
               child: Text(
@@ -109,11 +109,14 @@ class _FocusTimerState extends State<FocusTimer> {
                 padding: const EdgeInsets.symmetric(vertical: 10),
                 child: Row(
                   children: [
-                    Text('$minutes min', style: const TextStyle(color: lilac)),
-                    const Icon(
+                    Text(
+                      '$minutes min',
+                      style: TextStyle(color: context.lq.lilac),
+                    ),
+                    Icon(
                       Icons.keyboard_arrow_down,
                       size: 18,
-                      color: lilac,
+                      color: context.lq.lilac,
                     ),
                   ],
                 ),
@@ -153,13 +156,16 @@ class _FocusTimerState extends State<FocusTimer> {
         const SizedBox(height: 15),
         LinearProgressIndicator(
           value: 1 - remaining / (minutes * 60),
-          color: mint,
+          color: context.lq.mint,
           borderRadius: BorderRadius.circular(9),
         ),
         if (remaining == 0)
-          const Padding(
+          Padding(
             padding: EdgeInsets.only(top: 10),
-            child: Text('Bloque completado', style: TextStyle(color: mint)),
+            child: Text(
+              'Bloque completado',
+              style: TextStyle(color: context.lq.mint),
+            ),
           ),
       ],
     ),

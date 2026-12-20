@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -74,6 +75,9 @@ void main() {
       final messenger =
           TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
       final g = Game()..quests.add(sample());
+      const watcher = MethodChannel('es.alesis.lifequest/phone/calendar');
+      messenger.setMockMethodCallHandler(watcher, (c) async => null);
+      addTearDown(() => messenger.setMockMethodCallHandler(watcher, null));
       final calls = <String>[];
       final events = <Map>[
         {...asEvent(sample()..title = 'Taller de radio'), 'id': 6},
@@ -143,7 +147,9 @@ void main() {
       }
 
       await tap(find.text('Conectar calendario'), sheet: true);
-      await tap(find.text('Personal'));
+      await tap(find.text('Personal'), sheet: true);
+      await tap(find.text('Aplicar selección'), sheet: true);
+      await t.pumpAndSettle();
       expect(find.text('Taller de radio'), findsOneWidget);
       expect(calls.contains('writeEvent'), isFalse);
       await tap(find.byTooltip('Copiar como tarea'));

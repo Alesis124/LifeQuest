@@ -12,12 +12,27 @@ import java.util.TimeZone
 /** Android's Google account sync adapter owns the network credentials. */
 class GoogleStore(app:Context) {
     private val cr=app.contentResolver
-    private fun calendars():List<Map<String,Any>> {
-        val out=mutableListOf<Map<String,Any>>()
-        cr.query(C.CONTENT_URI,arrayOf(C._ID,C.CALENDAR_DISPLAY_NAME,C.ACCOUNT_NAME,C.CALENDAR_ACCESS_LEVEL),
-            C.ACCOUNT_TYPE+"=? AND "+C.SYNC_EVENTS+"=1 AND "+C.VISIBLE+"=1", arrayOf("com.google"), C.CALENDAR_DISPLAY_NAME)?.use { c ->
-            while(c.moveToNext())out.add(mapOf("id" to c.getLong(0),"label" to (c.getString(1)?:"Agenda"),
-                "account" to (c.getString(2)?:""),"write" to (c.getInt(3)>=C.CAL_ACCESS_CONTRIBUTOR)))
+    private fun calendars(): List<Map<String, Any>> {
+        val out = mutableListOf<Map<String, Any>>()
+        val columns = arrayOf(C._ID, C.CALENDAR_DISPLAY_NAME, C.ACCOUNT_NAME,
+            C.CALENDAR_ACCESS_LEVEL, C.SYNC_EVENTS, C.VISIBLE)
+        val rows = cr.query(C.CONTENT_URI, columns, C.ACCOUNT_TYPE + "=?",
+            arrayOf("com.google"), C.ACCOUNT_NAME + " ASC, " + C.CALENDAR_DISPLAY_NAME + " ASC")
+            ?: throw IllegalStateException("calendar")
+        rows.use { c ->
+            while (c.moveToNext()) {
+                val access = c.getInt(3)
+                val synced = c.getInt(4) == 1
+                val visible = c.getInt(5) == 1
+                out.add(mapOf(
+                    "id" to c.getLong(0),
+                    "label" to (c.getString(1) ?: "Agenda"),
+                    "account" to (c.getString(2) ?: ""),
+                    "write" to (access >= C.CAL_ACCESS_CONTRIBUTOR),
+                    "sync" to synced, "visible" to visible,
+                    "available" to (synced && visible && access >= C.CAL_ACCESS_READ)
+                ))
+            }
         }
         return out
     }
@@ -38,18 +53,20 @@ class GoogleStore(app:Context) {
         if(call.method=="calendars")return list
         fun num(name:String)=call.argument<Number>(name)!!.toLong()
         val cal=num("calendar")
-        val item=list.singleOrNull { it["id"]==cal && it["account"]==call.argument<String>("account") } ?:throw SecurityException()
+        val item=list.singleOrNull { it["id"]==cal && it["account"]==call.argument<String>("account") && it["available"]==true } ?:throw SecurityException()
         if(call.method=="day"){
             val from=num("start")
             val until=num("end")
             val a=num("utc")
-            val b=a+86400000L
+            val b=call.argument<Number>("utcEnd")?.toLong() ?: (a+86400000L)
+            require(b>a && until>from && b-a<=65*86400000L && until-from<=66*86400000L)
             val uri=I.CONTENT_URI.buildUpon()
             ContentUris.appendId(uri,minOf(a,from))
             ContentUris.appendId(uri,maxOf(b,until))
             val out=mutableListOf<Map<String,Any>>()
-            cr.query(uri.build(), arrayOf(I.EVENT_ID,I.TITLE,I.BEGIN,I.END,I.ALL_DAY,I.RRULE,I.RDATE),
-                I.CALENDAR_ID+"=? AND ("+I.STATUS+" IS NULL OR "+I.STATUS+"!=2)",arrayOf(cal.toString()),I.ALL_DAY+" DESC, "+I.BEGIN+" ASC")?.use { c ->
+            val rows=cr.query(uri.build(), arrayOf(I.EVENT_ID,I.TITLE,I.BEGIN,I.END,I.ALL_DAY,I.RRULE,I.RDATE),
+                I.CALENDAR_ID+"=? AND ("+I.STATUS+" IS NULL OR "+I.STATUS+"!=2)",arrayOf(cal.toString()),I.ALL_DAY+" DESC, "+I.BEGIN+" ASC") ?: throw IllegalStateException("calendar")
+            rows.use { c ->
                 while(c.moveToNext()) {
                     val start=c.getLong(2)
                     val end=c.getLong(3)

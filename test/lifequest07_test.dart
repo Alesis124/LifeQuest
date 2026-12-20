@@ -227,12 +227,12 @@ void main() {
     await t.tap(find.byTooltip('Nueva nota'));
     await t.pumpAndSettle();
     await t.enterText(find.byType(TextField).first, 'Material de clase');
-    await t.tap(find.text('Guardar'));
+    await t.tap(find.byTooltip('Volver'));
     await t.pumpAndSettle();
     await t.tap(find.text('Material de clase'));
     await t.pumpAndSettle();
     await t.enterText(find.byType(TextField).first, 'Apuntes revisados');
-    await t.tap(find.text('Guardar'));
+    await t.tap(find.byTooltip('Volver'));
     await t.pumpAndSettle();
     expect(find.text('Material de clase'), findsNothing);
     expect(find.text('Apuntes revisados'), findsOneWidget);

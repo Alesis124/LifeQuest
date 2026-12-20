@@ -380,15 +380,15 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(18, 18, 18, 28),
             children: [
-              const Row(
+              Row(
                 children: [
-                  Icon(Icons.bolt_rounded, color: mint),
+                  Icon(Icons.bolt_rounded, color: context.lq.mint),
                   SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       'En este dispositivo',
                       style: TextStyle(
-                        color: mint,
+                        color: context.lq.mint,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -403,9 +403,9 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
                 style: Theme.of(context).textTheme.headlineSmall,
               ),
               const SizedBox(height: 8),
-              const Text(
+              Text(
                 'Escribe una acción, un día o una repetición y, si quieres, una hora en formato de 24 horas. Podrás revisarla antes de guardar.',
-                style: TextStyle(height: 1.45, color: subtle),
+                style: TextStyle(height: 1.45, color: context.lq.subtle),
               ),
               const SizedBox(height: 20),
               TextField(
@@ -425,7 +425,10 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
               if (quickError != null)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
-                  child: Text(quickError!, style: const TextStyle(color: gold)),
+                  child: Text(
+                    quickError!,
+                    style: TextStyle(color: context.lq.gold),
+                  ),
                 ),
               FilledButton.icon(
                 icon: const Icon(Icons.edit_outlined),
@@ -451,7 +454,7 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
               if (!device)
                 ExpansionTile(
                   tilePadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.auto_awesome, color: lilac),
+                  leading: Icon(Icons.auto_awesome, color: context.lq.lilac),
                   title: const Text('Asistente de escritorio'),
                   subtitle: const Text('Conversación completa con tu PC'),
                   children: [
@@ -483,10 +486,10 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
   Widget draftCard(Map d) {
     final status = d['status'];
     final color = status == 'pending'
-        ? gold
+        ? context.lq.gold
         : status == 'habit'
-        ? lilac
-        : mint;
+        ? context.lq.lilac
+        : context.lq.mint;
     final caption =
         const {
           'pending': 'Por decidir',
@@ -545,7 +548,7 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
               style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
             ),
             if (subtitle.isNotEmpty)
-              Text(subtitle, style: const TextStyle(color: subtle)),
+              Text(subtitle, style: TextStyle(color: context.lq.subtle)),
             if (suggestion != null)
               Align(
                 alignment: Alignment.centerLeft,
@@ -566,6 +569,11 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
   @override
   Widget build(BuildContext context) {
     if (quick) return offlinePage();
+    final screen = MediaQuery.of(context);
+    final available =
+        screen.size.height - screen.viewInsets.bottom - screen.padding.vertical;
+    final compact = available < 300;
+    final tiny = available < 175;
     final only = data?['result']?['tasks_only'] == true;
     final rows = drafts
         .whereType<Map>()
@@ -576,102 +584,110 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
         )
         .toList();
     return Scaffold(
-      appBar: AppBar(
-        title: device
-            ? const Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'LifeQuest IA 40',
-                    style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
-                  ),
-                  Text(
-                    'En este dispositivo',
-                    style: TextStyle(fontSize: 12, color: mint),
-                  ),
-                ],
-              )
-            : const Text('Asistente IA'),
-        leading: widget.local && !kIsWeb && !device
-            ? IconButton(
-                tooltip: 'Modo sin conexión',
-                icon: const Icon(Icons.arrow_back),
-                onPressed: busy
-                    ? null
-                    : () {
-                        input.clear();
-                        setState(() {
-                          quick = true;
-                          error = null;
-                        });
-                      },
-              )
-            : null,
-        actions: [
-          IconButton(
-            onPressed: busy ? null : () => load(),
-            icon: const Icon(Icons.refresh),
-            tooltip: 'Actualizar',
-          ),
-          PopupMenuButton<String>(
-            enabled: !busy,
-            onSelected: (v) {
-              if (v == 'install') {
-                widget.manageModel?.call();
-              } else if (v == 'expressions') {
-                showDialog<void>(
-                  context: context,
-                  builder: (_) => Expressions40(
-                    initial: aliases,
-                    save: (a) async {
-                      if (!await widget.prefs.setString(
-                        wordsKey,
-                        jsonEncode(a),
-                      ))
-                        return false;
-                      aliases = a;
-                      return true;
-                    },
-                    engine: engine,
-                  ),
-                );
-              } else if (v == 'about') {
-                about40(context);
-              } else if (v == 'new') {
-                reset();
-              } else {
-                delete();
-              }
-            },
-            itemBuilder: (_) => [
-              if (widget.manageModel != null)
-                const PopupMenuItem(
-                  value: 'install',
-                  child: Text('Gestionar modelo'),
+      appBar: tiny
+          ? null
+          : AppBar(
+              title: device
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'LifeQuest IA 40',
+                          style: TextStyle(
+                            fontSize: 19,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        Text(
+                          'En este dispositivo',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: context.lq.mint,
+                          ),
+                        ),
+                      ],
+                    )
+                  : const Text('Asistente IA'),
+              leading: widget.local && !kIsWeb && !device
+                  ? IconButton(
+                      tooltip: 'Modo sin conexión',
+                      icon: const Icon(Icons.arrow_back),
+                      onPressed: busy
+                          ? null
+                          : () {
+                              input.clear();
+                              setState(() {
+                                quick = true;
+                                error = null;
+                              });
+                            },
+                    )
+                  : null,
+              actions: [
+                IconButton(
+                  onPressed: busy ? null : () => load(),
+                  icon: const Icon(Icons.refresh),
+                  tooltip: 'Actualizar',
                 ),
-              if (device)
-                const PopupMenuItem(
-                  value: 'expressions',
-                  child: Text('Mis expresiones'),
+                PopupMenuButton<String>(
+                  enabled: !busy,
+                  onSelected: (v) {
+                    if (v == 'install') {
+                      widget.manageModel?.call();
+                    } else if (v == 'expressions') {
+                      showDialog<void>(
+                        context: context,
+                        builder: (_) => Expressions40(
+                          initial: aliases,
+                          save: (a) async {
+                            if (!await widget.prefs.setString(
+                              wordsKey,
+                              jsonEncode(a),
+                            ))
+                              return false;
+                            aliases = a;
+                            return true;
+                          },
+                          engine: engine,
+                        ),
+                      );
+                    } else if (v == 'about') {
+                      about40(context);
+                    } else if (v == 'new') {
+                      reset();
+                    } else {
+                      delete();
+                    }
+                  },
+                  itemBuilder: (_) => [
+                    if (widget.manageModel != null)
+                      const PopupMenuItem(
+                        value: 'install',
+                        child: Text('Gestionar modelo'),
+                      ),
+                    if (device)
+                      const PopupMenuItem(
+                        value: 'expressions',
+                        child: Text('Mis expresiones'),
+                      ),
+                    if (device)
+                      const PopupMenuItem(
+                        value: 'about',
+                        child: Text('Cómo funciona'),
+                      ),
+                    const PopupMenuItem(
+                      value: 'new',
+                      child: Text('Nueva conversación'),
+                    ),
+                    PopupMenuItem(
+                      value: 'delete',
+                      enabled: data != null,
+                      child: const Text('Borrar conversación'),
+                    ),
+                  ],
                 ),
-              if (device)
-                const PopupMenuItem(
-                  value: 'about',
-                  child: Text('Cómo funciona'),
-                ),
-              const PopupMenuItem(
-                value: 'new',
-                child: Text('Nueva conversación'),
-              ),
-              PopupMenuItem(
-                value: 'delete',
-                enabled: data != null,
-                child: const Text('Borrar conversación'),
-              ),
-            ],
-          ),
-        ],
-      ),
+              ],
+            ),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -690,7 +706,10 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
                             : widget.local
                             ? 'El PC procesa la conversación. Solo se crea una tarea si la revisas y pulsas Crear tarea.'
                             : 'Vista previa de tus tareas sincronizadas. Los cambios se quedan en el borrador.',
-                        style: const TextStyle(color: subtle, fontSize: 14),
+                        style: TextStyle(
+                          color: context.lq.subtle,
+                          fontSize: 14,
+                        ),
                       ),
                       if (data != null &&
                           messages.isEmpty &&
@@ -698,7 +717,11 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
                           pending == null &&
                           error == null) ...[
                         const SizedBox(height: 35),
-                        const Icon(Icons.auto_awesome, color: lilac, size: 43),
+                        Icon(
+                          Icons.auto_awesome,
+                          color: context.lq.lilac,
+                          size: 43,
+                        ),
                         const SizedBox(height: 20),
                         Text(
                           '¿Qué quieres organizar?',
@@ -706,10 +729,10 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
                           style: Theme.of(context).textTheme.headlineSmall,
                         ),
                         const SizedBox(height: 12),
-                        const Text(
+                        Text(
                           'Puedes dictar varias tareas, corregir una hora o pegar un texto largo.',
                           textAlign: TextAlign.center,
-                          style: TextStyle(color: subtle),
+                          style: TextStyle(color: context.lq.subtle),
                         ),
                         const SizedBox(height: 24),
                         if (device)
@@ -752,8 +775,8 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(20),
                               color: m['role'] == 'Tú'
-                                  ? const Color(0xff3a2e61)
-                                  : panelColor,
+                                  ? context.lq.selected
+                                  : context.lq.panelColor,
                             ),
                             child:
                                 device &&
@@ -770,8 +793,8 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
                                       ),
                                       subtitle: Text(
                                         'Ver mensaje · ${m["text"]!.runes.length} caracteres',
-                                        style: const TextStyle(
-                                          color: lilac,
+                                        style: TextStyle(
+                                          color: context.lq.lilac,
                                           fontSize: 12,
                                         ),
                                       ),
@@ -841,9 +864,12 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
                       ],
                       if (!device && data != null)
                         ExpansionTile(
-                          title: const Text(
+                          title: Text(
                             'Detalles técnicos',
-                            style: TextStyle(fontSize: 13, color: subtle),
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: context.lq.subtle,
+                            ),
                           ),
                           children: [
                             SelectableText(
@@ -863,7 +889,9 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
                 if (error != null)
                   ConstrainedBox(
                     constraints: BoxConstraints(
-                      maxHeight: MediaQuery.sizeOf(context).height * .21,
+                      maxHeight: compact
+                          ? max(0.0, min(40.0, available - (tiny ? 72 : 136)))
+                          : available * .21,
                     ),
                     child: SingleChildScrollView(
                       child: Padding(
@@ -888,7 +916,9 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
                     ),
                   ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 12, 14),
+                  padding: compact
+                      ? const EdgeInsets.symmetric(horizontal: 12, vertical: 3)
+                      : const EdgeInsets.fromLTRB(16, 8, 12, 14),
                   child: Row(
                     children: [
                       Expanded(
@@ -896,7 +926,7 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
                           focusNode: focus,
                           controller: input,
                           minLines: 1,
-                          maxLines: 5,
+                          maxLines: compact ? 2 : 5,
                           keyboardType: TextInputType.multiline,
                           textInputAction: TextInputAction.newline,
                           maxLength: limit,
@@ -909,17 +939,28 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
                                 required maxLength,
                               }) {
                                 final n = input.text.runes.length;
+                                if (compact) return null;
                                 return Text(
                                   '$n / 16.000',
                                   style: TextStyle(
                                     fontSize: 12,
                                     color: n > limit
                                         ? Theme.of(context).colorScheme.error
-                                        : subtle,
+                                        : context.lq.subtle,
                                   ),
                                 );
                               },
-                          decoration: const InputDecoration(
+                          decoration: InputDecoration(
+                            isDense: compact,
+                            constraints: compact
+                                ? const BoxConstraints(maxHeight: 58)
+                                : null,
+                            contentPadding: compact
+                                ? const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 6,
+                                  )
+                                : null,
                             hintText: 'Dime qué tienes en mente…',
                           ),
                         ),

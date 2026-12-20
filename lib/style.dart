@@ -3,14 +3,27 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'account.dart' show lifeQuestLogoSvg;
 
-const bg = Color(0xff101019),
-    panelColor = Color(0xff1b1c2a),
-    line = Color(0xff333349),
-    ink = Color(0xff21183c),
-    lilac = Color(0xffbfacff),
-    subtle = Color(0xffbabacf),
-    mint = Color(0xff75e4c4),
-    gold = Color(0xffffca75);
+class QuestPalette {
+  final bool light;
+  const QuestPalette(this.light);
+  Color get bg => light ? const Color(0xfff6f5fc) : const Color(0xff101019);
+  Color get panelColor => light ? Colors.white : const Color(0xff1b1c2a);
+  Color get line => light ? const Color(0xffdedbea) : const Color(0xff38384d);
+  Color get ink => light ? Colors.white : const Color(0xff21183c);
+  Color get lilac => light ? const Color(0xff6142b2) : const Color(0xffbfacff);
+  Color get subtle => light ? const Color(0xff605d72) : const Color(0xffbabacf);
+  Color get mint => light ? const Color(0xff006956) : const Color(0xff75e4c4);
+  Color get gold => light ? const Color(0xff875100) : const Color(0xffffca75);
+  Color get rail => light ? const Color(0xfffdfcff) : const Color(0xff151521);
+  Color get selected =>
+      light ? const Color(0xffe7dfff) : const Color(0xff44356b);
+}
+
+extension QuestColors on BuildContext {
+  QuestPalette get lq =>
+      QuestPalette(Theme.of(this).brightness == Brightness.light);
+}
+
 const weekdays = [
   'lunes',
   'martes',
@@ -24,63 +37,71 @@ String capitalize(String t) =>
     t.isEmpty ? t : t[0].toUpperCase() + t.substring(1);
 String pretty(DateTime d) =>
     '${capitalize(weekdays[d.weekday - 1])}, ${d.day} de ${const ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"][d.month - 1]}';
-ThemeData lifeTheme() => ThemeData(
-  useMaterial3: true,
-  brightness: Brightness.dark,
-  fontFamily: 'LqSans',
-  colorScheme:
+ThemeData lifeTheme([Brightness mode = Brightness.dark]) {
+  final p = QuestPalette(mode == Brightness.light);
+  final scheme =
       ColorScheme.fromSeed(
-        seedColor: lilac,
-        brightness: Brightness.dark,
+        seedColor: const Color(0xff7455c3),
+        brightness: mode,
       ).copyWith(
-        primary: lilac,
-        onPrimary: ink,
-        surface: bg,
-        onSurface: const Color(0xfff3f2fc),
-        onSurfaceVariant: subtle,
-        outlineVariant: line,
+        primary: p.lilac,
+        onPrimary: p.ink,
+        surface: p.bg,
+        tertiary: p.mint,
+        onSurface: p.light ? const Color(0xff211e30) : const Color(0xfff3f2fc),
+        onSurfaceVariant: p.subtle,
+        outlineVariant: p.line,
+      );
+  return ThemeData(
+    useMaterial3: true,
+    brightness: mode,
+    fontFamily: 'LqSans',
+    colorScheme: scheme,
+    scaffoldBackgroundColor: p.bg,
+    appBarTheme: AppBarTheme(
+      backgroundColor: p.bg,
+      scrolledUnderElevation: 0,
+      centerTitle: false,
+    ),
+    cardTheme: CardThemeData(
+      color: p.panelColor,
+      elevation: 0,
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(
+        side: BorderSide(color: p.line),
+        borderRadius: BorderRadius.circular(22),
       ),
-  scaffoldBackgroundColor: bg,
-  appBarTheme: const AppBarTheme(
-    backgroundColor: bg,
-    scrolledUnderElevation: 0,
-    centerTitle: false,
-  ),
-  cardTheme: CardThemeData(
-    color: panelColor,
-    elevation: 0,
-    margin: EdgeInsets.zero,
-    shape: RoundedRectangleBorder(
-      side: const BorderSide(color: line),
-      borderRadius: BorderRadius.circular(22),
     ),
-  ),
-  navigationBarTheme: const NavigationBarThemeData(
-    backgroundColor: Color(0xff151521),
-    indicatorColor: Color(0xff44356b),
-    labelTextStyle: WidgetStatePropertyAll(
-      TextStyle(fontWeight: FontWeight.w600, fontSize: 11),
+    navigationBarTheme: NavigationBarThemeData(
+      backgroundColor: p.rail,
+      indicatorColor: p.selected,
+      labelTextStyle: const WidgetStatePropertyAll(
+        TextStyle(fontWeight: FontWeight.w600, fontSize: 11),
+      ),
     ),
-  ),
-  dialogTheme: const DialogThemeData(backgroundColor: Color(0xff1f2030)),
-  inputDecorationTheme: InputDecorationTheme(
-    filled: true,
-    fillColor: const Color(0xff171723),
-    border: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(16),
-      borderSide: const BorderSide(color: line),
+    bottomSheetTheme: BottomSheetThemeData(backgroundColor: p.panelColor),
+    dialogTheme: DialogThemeData(backgroundColor: p.panelColor),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: p.light ? const Color(0xfff2f0f9) : const Color(0xff171723),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: BorderSide(color: p.line),
+      ),
     ),
-  ),
-  filledButtonTheme: FilledButtonThemeData(
-    style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
-  ),
-  outlinedButtonTheme: OutlinedButtonThemeData(
-    style: OutlinedButton.styleFrom(
-      minimumSize: const Size(0, 44),
-      side: const BorderSide(color: Color(0xff565070)),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
     ),
-  ),
-);
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(0, 44),
+        side: BorderSide(
+          color: p.light ? const Color(0xff9189aa) : const Color(0xff686181),
+        ),
+      ),
+    ),
+  );
+}
 
 class Brand extends StatelessWidget {
   const Brand({super.key});
@@ -151,6 +172,7 @@ class Adventure extends StatelessWidget {
                 Text(
                   'Nivel ${1 + xp ~/ 250}',
                   style: TextStyle(
+                    color: Colors.white,
                     fontSize: small ? 30 : 37,
                     fontWeight: FontWeight.w900,
                     letterSpacing: -1,
@@ -164,7 +186,7 @@ class Adventure extends StatelessWidget {
                     value: (xp % 250) / 250,
                     borderRadius: BorderRadius.circular(6),
                     minHeight: 7,
-                    color: mint,
+                    color: const Color(0xff75e4c4),
                     semanticsLabel: 'Avance al siguiente nivel',
                   ),
                 ),
@@ -182,8 +204,16 @@ class Adventure extends StatelessWidget {
                   spacing: 16,
                   runSpacing: 10,
                   children: [
-                    reward(Icons.bolt_rounded, '+$today XP hoy', mint),
-                    reward(Icons.paid_outlined, '$coins', gold),
+                    reward(
+                      Icons.bolt_rounded,
+                      '+$today XP hoy',
+                      const Color(0xff75e4c4),
+                    ),
+                    reward(
+                      Icons.paid_outlined,
+                      '$coins',
+                      const Color(0xffffca75),
+                    ),
                   ],
                 ),
               ],
