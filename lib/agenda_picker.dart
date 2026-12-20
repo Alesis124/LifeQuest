@@ -147,7 +147,7 @@ class AgendaPicker extends StatelessWidget {
             pretty(d),
             '$y',
             if (task) 'con tareas',
-            if (google) 'con eventos de Google',
+            if (google) 'con eventos',
           ].join(', '),
           selected: active,
           button: true,
@@ -294,7 +294,7 @@ class AgendaPicker extends StatelessWidget {
                   spacing: 16,
                   runSpacing: 4,
                   children: [
-                    for (final label in ['Tareas', 'Google Calendar'])
+                    for (final label in ['Tareas', 'Eventos'])
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [

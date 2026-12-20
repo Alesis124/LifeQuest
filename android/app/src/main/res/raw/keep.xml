@@ -1,1 +1,1 @@
-<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@mipmap/ic_launcher,@drawable/lifequest_icon_foreground" />
+<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@mipmap/ic_launcher,@drawable/lifequest_icon_foreground,@drawable/lifequest_icon_monochrome" />

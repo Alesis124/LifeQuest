@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -15,6 +16,8 @@ Future<bool> permit(BuildContext context, String name) async {
         content: Text(
           name == 'mic'
               ? 'Activa el micrófono para grabar una nota.'
+              : name == 'camera'
+              ? 'La cámara está desactivada. Puedes elegir una foto o activar el permiso en Ajustes.'
               : 'Activa el permiso de calendario para continuar.',
         ),
         action: SnackBarAction(
@@ -25,4 +28,43 @@ Future<bool> permit(BuildContext context, String name) async {
     );
   }
   return ok;
+}
+
+/// The system picker grants access to one image. Reading the entire library
+/// would require a much broader permission.
+Future<bool> authorizePhoto(
+  BuildContext context,
+  ImageSource source, {
+  required bool avatar,
+  bool online = false,
+}) async {
+  if (!androidPhone) return true;
+  if (source == ImageSource.camera) return permit(context, 'camera');
+  return await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          scrollable: true,
+          icon: const Icon(Icons.photo_library_outlined),
+          title: const Text('Elegir una foto'),
+          content: Text(
+            'Android te permitirá elegir una imagen. LifeQuest solo recibirá esa foto. ' +
+                (avatar
+                    ? (online
+                          ? 'Se enviará a tu perfil en línea.'
+                          : 'Se guardará en tu perfil del teléfono.')
+                    : 'Se adjuntará a esta nota.'),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(c, true),
+              child: const Text('Abrir galería'),
+            ),
+          ],
+        ),
+      ) ??
+      false;
 }

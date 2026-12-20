@@ -9,6 +9,10 @@ import 'package:http/http.dart' as http;
 import 'package:home_widget/home_widget.dart';
 import 'account.dart';
 import 'model.dart';
+import 'note_data.dart';
+import 'style.dart';
+import 'phone.dart' show androidPhone;
+import 'package:shared_preferences/shared_preferences.dart';
 
 class PushService {
   static bool get supported =>
@@ -66,29 +70,99 @@ class PushService {
 }
 
 class QuestWidget {
-  static Future<void> update(Game g) async {
-    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
-    final d = DateTime.now(), q = g.due(d);
-    await HomeWidget.saveWidgetData<String>(
-      'summary',
-      '${q.where((x) => g.done(x, d)).length}/${q.length} misiones · ${g.streak(d)} días de racha',
-    );
-    await HomeWidget.saveWidgetData<String>(
-      'pending',
-      '${q.where((x) => !g.done(x, d)).length} pendientes · Abre LifeQuest',
-    );
-    await HomeWidget.updateWidget(
-      qualifiedAndroidName: 'es.alesis.lifequest.QuestWidgetProvider',
+  static const providers = [
+    'QuestWidgetProvider',
+    'PendingWidgetProvider',
+    'NotesWidgetProvider',
+  ];
+  static String provider(int i) => 'es.alesis.lifequest.${providers[i]}';
+  static String clean(String value) => String.fromCharCodes(
+    value.replaceAll(RegExp(r'\s+'), ' ').trim().runes.take(60),
+  );
+  static Map<String, dynamic> snapshot(
+    Game game,
+    DateTime today, {
+    bool titles = false,
+    bool notes = false,
+    int tone = 0,
+  }) {
+    final days = <String, dynamic>{};
+    for (var i = 0; i < 8; i++) {
+      final d = DateTime(today.year, today.month, today.day + i);
+      final due = game.due(d);
+      final open = due.where((q) => !game.done(q, d)).toList();
+      final lines = titles
+          ? [
+              for (final q in open.take(3))
+                q.medication
+                    ? 'Registro personal'
+                    : clean('${q.time} ${q.title}'),
+            ]
+          : <String>[];
+      days[dayKey(d)] = {
+        'streak': game.streak(d),
+        'total': due.length,
+        'pending': open.length,
+        'tasks': lines.join('\n'),
+      };
+    }
+    final pins = <String>[], others = <String>[];
+    if (notes) {
+      for (final raw in game.notes.reversed) {
+        final m = Memo.read(raw);
+        final title = clean(m.title);
+        final list = m.pinned ? pins : others;
+        if (list.length < 3) list.add(title.isEmpty ? 'Sin título' : title);
+        if (pins.length >= 3) break;
+      }
+    }
+    return {
+      'days': days,
+      'count': game.notes.length,
+      'notes': [...pins, ...others].take(3).join('\n'),
+      'accent': accentChoices[tone.clamp(0, accentChoices.length - 1)].$3,
+    };
+  }
+
+  static Future<void> publish(String? data) async {
+    if (!androidPhone) return;
+    await HomeWidget.saveWidgetData<String>('lq_dashboard', data);
+    for (var i = 0; i < providers.length; i++) {
+      await HomeWidget.updateWidget(qualifiedAndroidName: provider(i));
+    }
+  }
+
+  static Future<void> update(
+    Game g,
+    SharedPreferences prefs,
+    String space,
+  ) async {
+    if (!androidPhone) return;
+    await publish(
+      jsonEncode(
+        snapshot(
+          g,
+          DateTime.now(),
+          titles: prefs.getBool('widget-titles-$space') ?? false,
+          notes: prefs.getBool('widget-notes-$space') ?? false,
+          tone: prefs.getInt('look-tone') ?? 0,
+        ),
+      ),
     );
   }
 
   static Future<void> clear() async {
-    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
-    await HomeWidget.saveWidgetData<String>('summary', 'Inicia sesión');
-    await HomeWidget.saveWidgetData<String>('pending', '');
-    await HomeWidget.updateWidget(
-      qualifiedAndroidName: 'es.alesis.lifequest.QuestWidgetProvider',
-    );
+    if (!androidPhone) return;
+    await HomeWidget.saveWidgetData<String>('summary', null);
+    await HomeWidget.saveWidgetData<String>('pending', null);
+    await publish(null);
+  }
+
+  static Future<bool> pin(int i) async {
+    if (!androidPhone || await HomeWidget.isRequestPinWidgetSupported() != true)
+      return false;
+    await HomeWidget.requestPinWidget(qualifiedAndroidName: provider(i));
+    return true;
   }
 }
 

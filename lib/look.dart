@@ -1,0 +1,458 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'manual.dart';
+import 'note_data.dart';
+import 'style.dart';
+
+QuestPalette readLook(SharedPreferences prefs, Brightness brightness) =>
+    QuestPalette(
+      brightness == Brightness.light,
+      tone: (prefs.getInt('look-tone') ?? 0).clamp(0, accentChoices.length - 1),
+      glass: prefs.getBool('look-glass') ?? false,
+      compact: prefs.getBool('look-compact') ?? false,
+      shortNav: prefs.getBool('look-nav') ?? false,
+    );
+
+class OptionRow {
+  final String group, title, hint, tags;
+  final IconData icon;
+  final VoidCallback launch;
+  final bool alert;
+  const OptionRow(
+    this.group,
+    this.icon,
+    this.title,
+    this.hint,
+    this.tags,
+    this.launch, {
+    this.alert = false,
+  });
+}
+
+class OptionsPage extends StatefulWidget {
+  final List<OptionRow> Function(BuildContext, VoidCallback) options;
+  const OptionsPage({required this.options, super.key});
+  @override
+  State<OptionsPage> createState() => _OptionsPageState();
+}
+
+class _OptionsPageState extends State<OptionsPage> {
+  final search = TextEditingController();
+  final folded = <String>{};
+  @override
+  void dispose() {
+    search.dispose();
+    super.dispose();
+  }
+
+  void reload() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final terms = noteKey(search.text);
+    final rows = widget
+        .options(context, reload)
+        .where(
+          (e) => terms
+              .split(' ')
+              .every(
+                noteKey('${e.title} ${e.hint} ${e.tags} ${e.group}').contains,
+              ),
+        )
+        .toList();
+    final p = context.lq;
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text(
+          'Ajustes',
+          style: TextStyle(fontWeight: FontWeight.w800),
+        ),
+        actions: [
+          IconButton(
+            tooltip: 'Ayuda',
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const UserManual()),
+            ),
+            icon: const Icon(Icons.help_outline_rounded),
+          ),
+          const SizedBox(width: 8),
+        ],
+      ),
+      body: Aura(
+        child: SafeArea(
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 660),
+              child: SingleChildScrollView(
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 30),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TextField(
+                      controller: search,
+                      onChanged: (_) => reload(),
+                      textInputAction: TextInputAction.search,
+                      decoration: InputDecoration(
+                        prefixIcon: const Icon(Icons.search_rounded),
+                        hintText: 'Buscar en ajustes',
+                        filled: true,
+                        fillColor: p.surface,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(26),
+                          borderSide: BorderSide.none,
+                        ),
+                        suffixIcon: search.text.isEmpty
+                            ? null
+                            : IconButton(
+                                tooltip: 'Borrar búsqueda',
+                                onPressed: () {
+                                  search.clear();
+                                  reload();
+                                },
+                                icon: const Icon(Icons.close),
+                              ),
+                      ),
+                    ),
+                    if (rows.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 30),
+                        child: Text('Prueba con «color», «amigos» o «avisos».'),
+                      ),
+                    for (final group in rows.map((r) => r.group).toSet()) ...[
+                      InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: terms.isNotEmpty
+                            ? null
+                            : () => setState(() {
+                                if (!folded.remove(group)) folded.add(group);
+                              }),
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(8, 19, 8, 10),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  group,
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 17,
+                                    color: p.lilac,
+                                  ),
+                                ),
+                              ),
+                              if (terms.isEmpty)
+                                Icon(
+                                  folded.contains(group)
+                                      ? Icons.expand_more
+                                      : Icons.expand_less,
+                                  color: p.lilac,
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      if (terms.isNotEmpty || !folded.contains(group))
+                        OptionGroup([
+                          for (final r in rows.where((r) => r.group == group))
+                            Builder(
+                              builder: (ctx) {
+                                final color = r.alert
+                                    ? Theme.of(context).colorScheme.error
+                                    : p.lilac;
+                                return ListTile(
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 2,
+                                  ),
+                                  leading: CircleAvatar(
+                                    radius: 19,
+                                    backgroundColor: color.withValues(
+                                      alpha: .115,
+                                    ),
+                                    child: Icon(r.icon, size: 21, color: color),
+                                  ),
+                                  title: Text(
+                                    r.title,
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                      color: r.alert ? color : null,
+                                    ),
+                                  ),
+                                  subtitle: r.hint.isEmpty
+                                      ? null
+                                      : Text(
+                                          r.hint,
+                                          style: TextStyle(
+                                            color: p.subtle,
+                                            fontSize: 13,
+                                          ),
+                                        ),
+                                  trailing: Icon(
+                                    Icons.chevron_right_rounded,
+                                    color: p.subtle,
+                                  ),
+                                  onTap: () {
+                                    FocusManager.instance.primaryFocus
+                                        ?.unfocus();
+                                    r.launch();
+                                  },
+                                );
+                              },
+                            ),
+                        ]),
+                    ],
+                    Padding(
+                      padding: const EdgeInsets.only(top: 24),
+                      child: Text(
+                        'LifeQuest 0.9.3',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: p.subtle, fontSize: 13),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class OptionGroup extends StatelessWidget {
+  final List<Widget> children;
+  const OptionGroup(this.children, {super.key});
+  @override
+  Widget build(BuildContext context) => Frost(
+    child: Card(
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (i, option) in children.indexed) ...[
+            if (i != 0)
+              Divider(
+                color: context.lq.line,
+                height: 1,
+                indent: 16,
+                endIndent: 16,
+              ),
+            option,
+          ],
+        ],
+      ),
+    ),
+  );
+}
+
+class SettingsBody extends StatelessWidget {
+  final String title;
+  final List<Widget> children;
+  const SettingsBody(this.title, this.children, {super.key});
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text(title)),
+    body: Aura(
+      child: SafeArea(
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 620),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 30),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: children,
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class LookPage extends StatefulWidget {
+  final SharedPreferences prefs;
+  final ValueChanged<ThemeMode> changeMode;
+  final VoidCallback changeLook;
+  const LookPage(this.prefs, this.changeMode, this.changeLook, {super.key});
+  @override
+  State<LookPage> createState() => _LookPageState();
+}
+
+class _LookPageState extends State<LookPage> {
+  SharedPreferences get prefs => widget.prefs;
+  Future<void> put(String key, Object v) async {
+    try {
+      final ok = v is int
+          ? await prefs.setInt(key, v)
+          : await prefs.setBool(key, v as bool);
+      if (!ok) throw StateError('write');
+      if (!mounted) return;
+      widget.changeLook();
+      setState(() {});
+    } catch (_) {
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No se pudo guardar la preferencia.')),
+        );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.lq;
+    final mode = prefs.getString('lifequest-appearance') ?? 'system';
+    const title = TextStyle(fontSize: 17, fontWeight: FontWeight.w700);
+    Widget label(String s) => Padding(
+      padding: const EdgeInsets.only(top: 20, bottom: 9, left: 4),
+      child: Text(s, style: title.copyWith(color: p.lilac)),
+    );
+    return SettingsBody('Interfaz', [
+      Panel(
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.palette_outlined, color: p.lilac),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    '${accentChoices[p.tone].$1} · ${p.glass ? 'Cristal' : 'Sólido'}',
+                    style: title,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                for (final x in const [
+                  (ThemeMode.system, Icons.brightness_auto_outlined, 'Sistema'),
+                  (ThemeMode.light, Icons.light_mode_outlined, 'Claro'),
+                  (ThemeMode.dark, Icons.dark_mode_outlined, 'Oscuro'),
+                ])
+                  ChoiceChip(
+                    key: ValueKey('theme-' + x.$1.name),
+                    avatar: Icon(x.$2, size: 17),
+                    showCheckmark: false,
+                    selected: mode == x.$1.name,
+                    label: Text(x.$3),
+                    onSelected: (_) {
+                      widget.changeMode(x.$1);
+                      setState(() {});
+                    },
+                  ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Wrap(
+              spacing: 4,
+              runSpacing: 6,
+              children: [
+                for (final (i, c) in accentChoices.indexed)
+                  Semantics(
+                    selected: p.tone == i,
+                    child: IconButton(
+                      tooltip: c.$1,
+                      onPressed: () => put('look-tone', i),
+                      icon: CircleAvatar(
+                        radius: 17,
+                        backgroundColor: Color(p.light ? c.$2 : c.$3),
+                        child: p.tone == i
+                            ? Icon(Icons.check_rounded, color: p.ink, size: 22)
+                            : null,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 12),
+      OptionGroup([
+        SwitchListTile(
+          value: p.glass,
+          onChanged: (v) => put('look-glass', v),
+          title: const Text('Efecto cristal'),
+          subtitle: const Text(
+            'Paneles translúcidos sobre un fondo de color difuminado.',
+          ),
+        ),
+        SwitchListTile(
+          value: p.compact,
+          onChanged: (v) => put('look-compact', v),
+          title: const Text('Diseño compacto'),
+          subtitle: const Text('Reduce los espacios entre controles.'),
+        ),
+      ]),
+      label('Navegación'),
+      OptionGroup([
+        SwitchListTile(
+          value: p.shortNav,
+          onChanged: (v) => put('look-nav', v),
+          title: const Text('Solo la etiqueta activa'),
+          subtitle: const Text(
+            'En la barra inferior se muestra el nombre de la sección abierta.',
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.all(14),
+          child: DropdownButtonFormField<int>(
+            isExpanded: true,
+            initialValue: [0, 1, 2, 3, 5].contains(prefs.getInt('look-home'))
+                ? prefs.getInt('look-home')
+                : 0,
+            decoration: const InputDecoration(labelText: 'Página al iniciar'),
+            key: ValueKey(prefs.getInt('look-home') ?? 0),
+            items: [
+              for (final entry in const {
+                0: 'Hoy',
+                1: 'Agenda',
+                2: 'Notas',
+                3: 'Pase',
+                5: 'Perfil',
+              }.entries)
+                DropdownMenuItem(value: entry.key, child: Text(entry.value)),
+            ],
+            onChanged: (v) {
+              if (v != null) put('look-home', v);
+            },
+          ),
+        ),
+      ]),
+      const SizedBox(height: 14),
+      TextButton.icon(
+        icon: const Icon(Icons.restart_alt_rounded),
+        label: const Text('Restablecer interfaz'),
+        onPressed: () async {
+          for (final key in [
+            'look-tone',
+            'look-glass',
+            'look-compact',
+            'look-nav',
+            'look-home',
+          ]) {
+            await prefs.remove(key);
+          }
+          if (!mounted) return;
+          widget.changeMode(ThemeMode.system);
+          widget.changeLook();
+          setState(() {});
+        },
+      ),
+    ]);
+  }
+}

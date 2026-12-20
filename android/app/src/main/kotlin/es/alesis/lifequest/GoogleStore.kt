@@ -64,7 +64,7 @@ class GoogleStore(app:Context) {
             ContentUris.appendId(uri,minOf(a,from))
             ContentUris.appendId(uri,maxOf(b,until))
             val out=mutableListOf<Map<String,Any>>()
-            val rows=cr.query(uri.build(), arrayOf(I.EVENT_ID,I.TITLE,I.BEGIN,I.END,I.ALL_DAY,I.RRULE,I.RDATE),
+            val rows=cr.query(uri.build(), arrayOf(I.EVENT_ID,I.TITLE,I.BEGIN,I.END,I.ALL_DAY,I.RRULE,I.RDATE,I.EVENT_LOCATION),
                 I.CALENDAR_ID+"=? AND ("+I.STATUS+" IS NULL OR "+I.STATUS+"!=2)",arrayOf(cal.toString()),I.ALL_DAY+" DESC, "+I.BEGIN+" ASC") ?: throw IllegalStateException("calendar")
             rows.use { c ->
                 while(c.moveToNext()) {
@@ -73,7 +73,7 @@ class GoogleStore(app:Context) {
                     val all=c.getInt(4)==1
                     if(start >= (if(all)b else until) || maxOf(end,start+1) <= (if(all)a else from))continue
                     out.add(mapOf("id" to c.getLong(0),"title" to (c.getString(1)?:""),"start" to start,"end" to end,"all" to all,
-                        "series" to (!c.getString(5).isNullOrEmpty() || !c.getString(6).isNullOrEmpty())))
+                        "location" to (c.getString(7)?:""), "series" to (!c.getString(5).isNullOrEmpty() || !c.getString(6).isNullOrEmpty())))
                 }
             }
             return out
@@ -95,6 +95,8 @@ class GoogleStore(app:Context) {
             put(E.ALL_DAY,if(all)1 else 0)
         }
         if(id==null){
+            call.argument<String>("location")?.let { data.put(E.EVENT_LOCATION,it) }
+            call.argument<String>("description")?.let { data.put(E.DESCRIPTION,it) }
             data.put(E.CALENDAR_ID,cal)
             val u=cr.insert(E.CONTENT_URI,data) ?:throw IllegalStateException()
             return ContentUris.parseId(u)

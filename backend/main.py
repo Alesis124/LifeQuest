@@ -1,28 +1,51 @@
 import os, sqlite3, json, secrets, re
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
-from contextlib import contextmanager
+from contextlib import contextmanager, asynccontextmanager, closing, suppress
+from state_schema import validated_json
+from threading import Lock
 from fastapi import FastAPI, HTTPException, Header, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 import firebase_admin
-from seasonal import schema,close_seasons,pending
+from seasonal import schema,close_seasons,pending,level_for
 from merge import merge
 import avatars
 from firebase_admin import messaging
 import asyncio,logging
 from firebase_admin import auth
-app=FastAPI(title='LifeQuest API')
-app.add_middleware(CORSMiddleware,allow_origins=os.getenv('CORS_ORIGINS','https://lifequest.alesis.es').split(','),allow_methods=['GET','PUT','POST'],allow_headers=['Authorization','Content-Type'])
+@asynccontextmanager
+async def lifespan(app):
+    task=asyncio.create_task(worker())
+    try:yield
+    finally:
+        task.cancel()
+        with suppress(asyncio.CancelledError):await task
+
+app=FastAPI(title='LifeQuest API',lifespan=lifespan)
+firebase_lock=Lock()
+schema_lock=Lock()
+app.add_middleware(CORSMiddleware,allow_origins=os.getenv('CORS_ORIGINS','https://lifequest.alesis.es').split(','),allow_methods=['GET','PUT','POST','DELETE'],allow_headers=['Authorization','Content-Type'])
 DB=os.getenv('DB_PATH','lifequest.db')
 @contextmanager
 def db():
-    with sqlite3.connect(DB,timeout=10) as c:
+    with closing(sqlite3.connect(DB,timeout=10)) as c, c:
         c.row_factory=sqlite3.Row
-        c.executescript('''CREATE TABLE IF NOT EXISTS profiles(uid TEXT PRIMARY KEY,name TEXT UNIQUE COLLATE NOCASE,code TEXT UNIQUE,visible INTEGER DEFAULT 0,revision INTEGER DEFAULT 0,state TEXT); CREATE TABLE IF NOT EXISTS snapshots(uid TEXT,revision INTEGER,state TEXT NOT NULL,PRIMARY KEY(uid,revision)); CREATE TABLE IF NOT EXISTS links(sender TEXT,receiver TEXT,accepted INTEGER DEFAULT 0,PRIMARY KEY(sender,receiver));''')
-        schema(c)
-        avatars.schema(c)
+        c.executescript('''CREATE TABLE IF NOT EXISTS profiles(uid TEXT PRIMARY KEY,name TEXT UNIQUE COLLATE NOCASE,code TEXT UNIQUE,visible INTEGER DEFAULT 0,revision INTEGER DEFAULT 0,state TEXT); CREATE TABLE IF NOT EXISTS snapshots(uid TEXT,revision INTEGER,state TEXT NOT NULL,PRIMARY KEY(uid,revision)); CREATE TABLE IF NOT EXISTS friend_aliases(code TEXT PRIMARY KEY COLLATE NOCASE,uid TEXT NOT NULL); CREATE TABLE IF NOT EXISTS links(sender TEXT,receiver TEXT,accepted INTEGER DEFAULT 0,PRIMARY KEY(sender,receiver));''')
+        with schema_lock:
+            schema(c)
+            avatars.schema(c)
         yield c
+
+def friend_code(c):
+    alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+    for _ in range(32):
+        code=''.join(secrets.choice(alphabet) for _ in range(12))
+        if not any(x.isdigit() for x in code) or not any(x.isalpha() for x in code):
+            continue
+        if not c.execute('SELECT uid FROM profiles WHERE code=? COLLATE NOCASE OR name=? COLLATE NOCASE UNION ALL SELECT uid FROM friend_aliases WHERE code=?',(code,code,code)).fetchone():
+            return code
+    raise HTTPException(503,'Retry creating your profile')
 
 def identity(authorization:str=Header(default='')):
     if not authorization.startswith('Bearer '):raise HTTPException(401,'Authentication required')
@@ -32,20 +55,41 @@ def identity(authorization:str=Header(default='')):
     except Exception:raise HTTPException(401,'Invalid Firebase session')
     uid=token['uid']
     with db() as c:
-        c.execute('INSERT OR IGNORE INTO profiles(uid,name,code) VALUES(?,?,?)',(uid,'user_'+secrets.token_hex(6),secrets.token_hex(5).upper()))
+        if not c.execute('SELECT 1 FROM profiles WHERE uid=?',(uid,)).fetchone():
+            c.execute('BEGIN IMMEDIATE')
+            c.execute('INSERT OR IGNORE INTO profiles(uid,name,code) VALUES(?,?,?)',(uid,'user_'+secrets.token_hex(6),friend_code(c)))
     return uid
 class Name(BaseModel):name:str=Field(min_length=3,max_length=64)
 class Visibility(BaseModel):visible:bool
-class Snapshot(BaseModel):revision:int=Field(ge=0);state:dict
+class Snapshot(BaseModel):
+    revision:int=Field(ge=0,strict=True)
+    state:dict
+
+def validate_state(data):
+    try:return validated_json(data)
+    except OverflowError:raise HTTPException(413,'Snapshot too large') from None
+    except (ValueError,TypeError,KeyError,RecursionError):raise HTTPException(422,'Invalid state') from None
 @app.get('/health')
 def health():return {'status':'ok'}
 @app.get('/profile')
 def profile(uid=Depends(identity)):
-    with db() as c:return dict(c.execute('SELECT name,code,visible FROM profiles WHERE uid=?',(uid,)).fetchone())
+    with db() as c:
+        get='SELECT name,code,visible FROM profiles WHERE uid=?'
+        row=c.execute(get,(uid,)).fetchone()
+        if len(row['code'])!=12:
+            c.execute('BEGIN IMMEDIATE')
+            row=c.execute(get,(uid,)).fetchone()
+            if len(row['code'])!=12:
+                c.execute('INSERT INTO friend_aliases(code,uid) VALUES(?,?)',(row['code'],uid))
+                c.execute('UPDATE profiles SET code=? WHERE uid=?',(friend_code(c),uid))
+                row=c.execute(get,(uid,)).fetchone()
+        return dict(row)
 @app.put('/profile')
 def rename(v:Name,uid=Depends(identity)):
-    if not re.fullmatch(r'[A-Za-z0-9_]{3,32}',v.name):raise HTTPException(422,'Invalid username')
+    if not re.fullmatch(r'[A-Za-z0-9_]{3,32}',v.name) or re.fullmatch(r'user_[0-9a-f]{12}',v.name,re.I):raise HTTPException(422,'Invalid username')
     with db() as c:
+        c.execute('BEGIN IMMEDIATE')
+        if c.execute('SELECT 1 FROM profiles WHERE code=? COLLATE NOCASE AND uid<>? UNION ALL SELECT 1 FROM friend_aliases WHERE code=? AND uid<>?',(v.name,uid,v.name,uid)).fetchone():raise HTTPException(409,'Name taken')
         try:c.execute('UPDATE profiles SET name=? WHERE uid=?',(v.name,uid))
         except sqlite3.IntegrityError:raise HTTPException(409,'Name taken')
     return {'ok':True}
@@ -60,32 +104,34 @@ def state(uid=Depends(identity)):
         return {'revision':r['revision'],'state':json.loads(r['state']) if r['state'] else None}
 @app.put('/state')
 def save(v:Snapshot,uid=Depends(identity)):
-    data=json.dumps(v.state,ensure_ascii=False)
-    if len(data.encode())>2_000_000:raise HTTPException(413,'Snapshot too large')
-    if not isinstance(v.state.get('completions'),dict) or not isinstance(v.state.get('quests'),list):raise HTTPException(422,'Invalid state')
+    validate_state(v.state)
     with db() as c:
         c.execute('BEGIN IMMEDIATE')
         current=c.execute('SELECT revision,state FROM profiles WHERE uid=?',(uid,)).fetchone()
         rev=current['revision']; current_state=json.loads(current['state']) if current['state'] else {'quests':[],'completions':{},'moved':{},'checks':{},'notes':[],'passes':[],'claimed':[],'spent':0,'frame':'default'}
+        if v.revision>rev:raise HTTPException(409,'Server revision is older')
+        if v.state==current_state:return {'revision':rev,'state':current_state}
         if v.revision!=rev:
             base=c.execute('SELECT state FROM snapshots WHERE uid=? AND revision=?',(uid,v.revision)).fetchone()
             if not base:raise HTTPException(409,'Base revision unavailable; local changes preserved')
             try:result=merge(json.loads(base['state']),v.state,current_state)
             except (ValueError,TypeError,KeyError) as e:raise HTTPException(409,str(e))
         else:result=v.state
-        data=json.dumps(result,ensure_ascii=False)
+        if result==current_state:return {'revision':rev,'state':current_state}
+        data=validate_state(result)
         c.execute('INSERT OR IGNORE INTO snapshots VALUES(?,?,?)',(uid,rev,json.dumps(current_state)))
         c.execute('UPDATE profiles SET state=?,revision=? WHERE uid=?',(data,rev+1,uid))
         c.execute('INSERT INTO snapshots VALUES(?,?,?)',(uid,rev+1,data))
     return {'revision':rev+1,'state':result}
 
 def target(c,name,uid):
-    r=c.execute('SELECT uid FROM profiles WHERE name=? COLLATE NOCASE OR code=? COLLATE NOCASE',(name,name)).fetchone()
+    r=c.execute('SELECT uid FROM profiles WHERE name=? COLLATE NOCASE OR code=? COLLATE NOCASE UNION ALL SELECT p.uid FROM friend_aliases a JOIN profiles p ON p.uid=a.uid WHERE a.code=?',(name,name,name)).fetchone()
     if not r or r['uid']==uid:raise HTTPException(404,'User not found')
     return r['uid']
 @app.post('/friends/request')
 def request(v:Name,uid=Depends(identity)):
     with db() as c:
+        c.execute('BEGIN IMMEDIATE')
         other=target(c,v.name,uid)
         if c.execute('SELECT 1 FROM links WHERE sender=? AND receiver=?',(other,uid)).fetchone():raise HTTPException(409,'Incoming request exists')
         c.execute('INSERT OR IGNORE INTO links VALUES(?,?,0)',(uid,other))
@@ -115,7 +161,7 @@ def scores(raw,today,period):
             totals[d]=min(1000,totals.get(d,0)+xp)
         except (ValueError,TypeError,KeyError,AttributeError):continue
     start={'day':today,'week':today-timedelta(days=today.weekday()),'month':today.replace(day=1),'season':season_start(today)}[period]
-    return {'xp':sum(v for d,v in totals.items() if d>=start),'level':1+sum(totals.values())//250,'season_level':1+sum(v for d,v in totals.items() if d>=season_start(today))//250,'streak':0}
+    return {'xp':sum(v for d,v in totals.items() if d>=start),'level':level_for(sum(totals.values())),'season_level':level_for(sum(v for d,v in totals.items() if d>=season_start(today)),season=True),'streak':0}
 @app.get('/ranking')
 def ranking(period:str='day',uid=Depends(identity)):
     if period not in ('day','week','month','season'):raise HTTPException(422,'Invalid period')
@@ -126,7 +172,8 @@ def ranking(period:str='day',uid=Depends(identity)):
 
 
 def ensure_firebase():
-    if not firebase_admin._apps:firebase_admin.initialize_app(options={'projectId':os.environ['FIREBASE_PROJECT_ID']})
+    with firebase_lock:
+        if not firebase_admin._apps:firebase_admin.initialize_app(options={'projectId':os.environ['FIREBASE_PROJECT_ID']})
 class Device(BaseModel):
     token:str=Field(min_length=10,max_length=4096)
     platform:str='android'
@@ -165,11 +212,6 @@ async def worker():
         try:await asyncio.to_thread(tick)
         except Exception:logging.exception('Scheduled job failed')
         await asyncio.sleep(30)
-@app.on_event('startup')
-async def start_worker():app.state.worker=asyncio.create_task(worker())
-@app.on_event('shutdown')
-async def stop_worker():app.state.worker.cancel()
-
 @app.get('/seasons/awards')
 def awards(uid=Depends(identity)):
     with db() as c:return [dict(r) for r in c.execute('SELECT season_id,rank,year FROM season_awards WHERE uid=? ORDER BY season_id',(uid,))]
@@ -193,3 +235,9 @@ def friend_avatar(name:str,uid=Depends(identity)):
         result=avatars.read(c,uid,r['uid'])
         if result is None: raise HTTPException(404,'Avatar unavailable')
         return result
+
+
+# LIFEQUEST AI PREVIEW 16
+if os.getenv('LIFEQUEST_AI_PREVIEW','0') == '1':
+    from ai_mount import install_ai
+    install_ai(app, DB, ensure_firebase, auth.verify_id_token)

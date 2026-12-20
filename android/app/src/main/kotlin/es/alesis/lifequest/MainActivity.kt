@@ -29,6 +29,11 @@ class MainActivity : FlutterActivity() {
     }
     private val pack by lazy { ModelPack(applicationContext) }
     private val media by lazy { NoteMedia(applicationContext) }
+    private val exchange=FriendExchange()
+    @Volatile private var offerToken=0L
+    private val identity by lazy { LocalIdentity(applicationContext) }
+    private var googleChoice:MethodChannel.Result?=null
+    private var recovery:MethodChannel.Result?=null
     private val calendar by lazy { GoogleStore(applicationContext) }
     private var updates: MethodChannel? = null
     private var observing = false
@@ -96,7 +101,7 @@ class MainActivity : FlutterActivity() {
                     ai && pack.cancel -> "cancel"
                     e is ZipException -> "integrity"
                     e is SecurityException -> "permission"
-                    e.message in setOf("access","storage","missing") -> e.message!!
+                    e.message in setOf("access","storage","missing","lockscreen") -> e.message!!
                     e is java.io.IOException -> "io"
                     else -> "operation"
                 }
@@ -132,9 +137,52 @@ class MainActivity : FlutterActivity() {
                         type="*/*"
                     },4101) } catch(e:Exception){selector=null;throw e}
                 }
+                "signCard","readCard","hasLock","unlock","setLock" -> async(result){identity.handle(call)}
+                "resetLock" -> {
+                    check(recovery == null)
+                    val guard = getSystemService(android.app.KeyguardManager::class.java)
+                    @Suppress("DEPRECATION")
+                    val intent = guard.createConfirmDeviceCredentialIntent("LifeQuest", "Quitar la contraseña de apertura")
+                    if(intent==null) result.success(false)
+                    else {
+                        recovery=result
+                        try { startActivityForResult(intent,4103) }
+                        catch(e:Exception) { recovery=null;throw e }
+                    }
+                }
+                "offerFriend" -> {
+                    val token=++offerToken
+                    async(result){
+                        check(offerToken==token)
+                        exchange.offer(call.argument<String>("code")!!,call.argument<String>("card")!!)
+                        if(offerToken!=token) exchange.stop()
+                        offerToken==token
+                    }
+                }
+                "findFriend" -> async(result){exchange.find(call.arguments as String)}
+                "stopFriend" -> {offerToken++;exchange.stop();result.success(null)}
+                "decodeFriendQr" -> async(result){FriendQr.read(call.arguments as ByteArray)}
+                "timeZone" -> result.success(java.util.TimeZone.getDefault().id)
+                "chooseGoogle" -> {
+                    check(googleChoice == null)
+                    val intent = android.accounts.AccountManager.newChooseAccountIntent(
+                        null,null,arrayOf("com.google"),null,null,null,null)
+                    googleChoice=result
+                    try { startActivityForResult(intent,4104) }
+                    catch(e:Exception) { googleChoice=null;throw e }
+                }
                 "addGoogleAccount" -> {
                     startActivity(Intent(Settings.ACTION_ADD_ACCOUNT).apply {
                         putExtra(Settings.EXTRA_ACCOUNT_TYPES, arrayOf("com.google"))
+                    })
+                    result.success(null)
+                }
+                "openEvent" -> {
+                    val id = call.argument<Number>("id")!!.toLong()
+                    val event = android.content.ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, id)
+                    startActivity(Intent(Intent.ACTION_VIEW, event).apply {
+                        putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, call.argument<Number>("start")!!.toLong())
+                        putExtra(CalendarContract.EXTRA_EVENT_END_TIME, call.argument<Number>("end")!!.toLong())
                     })
                     result.success(null)
                 }
@@ -146,6 +194,7 @@ class MainActivity : FlutterActivity() {
                 "permission" -> {
                     val permissions=when(call.arguments){
                         "mic"->arrayOf(RECORD_AUDIO)
+                        "camera"->arrayOf(CAMERA)
                         "calendar"->arrayOf(READ_CALENDAR)
                         "write"->arrayOf(READ_CALENDAR,WRITE_CALENDAR)
                         else ->throw IllegalArgumentException()
@@ -172,7 +221,17 @@ class MainActivity : FlutterActivity() {
     }
     @Deprecated("Flutter activity result bridge")
     override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?){
-        if(requestCode==4101){
+        if (requestCode==4104){
+            val result=googleChoice ?: return
+            googleChoice=null
+            result.success(if(resultCode==RESULT_OK && data?.getStringExtra(android.accounts.AccountManager.KEY_ACCOUNT_TYPE)=="com.google")
+                data.getStringExtra(android.accounts.AccountManager.KEY_ACCOUNT_NAME) else null)
+        } else if(requestCode == 4103){
+            val result = recovery ?: return
+            recovery = null
+            if (resultCode == RESULT_OK) async(result) { identity.clearLock() }
+            else result.success(false)
+        } else if(requestCode==4101){
             val result=selector ?:return
             selector=null
             val uri=data?.data
@@ -185,7 +244,7 @@ class MainActivity : FlutterActivity() {
             request=null
         }else super.onRequestPermissionsResult(code,permissions,results)
     }
-    override fun onPause(){ media.pause();super.onPause() }
+    override fun onPause(){ offerToken++;exchange.stop();media.pause();super.onPause() }
     override fun cleanUpFlutterEngine(engine:FlutterEngine) {
         observe(false)
         updates?.setMethodCallHandler(null)

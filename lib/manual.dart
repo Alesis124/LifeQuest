@@ -1,0 +1,452 @@
+import 'package:material_ui/material_ui.dart';
+import 'note_data.dart' show noteKey;
+import 'style.dart';
+
+class _Guide {
+  final IconData icon;
+  final String title, path, tags, image;
+  final List<String> steps;
+  const _Guide(
+    this.image,
+    this.icon,
+    this.title,
+    this.path,
+    this.tags,
+    this.steps,
+  );
+
+  bool matches(String search) {
+    final text = noteKey([title, path, tags, ...steps].join(' '));
+    return noteKey(search).split(' ').every(text.contains);
+  }
+}
+
+const _guides = [
+  _Guide(
+    'hoy',
+    Icons.home_rounded,
+    'Organiza tu día',
+    'Hoy',
+    'inicio panel personalizar concentración temporizador foco',
+    [
+      'En Hoy puedes ver tu progreso y lo que te queda por hacer. Busca una tarea por su nombre o muestra solo las pendientes.',
+      'Abre Personalizar inicio para cambiar el orden y la visibilidad de los bloques. Puedes volver a mostrar un bloque desde ese mismo menú.',
+      'En el temporizador, elige 15, 25 o 45 minutos e inicia una sesión de concentración. Al terminar, marca tú la tarea que hayas completado.',
+      'Usa las pestañas para cambiar de sección. Al girar el móvil, busca la navegación en el lateral si deja de aparecer abajo.',
+    ],
+  ),
+  _Guide(
+    'tarea',
+    Icons.add_task_rounded,
+    'Crea tu primera tarea',
+    'Hoy o Agenda › Nueva tarea',
+    'añadir mañana hora editar borrar eliminar posponer',
+    [
+      'Pulsa +, escribe algo concreto como «Regar las plantas» y pulsa Crear tarea. Si la creas en Agenda, comprueba el día que seleccionaste.',
+      'Elige Hoy, Mañana u otra fecha. La hora es opcional. Para recibir un aviso, añade una hora y activa los recordatorios desde Ajustes.',
+      'Toca el círculo junto a la tarea para completarla. Si tiene subtareas, termina primero la lista. Vuelve a tocar el círculo para deshacerlo.',
+      'Usa el menú de la tarea para editarla, posponerla cuando esté disponible o eliminarla. Al editar una rutina, revisa su repetición antes de guardar.',
+    ],
+  ),
+  _Guide(
+    'habito',
+    Icons.repeat_rounded,
+    'Repite un hábito',
+    'Nueva tarea › Más opciones',
+    'lunes semana meses fechas diaria medicación subtareas dificultad',
+    [
+      'En Repetir elige Personalizar días. Para una rutina de lunes a viernes toca Lunes a viernes y deja vacíos los meses y días del mes.',
+      'Los filtros vacíos admiten todos los valores. Si combinas varios filtros, el día debe cumplirlos todos. Para otra frecuencia elige Cada N días.',
+      'Puedes poner una fecha final, un límite horario y subtareas, una por línea. Ajusta la experiencia y si cuenta para la racha.',
+      'Activa Registro de medicación para distinguir estas tareas. No se pueden posponer desde el menú.',
+    ],
+  ),
+  _Guide(
+    'evento',
+    Icons.event_outlined,
+    'Añade un evento',
+    'Agenda › Nuevo evento',
+    'calendario cita reunión ubicación crear google calendar',
+    [
+      'Toca el mes o el año para cambiar de fecha y selecciona el día. Los indicadores del calendario te ayudan a localizar los días con actividad.',
+      'En Android pulsa Nuevo evento, escribe el título y elige su destino. En Este dispositivo se queda en LifeQuest. Para verlo en Google, selecciona un calendario de tu cuenta con permiso de escritura.',
+      'Elige hora de inicio y fin o activa Todo el día. Comprueba el destino antes de guardar, sobre todo si compartes el calendario.',
+      'Toca una cita local para editarla o eliminarla. Al tocar una cita de Google se abre la aplicación de calendario de Android. Vuelve a Agenda para ver los cambios.',
+      'Un evento por sí solo no da XP ni afecta a tu racha. Si quieres completarlo como tarea, pulsa el icono Copiar como tarea junto al evento de Google. Se crea una copia independiente.',
+    ],
+  ),
+  _Guide(
+    'agenda',
+    Icons.sync_rounded,
+    'Conecta Google Calendar',
+    'Agenda › Conectar calendario',
+    'android cuenta permisos sincronizar actualizar calendario vacío gmail',
+    [
+      'Primero comprueba que la cuenta Google está en Android y tiene activada la sincronización de Calendario.',
+      'En Agenda pulsa Conectar calendario y autoriza la lectura. Selecciona los calendarios de una o varias cuentas. Para cambiar la selección, abre Gestionar cuentas.',
+      'Si falta un evento, verifica que lo ves en Google Calendar en el móvil, elige su fecha en LifeQuest y pulsa Actualizar. Si el calendario es de solo lectura podrás ver sus citas, pero no añadir otras.',
+      'Para compartir una tarea existente, pulsa Vincular una tarea, elige el destino y permite la escritura. Para crear una cita independiente usa Nuevo evento.',
+      'Los cambios llegan a Google mediante la sincronización de Android. Si estás sin conexión, compruébalos en Google Calendar cuando vuelvas a tener red.',
+    ],
+  ),
+  _Guide(
+    'notas',
+    Icons.edit_note_rounded,
+    'Escribe y busca notas',
+    'Notas › Nueva nota',
+    'autoguardado guardar texto dibujo lista compra marcar completados seleccionados',
+    [
+      'Elige Texto, Lista, Audio, Dibujo o Imagen. El título es opcional. Los cambios se guardan automáticamente. Puedes volver atrás sin pulsar Guardar.',
+      'En una lista marca lo que ya has hecho. Toca el contador de elementos marcados para desplegarlos y recuperar uno si te equivocaste.',
+      'Busca por el título, el texto o los elementos de la lista. Puedes escribir varias palabras y omitir las tildes.',
+      'Pulsa la chincheta para fijar una nota al principio. Vuelve a tocarla para desfijarla. Usa la papelera de la nota si ya no la necesitas.',
+      'Para un dibujo, traza con el dedo sobre el lienzo. Para adjuntar una foto o un audio, sigue las indicaciones del móvil.',
+    ],
+  ),
+  _Guide(
+    'cuenta',
+    Icons.photo_camera_outlined,
+    'Fotos, galería y audio',
+    'Perfil › Ajustes › Editar perfil',
+    'imagen cámara micrófono permiso avatar galeria notas',
+    [
+      'En Cambiar foto elige la cámara o una imagen de tu galería. En Android se solicita acceso a la cámara cuando vas a usarla.',
+      'Al abrir la galería confirma el aviso y elige una foto en el selector del sistema. Solo se necesita la imagen que selecciones. Si cancelas, conservas tu foto.',
+      'Para crear una nota de audio permite el uso del micrófono y detén la grabación cuando termines.',
+      'Si rechazaste un permiso y ya no aparece el aviso, revisa Ajustes de Android › Aplicaciones › LifeQuest › Permisos.',
+    ],
+  ),
+  _Guide(
+    'perfil',
+    Icons.emoji_events_outlined,
+    'Niveles, rachas y pase',
+    'Perfil y Pase',
+    'XP experiencia monedas bronce plata oro platino diamante maestro recompensa vitrina',
+    [
+      'El nivel total suma la experiencia de todas las temporadas. El nivel del pase solo cuenta la temporada actual. Una nueva temporada comienza el 1 de marzo, junio, septiembre y diciembre.',
+      'Llegar al nivel 2 cuesta 200 XP en ambos casos. Cada salto posterior cuesta 5 XP más en el nivel total y 1 XP más en el pase. En Perfil puedes consultar cuánto falta para el siguiente nivel.',
+      'Completa todas las tareas que cuentan para la racha de un día para ganar una moneda. Los días sin tareas necesarias son de descanso.',
+      'En Pase puedes desbloquear la temporada por 10 monedas y reclamar las recompensas disponibles. Las insignias que consigas aparecen en la vitrina de tu perfil.',
+    ],
+  ),
+  _Guide(
+    'amigos',
+    Icons.group_outlined,
+    'Añade amigos',
+    'Perfil › Amigos',
+    'amistad tarjeta código QR compartir actualizar nivel ranking clasificación',
+    [
+      'Abre Mi tarjeta. Tu código tiene 12 letras y números. El QR de tu perfil local incluye tu usuario, niveles, temporada, fecha e identificador de amistad del dispositivo.',
+      'Si estáis juntos, pulsa Añadir amigo y usa Fotografiar QR. Si está lejos, pídele que pulse Compartir QR y abre la imagen con Leer QR de una imagen. Comprueba el usuario antes de confirmar.',
+      'Para introducir el código sin usar cámara, conectaos a la misma Wi-Fi de confianza. Tu amigo debe activar Visible por Wi-Fi y dejar la tarjeta abierta. Tienes dos minutos para introducir el código y pulsar Revisar tarjeta.',
+      'Si la red aísla los móviles o impide encontrarlos, usa el QR. El código local se asocia a la instalación y cambia si la eliminas.',
+      'Cada tarjeta muestra el progreso al compartirla. Para actualizar los niveles, importa una tarjeta más reciente del mismo dispositivo. Para que ambos os veáis, intercambiad las dos tarjetas.',
+      'Con una cuenta en línea y el servidor configurado puedes enviar solicitudes por nombre de usuario o código. La otra persona tiene que aceptar la invitación.',
+      'En línea, abre Ver ranking y activa Compartir mis estadísticas con amigos si quieres que vean tus niveles. Puedes desactivarlo en cualquier momento.',
+    ],
+  ),
+  _Guide(
+    'ajustes',
+    Icons.manage_accounts_outlined,
+    'Edita tu cuenta y cierra sesión',
+    'Perfil › Ajustes',
+    'nombre usuario contraseña correo electrónico email foto cerrar sesión vincular Google',
+    [
+      'Pulsa el engranaje de la esquina superior derecha del perfil. En Editar perfil escribe tu nombre personal y un nombre de usuario para tus amigos. Para el usuario elige de 3 a 32 letras sin tildes, números o guiones bajos. Pulsa Guardar perfil.',
+      'En Android puedes proteger la apertura con una contraseña si tienes un bloqueo de pantalla compatible. Si la olvidas, usa el bloqueo del dispositivo. Esta opción no cifra tus datos ni oculta avisos o widgets.',
+      'En una cuenta en línea, los cambios de correo o contraseña pueden requerir verificar tu identidad. Si entras con Google, gestiona la contraseña en Google.',
+      'En el perfil local, Vincular con Google elige la cuenta preferida para Agenda. En una cuenta en línea puedes añadir Google como método de acceso, si está configurado.',
+      'Pulsa Cerrar sesión y confirma. Para volver al perfil local pulsa Abrir perfil local e introduce la contraseña si la configuraste.',
+    ],
+  ),
+  _Guide(
+    'interfaz',
+    Icons.palette_outlined,
+    'Personaliza la interfaz',
+    'Perfil › Ajustes › Interfaz',
+    'apariencia tema colores cristal transparente claro oscuro sistema compacta inicio',
+    [
+      'Elige Claro, Oscuro o Sistema. Toca uno de los ocho colores para aplicarlo a la aplicación. La vista previa muestra el nombre del color elegido.',
+      'Activa Efecto cristal para ver los paneles translúcidos sobre un fondo de color. Usa Diseño compacto si quieres reducir el espacio entre controles.',
+      'En Navegación puedes dejar visible solo el nombre de la sección actual. En Página al iniciar elige la sección que abrirá LifeQuest al arrancar.',
+      'Pulsa Restablecer interfaz para volver a la apariencia inicial. Las tareas y las notas se conservan.',
+    ],
+  ),
+  _Guide(
+    'avisos',
+    Icons.notifications_outlined,
+    'Configura los recordatorios',
+    'Perfil › Ajustes › Notificaciones',
+    'notificaciones permiso alarma android prueba hora',
+    [
+      'Pulsa Enviar aviso de prueba, concede el permiso y comprueba el panel de notificaciones. Puedes probarlo aunque tengas los recordatorios desactivados.',
+      'Activa Recordatorios locales y añade una hora futura a tus tareas. En Android se utiliza la zona horaria del móvil. Puedes desactivar la revisión de las 22:30 por separado.',
+      'Si los avisos se retrasan, abre Alarmas exactas y concede el acceso en Android. Si no llegan, revisa el permiso de avisos y el canal Recordatorios en Ajustes de Android.',
+      'Comprueba cuántos avisos hay programados. Se conservan hasta los 60 más próximos del siguiente año. Vuelve a abrir LifeQuest para renovar la lista.',
+    ],
+  ),
+  _Guide(
+    'widgets',
+    Icons.widgets_outlined,
+    'Añade widgets a tu escritorio',
+    'Perfil › Ajustes › Widgets',
+    'pantalla inicio android notas pendientes racha privacidad títulos',
+    [
+      'Pulsa + junto a Racha y progreso, Tareas pendientes o Notas. Confirma la colocación si Android lo pide.',
+      'Si el lanzador no admite este botón, mantén pulsado un hueco de la pantalla de inicio, elige Widgets y busca LifeQuest. Arrastra la opción que prefieras.',
+      'En Privacidad puedes mostrar hasta tres títulos de tareas o notas. Los títulos se ocultan al principio. Las notas fijadas tienen prioridad.',
+      'Toca el widget para abrir su sección. Si el resumen ya no está actualizado, abre la aplicación. Al cerrar sesión se oculta el contenido.',
+    ],
+  ),
+  _Guide(
+    'compartir',
+    Icons.ios_share_rounded,
+    'Comparte una imagen de tu progreso',
+    'Perfil › Compartir progreso',
+    'imagen compartir racha avatar usuario niveles pase rango',
+    [
+      'Revisa la vista previa con tu usuario, tu racha, tus niveles, tus XP y las tareas completadas. Desactiva Incluir foto de perfil si prefieres enseñar solo tu inicial.',
+      'Pulsa Compartir imagen y elige una aplicación. El PNG no incluye el correo, el código de amistad ni el contenido de tus tareas.',
+    ],
+  ),
+  _Guide(
+    'datos',
+    Icons.backup_outlined,
+    'Copia y restaura tus datos',
+    'Perfil › Ajustes › Tus datos',
+    'copia seguridad exportar importar portapapeles respaldo compartir progreso',
+    [
+      'En el perfil local pulsa Copiar datos y pega el contenido completo del portapapeles en un archivo privado. Compartir progreso es un resumen y no sirve para restaurar.',
+      'La copia incluye tareas, progreso, texto, listas y dibujos. Guarda aparte los originales de fotos y audios. La foto de perfil, los amigos locales y los eventos locales tampoco se trasladan con esta copia.',
+      'Antes de restaurar, guarda una copia de lo que ya tienes. Copia el texto del archivo, pulsa Restaurar desde el portapapeles y comprueba las cantidades antes de confirmar la sustitución.',
+      'Para recuperar las citas de Google en otro móvil, sincroniza la misma cuenta en Android y vuelve a conectar sus calendarios.',
+    ],
+  ),
+  _Guide(
+    'ia',
+    Icons.auto_awesome_outlined,
+    'Usa el asistente opcional',
+    'Asistente IA',
+    'descargar instalar modelo local sin conexión borradores inteligencia artificial',
+    [
+      'Abre el asistente para comprobar si está instalado. Si necesita el paquete de datos, revisa el tamaño que se muestra y las opciones de instalación disponibles. Puedes usar el resto de la app sin instalarlo.',
+      'Con el paquete local disponible, explica tus tareas indicando días, horas y qué quieres dejar fuera. Por ejemplo, «Los lunes y miércoles quiero repasar inglés a las 18».',
+      'Revisa cada borrador, corrige los datos en el editor y pulsa Crear tarea solo cuando esté listo. Una propuesta del chat no se añade por sí sola.',
+    ],
+  ),
+];
+
+class UserManual extends StatefulWidget {
+  const UserManual({super.key});
+  @override
+  State<UserManual> createState() => _UserManualState();
+}
+
+class _UserManualState extends State<UserManual> {
+  final query = TextEditingController();
+  @override
+  void dispose() {
+    query.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final matches = _guides.where((e) => e.matches(query.text)).toList();
+    return Scaffold(
+      appBar: AppBar(title: const Text('Manual de usuario')),
+      body: SafeArea(
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720),
+            child: ListView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 30),
+              children: [
+                TextField(
+                  controller: query,
+                  onChanged: (_) => setState(() {}),
+                  textInputAction: TextInputAction.search,
+                  decoration: InputDecoration(
+                    hintText: 'Buscar en el manual',
+                    prefixIcon: const Icon(Icons.search),
+                    suffixIcon: query.text.isEmpty
+                        ? null
+                        : IconButton(
+                            tooltip: 'Limpiar búsqueda',
+                            icon: const Icon(Icons.close),
+                            onPressed: () => setState(query.clear),
+                          ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(5, 20, 5, 12),
+                  child: Text(
+                    query.text.isEmpty
+                        ? '${matches.length} guías disponibles sin conexión'
+                        : matches.length == 1
+                        ? '1 resultado'
+                        : '${matches.length} resultados',
+                    style: TextStyle(
+                      color: context.lq.mint,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                if (matches.isEmpty)
+                  const Panel(
+                    Text(
+                      'Prueba con otras palabras, como «racha», «fotos» o «calendario».',
+                    ),
+                  ),
+                for (final g in matches)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Card(
+                      child: ExpansionTile(
+                        key: ValueKey(g.title),
+                        shape: const Border(),
+                        collapsedShape: const Border(),
+                        expandedCrossAxisAlignment: CrossAxisAlignment.start,
+                        leading: Icon(g.icon, color: context.lq.lilac),
+                        title: Text(
+                          g.title,
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                        subtitle: Text(
+                          g.path,
+                          style: TextStyle(color: context.lq.subtle),
+                        ),
+                        childrenPadding: const EdgeInsets.fromLTRB(
+                          16,
+                          6,
+                          16,
+                          4,
+                        ),
+                        children: [
+                          _Reference(g),
+                          for (final (i, step) in g.steps.indexed)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 16),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  CircleAvatar(
+                                    radius: 13,
+                                    backgroundColor: context.lq.selected,
+                                    child: Text(
+                                      '${i + 1}',
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        color: context.lq.lilac,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Text(
+                                      step,
+                                      style: const TextStyle(height: 1.45),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Reference extends StatelessWidget {
+  final _Guide guide;
+  const _Reference(this.guide);
+  @override
+  Widget build(BuildContext context) {
+    final src = 'assets/help/${guide.image}.png';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 18),
+      child: Material(
+        color: context.lq.selected,
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () {
+            FocusScope.of(context).unfocus();
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (ctx) => Scaffold(
+                  appBar: AppBar(title: Text(guide.title)),
+                  body: SafeArea(
+                    child: InteractiveViewer(
+                      minScale: 1,
+                      maxScale: 5,
+                      child: Center(
+                        child: Image.asset(
+                          src,
+                          fit: BoxFit.contain,
+                          width: double.infinity,
+                          height: double.infinity,
+                          semanticLabel: guide.path,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+          child: Padding(
+            padding: const EdgeInsets.all(10),
+            child: Row(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(9),
+                  child: Image.asset(
+                    src,
+                    height: 158,
+                    width: 73,
+                    cacheWidth: 220,
+                    fit: BoxFit.cover,
+                    semanticLabel: guide.title,
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(Icons.zoom_in_rounded, color: context.lq.lilac),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'Ampliar captura',
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      const SizedBox(height: 5),
+                      Text(
+                        'Ejemplo de uso. Separa dos dedos para acercar la imagen.',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: context.lq.subtle,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

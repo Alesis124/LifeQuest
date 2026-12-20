@@ -241,9 +241,12 @@ void main() {
     t,
   ) async {
     final prefs = await open(t);
-    Brightness mode() => Theme.of(t.element(find.byType(Home))).brightness;
+    Brightness mode() =>
+        Theme.of(t.element(find.byType(Scaffold).first)).brightness;
     expect(mode(), Brightness.light);
     await tap(t, find.byIcon(Icons.person_outline_rounded));
+    await tap(t, find.byTooltip('Ajustes'));
+    await tap(t, find.text('Interfaz'));
     await tap(t, find.byKey(const ValueKey('theme-dark')));
     expect(mode(), Brightness.dark);
     await closeApp(t);
@@ -251,6 +254,8 @@ void main() {
     await t.pumpAndSettle();
     expect(mode(), Brightness.dark);
     await tap(t, find.byIcon(Icons.person_outline_rounded));
+    await tap(t, find.byTooltip('Ajustes'));
+    await tap(t, find.text('Interfaz'));
     await tap(t, find.byKey(const ValueKey('theme-light')));
     expect(mode(), Brightness.light);
     await tap(t, find.byKey(const ValueKey('theme-system')));

@@ -7,6 +7,8 @@ import 'model.dart';
 import 'style.dart';
 import 'phone.dart';
 import 'calendar_link.dart';
+import 'event_editor.dart';
+import 'identity.dart' show localGoogleKey;
 
 class DeviceCalendar extends StatefulWidget {
   final DateTime day;
@@ -41,6 +43,77 @@ class _DeviceCalendarState extends State<DeviceCalendar>
   static const watcher = MethodChannel('es.alesis.lifequest/phone/calendar');
   bool watching = false, foreground = true, reopenSelector = false;
   String get key => 'google-device-v1-' + widget.scope;
+  String get eventsKey => 'lifequest-events-v1-${widget.scope}';
+  final personal = <Map>[];
+  bool localError = false;
+  void publishDays([Iterable<String> google = const []]) {
+    final d = widget.day;
+    final days = <String>{...google};
+    for (final e in personal) {
+      final dt = eventDate(e);
+      if (dt.year == d.year && dt.month == d.month) days.add(dayKey(dt));
+    }
+    widget.onDays?.call(days);
+  }
+
+  Future<void> editEvent(List<_Calendar> calendars, [Map? existing]) async {
+    final prefs = widget.prefs, storeKey = eventsKey;
+    // Freeze the calendar identity and label for the whole editor session.
+    final destinations = [for (final c in calendars) (c.label, c.base)];
+    Future<void> replaceLocal(EventData? payload) async {
+      if (localError) throw StateError('storage');
+      final next = [
+        for (final e in personal)
+          if (e['id'] != existing?['id']) e,
+        if (payload != null)
+          {
+            ...payload,
+            'id': existing?['id'] ?? DateTime.now().microsecondsSinceEpoch,
+          },
+      ];
+      if (!await prefs.setString(storeKey, jsonEncode(next)))
+        throw StateError('storage');
+      personal
+        ..clear()
+        ..addAll(next);
+    }
+
+    final result = await Navigator.push<(DateTime, String)>(
+      context,
+      MaterialPageRoute(
+        builder: (ctx) => EventEditor(
+          day: widget.day,
+          existing: existing,
+          destinations: [for (final d in destinations) d.$1],
+          remove: existing == null ? null : () => replaceLocal(null),
+          save: (index, event) async {
+            if (index < 0) {
+              if (localError)
+                return 'No se pudo leer la agenda local. Se conservan tus datos.';
+              await replaceLocal(event);
+            } else {
+              if (!await permit(ctx, 'write'))
+                return 'Sin permiso de escritura. Puedes guardarlo en el dispositivo.';
+              if (!ctx.mounted) return 'La pantalla ya está cerrada.';
+              final id = await phone.invokeMethod<int>('writeEvent', {
+                ...destinations[index].$2,
+                ...event,
+              });
+              if (id == null) throw StateError('provider');
+            }
+            return null;
+          },
+        ),
+      ),
+    );
+    if (!mounted || result == null) return;
+    setState(() {});
+    if (dayKey(widget.day) != dayKey(result.$1))
+      widget.onSelectDay?.call(result.$1);
+    message(result.$2);
+    await refresh();
+  }
+
   bool bound(String id) => sources.any((c) => c.links.containsKey(id));
 
   Future<void> watch(bool enable) async {
@@ -91,6 +164,26 @@ class _DeviceCalendarState extends State<DeviceCalendar>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    try {
+      final data = List<Map>.from(
+        jsonDecode(widget.prefs.getString(eventsKey) ?? '[]'),
+      );
+      for (final e in data) {
+        if (e['id'] is! int ||
+            e['start'] is! int ||
+            e['end'] is! int ||
+            e['title'] is! String ||
+            e['all'] is! bool)
+          throw const FormatException();
+        eventDate(e);
+      }
+      personal.addAll(data);
+    } catch (_) {
+      localError = true;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) publishDays();
+    });
     watcher.setMethodCallHandler((call) async {
       if (call.method == 'changed' && mounted && foreground) await refresh();
     });
@@ -187,7 +280,7 @@ class _DeviceCalendarState extends State<DeviceCalendar>
     if (!ok) throw StateError('storage');
     if (!mounted) return;
     readSelection(choice);
-    widget.onDays?.call({});
+    publishDays();
     if (choice.isEmpty) {
       await watch(false);
       message('Se conservan las tareas y los eventos originales.');
@@ -207,7 +300,12 @@ class _DeviceCalendarState extends State<DeviceCalendar>
       if (!options.any((o) => _id(o) == c.id))
         options.add({...c.data, 'available': false});
     }
-    final accounts = {for (final c in options) c['account'] as String};
+    final preferred = widget.scope.startsWith('offline:')
+        ? widget.prefs.getString(localGoogleKey)
+        : null;
+    final accounts = {for (final c in options) c['account'] as String}.toList();
+    if (preferred != null && accounts.remove(preferred))
+      accounts.insert(0, preferred);
     final choice = await showModalBottomSheet<List<Map>>(
       context: context,
       useSafeArea: true,
@@ -252,7 +350,9 @@ class _DeviceCalendarState extends State<DeviceCalendar>
                           Padding(
                             padding: const EdgeInsets.fromLTRB(20, 12, 16, 2),
                             child: Text(
-                              account,
+                              account == preferred
+                                  ? '$account · Preferida'
+                                  : account,
                               style: TextStyle(
                                 fontWeight: FontWeight.bold,
                                 color: ctx.lq.lilac,
@@ -412,7 +512,11 @@ class _DeviceCalendarState extends State<DeviceCalendar>
   }
 
   Future<void> refresh() async {
-    if (!mounted || sources.isEmpty) return;
+    if (!mounted) return;
+    if (sources.isEmpty) {
+      publishDays();
+      return;
+    }
     if (busy) {
       again = true;
       return;
@@ -426,7 +530,7 @@ class _DeviceCalendarState extends State<DeviceCalendar>
         c.issues.clear();
         c.invalid = false;
       }
-      widget.onDays?.call({});
+      publishDays();
       final rows = List<Map>.from(
         await phone.invokeListMethod('calendars') ?? [],
       );
@@ -477,7 +581,7 @@ class _DeviceCalendarState extends State<DeviceCalendar>
         if (sources.any((c) => c.events.any((e) => eventOn(e, date))))
           days.add(dayKey(date));
       }
-      widget.onDays?.call(days);
+      publishDays(days);
     });
   }
 
@@ -580,6 +684,14 @@ class _DeviceCalendarState extends State<DeviceCalendar>
 
   @override
   Widget build(BuildContext context) {
+    final mine = personal.where((e) => eventOn(e, widget.day)).toList()
+      ..sort(
+        (a, b) => a['all'] == b['all']
+            ? (a['start'] as int).compareTo(b['start'] as int)
+            : a['all'] == true
+            ? -1
+            : 1,
+      );
     final targets = sources
         .where((c) => c.data['write'] == true && !c.invalid)
         .toList();
@@ -621,6 +733,33 @@ class _DeviceCalendarState extends State<DeviceCalendar>
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            FilledButton.tonalIcon(
+              onPressed: busy ? null : () => editEvent(targets),
+              icon: const Icon(Icons.event_available_outlined),
+              label: const Text('Nuevo evento'),
+            ),
+            if (localError)
+              const Text(
+                'No se pudo leer la agenda local. Se conserva la copia guardada.',
+              ),
+            for (final e in mine)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(eventTitle(e)),
+                subtitle: Text(
+                  [
+                    if (e['all'] == true)
+                      'Todo el día'
+                    else
+                      '${clockText(eventDate(e))} – ${clockText(DateTime.fromMillisecondsSinceEpoch(e['end']))}',
+                    'Este dispositivo',
+                    if (e['location'] != null) e['location'],
+                  ].join(' · '),
+                ),
+                onTap: () => editEvent([], e),
+                trailing: const Icon(Icons.edit_outlined),
+              ),
+            const Divider(height: 24),
             Row(
               children: [
                 Icon(Icons.calendar_month_rounded, color: context.lq.mint),
@@ -697,7 +836,11 @@ class _DeviceCalendarState extends State<DeviceCalendar>
                   today.isEmpty &&
                   warning == null &&
                   sources.any((c) => !c.invalid)) ...[
-                const Text('Sin eventos para este día.'),
+                Text(
+                  mine.isEmpty
+                      ? 'Sin eventos para este día.'
+                      : 'Sin eventos de Google para este día.',
+                ),
                 if (upcoming != null && widget.onSelectDay != null)
                   ListTile(
                     contentPadding: EdgeInsets.zero,
@@ -766,11 +909,28 @@ class _DeviceCalendarState extends State<DeviceCalendar>
     return ListTile(
       contentPadding: EdgeInsets.zero,
       title: Text(eventTitle(e)),
+      onTap: busy
+          ? null
+          : () async {
+              try {
+                await phone.invokeMethod<void>('openEvent', {
+                  'id': e['id'],
+                  'start': e['start'],
+                  'end': e['end'],
+                });
+              } catch (_) {
+                message(
+                  'No se pudo abrir la cita. Comprueba tu aplicación de calendario.',
+                );
+              }
+            },
       subtitle: Text(
         [
           time,
           if (e['series'] == true) 'Recurrente',
           if (sources.length > 1) c.label,
+          if (e['location'] is String && (e['location'] as String).isNotEmpty)
+            e['location'],
           if (id != null) copy ? 'Copia creada' : 'Vinculada',
         ].join(' · '),
       ),

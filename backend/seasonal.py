@@ -2,6 +2,22 @@ from datetime import date,timedelta,datetime
 from zoneinfo import ZoneInfo
 import json
 
+def level_for(xp, *, season=False):
+    """Integer inverse of the thresholds in lib/progress.dart."""
+    def threshold(level):
+        n = level - 1
+        return n * 200 + (1 if season else 5) * n * (n - 1) // 2
+    lo, hi = 1, 2
+    while threshold(hi) <= xp:
+        lo, hi = hi, hi * 2
+    while hi - lo > 1:
+        mid = (hi + lo) // 2
+        if threshold(mid) <= xp:
+            lo = mid
+        else:
+            hi = mid
+    return lo
+
 def schema(c):
  c.executescript('''CREATE TABLE IF NOT EXISTS seasons(id TEXT PRIMARY KEY,start TEXT NOT NULL,end TEXT NOT NULL,name TEXT NOT NULL,closed INTEGER DEFAULT 0); CREATE TABLE IF NOT EXISTS season_results(season_id TEXT REFERENCES seasons(id),uid TEXT REFERENCES profiles(uid),xp INTEGER NOT NULL,level INTEGER NOT NULL,rank TEXT NOT NULL,PRIMARY KEY(season_id,uid)); CREATE TABLE IF NOT EXISTS devices(token TEXT PRIMARY KEY,uid TEXT REFERENCES profiles(uid),platform TEXT NOT NULL); CREATE TABLE IF NOT EXISTS notifications(uid TEXT,event_key TEXT,token TEXT,sent_at TEXT,PRIMARY KEY(uid,event_key,token));''')
 
@@ -27,7 +43,7 @@ def close_seasons(c,today):
       day=date.fromisoformat(v['date']);xp=v['xp']
       if start<=day<end and type(xp)==int and xp in (10,25,50,100) and k.endswith('@'+day.isoformat()):totals[day]=min(1000,totals.get(day,0)+xp)
      except (ValueError,TypeError,KeyError):continue
-    xp=sum(totals.values());level=1+xp//250
+    xp=sum(totals.values());level=level_for(xp, season=True)
     if xp:
      rank=[n for t,n in zip([1,10,20,30,40,50,65,80,100],['Bronce','Plata','Oro','Platino','Diamante','Maestro','Gran maestro','Élite','Leyenda']) if level>=t][-1]
      c.execute('INSERT OR IGNORE INTO season_results(season_id,uid,xp,level,rank) VALUES(?,?,?,?,?)',(sid,p['uid'],xp,level,rank))
@@ -45,7 +61,7 @@ def pending(state,today):
  for q in state.get('quests',[]):
   try:
    k=q['id']+'@'+day; moved=state.get('moved',{});due=q['start']<=day and (not q.get('end') or day<=q['end'])
-   if q.get('frequency')=='once':due=due and q['start']==day
+   if q.get('frequency','once')=='once':due=due and q['start']==day
    else:
     due=due and all(not q.get(f) or v in q[f] for f,v in [('weekdays',today.isoweekday()),('months',today.month),('monthDays',today.day)])
     if q.get('frequency')=='interval':due=due and (today-date.fromisoformat(q['start'])).days%max(1,int(q.get('interval',1)))==0

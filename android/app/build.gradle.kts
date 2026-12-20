@@ -62,6 +62,7 @@ chaquopy {
 }
 
 dependencies {
+    implementation("com.google.zxing:core:3.5.3")
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.23.2")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 }

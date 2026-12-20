@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:image/image.dart' as img;
 import 'api.dart';
+import 'phone.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class ProfilePhoto extends StatefulWidget {
@@ -58,36 +59,42 @@ class _ProfilePhotoState extends State<ProfilePhoto> {
     builder: (ctx) => SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('Foto de perfil', style: Theme.of(ctx).textTheme.titleLarge),
-            const SizedBox(height: 8),
-            Text(
-              widget.localStore != null
-                  ? 'La foto se guarda en este dispositivo. Elige una foto de perfil.'
-                  : 'Elige una foto. Solo se subirá la imagen seleccionada.',
-            ),
-            const SizedBox(height: 12),
-            if (cameraAvailable)
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Foto de perfil', style: Theme.of(ctx).textTheme.titleLarge),
+              const SizedBox(height: 8),
+              Text(
+                widget.localStore != null
+                    ? 'La foto se guarda en este dispositivo. Elige una foto de perfil.'
+                    : 'Elige una foto. Solo se subirá la imagen seleccionada.',
+              ),
+              const SizedBox(height: 12),
+              if (cameraAvailable)
+                ListTile(
+                  leading: const Icon(Icons.photo_camera_outlined),
+                  title: const Text('Hacer una foto'),
+                  subtitle: const Text(
+                    'Usar la cámara para tu foto de perfil.',
+                  ),
+                  onTap: () => Navigator.pop(ctx, ImageSource.camera),
+                ),
               ListTile(
-                leading: const Icon(Icons.photo_camera_outlined),
-                title: const Text('Hacer una foto'),
-                onTap: () => Navigator.pop(ctx, ImageSource.camera),
+                leading: const Icon(Icons.photo_library_outlined),
+                title: Text(
+                  cameraAvailable ? 'Elegir de la galería' : 'Elegir imagen',
+                ),
+                subtitle: const Text('Acceso solo a la foto que elijas.'),
+                onTap: () => Navigator.pop(ctx, ImageSource.gallery),
               ),
-            ListTile(
-              leading: const Icon(Icons.photo_library_outlined),
-              title: Text(
-                cameraAvailable ? 'Elegir de la galería' : 'Elegir imagen',
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Cancelar'),
               ),
-              onTap: () => Navigator.pop(ctx, ImageSource.gallery),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancelar'),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     ),
@@ -106,6 +113,14 @@ class _ProfilePhotoState extends State<ProfilePhoto> {
       if (!remove) {
         final source = await chooseSource();
         if (source == null || !mounted) return;
+        if (!await authorizePhoto(
+              context,
+              source,
+              avatar: true,
+              online: widget.localStore == null,
+            ) ||
+            !mounted)
+          return;
         final file = await ImagePicker().pickImage(
           source: source,
           maxWidth: 1024,
@@ -175,7 +190,20 @@ class _ProfilePhotoState extends State<ProfilePhoto> {
             ? Icon(Icons.person_outline, size: widget.radius)
             : null,
       );
-      if (!widget.editable) return avatar;
+      if (!widget.editable)
+        return Container(
+          padding: const EdgeInsets.all(3),
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(
+              width: 2.5,
+              color:
+                  widget.frameColor ??
+                  Theme.of(context).colorScheme.outlineVariant,
+            ),
+          ),
+          child: avatar,
+        );
       return Column(
         children: [
           Container(

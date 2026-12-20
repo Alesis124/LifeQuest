@@ -6,7 +6,10 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:share_plus/share_plus.dart';
+import 'package:home_widget/home_widget.dart';
+import 'look.dart';
+import 'progress_share.dart';
+import 'tools_pages.dart';
 import 'firebase_options.dart';
 import 'account.dart';
 import 'model.dart';
@@ -14,9 +17,13 @@ import 'editor.dart';
 import 'extras.dart';
 import 'cache.dart';
 import 'vector.dart';
-import 'avatar.dart';
+import 'identity.dart';
+import 'friends.dart';
+import 'profile_summary.dart';
+import 'manual.dart';
 import 'dashboard.dart';
 import 'style.dart';
+import 'progress.dart';
 import 'cosmetics.dart';
 import 'reminders.dart';
 import 'integrations.dart';
@@ -33,7 +40,8 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   var local =
       (!platform.kIsWeb &&
-          platform.defaultTargetPlatform == platform.TargetPlatform.android) ||
+          platform.defaultTargetPlatform == platform.TargetPlatform.android &&
+          !const bool.fromEnvironment('ONLINE_MODE')) ||
       const bool.fromEnvironment('LOCAL_MODE');
   try {
     if (!local) {
@@ -45,7 +53,13 @@ Future<void> main() async {
       }
       if (!local) await Firebase.initializeApp(options: options);
     }
-    runApp(LifeQuest(await SharedPreferences.getInstance(), local: local));
+    runApp(
+      LifeQuest(
+        await SharedPreferences.getInstance(),
+        local: local,
+        protect: local && androidPhone,
+      ),
+    );
   } catch (e) {
     runApp(
       MaterialApp(
@@ -75,7 +89,13 @@ Future<void> main() async {
 class LifeQuest extends StatefulWidget {
   final SharedPreferences prefs;
   final bool local;
-  const LifeQuest(this.prefs, {super.key, this.local = false});
+  final bool protect;
+  const LifeQuest(
+    this.prefs, {
+    super.key,
+    this.local = false,
+    this.protect = false,
+  });
   @override
   State<LifeQuest> createState() => _LifeQuestState();
 }
@@ -83,6 +103,16 @@ class LifeQuest extends StatefulWidget {
 class _LifeQuestState extends State<LifeQuest> {
   SharedPreferences get prefs => widget.prefs;
   bool get local => widget.local;
+  late bool signedOut = prefs.getBool(localOutKey) ?? false;
+  void refreshLook() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> enter() async {
+    if (await prefs.remove(localOutKey) && mounted)
+      setState(() => signedOut = false);
+  }
+
   static const modeKey = 'lifequest-appearance';
   late ThemeMode mode =
       ThemeMode.values
@@ -104,8 +134,8 @@ class _LifeQuestState extends State<LifeQuest> {
   Widget build(BuildContext context) => MaterialApp(
     title: 'LifeQuest',
     debugShowCheckedModeBanner: false,
-    theme: lifeTheme(Brightness.light),
-    darkTheme: lifeTheme(),
+    theme: lifeTheme(Brightness.light, readLook(prefs, Brightness.light)),
+    darkTheme: lifeTheme(Brightness.dark, readLook(prefs, Brightness.dark)),
     themeMode: mode,
     locale: const Locale('es', 'ES'),
     supportedLocales: const [Locale('es', 'ES')],
@@ -115,13 +145,11 @@ class _LifeQuestState extends State<LifeQuest> {
       child: w!,
     ),
     home: local
-        ? Home(
-            prefs,
-            uid: '__offline_v7__',
-            local: true,
-            mode: mode,
-            onTheme: setMode,
-          )
+        ? (signedOut
+              ? SignedOut(enter)
+              : widget.protect
+              ? StartupLock(child: localHome())
+              : localHome())
         : AccountGate(
             home: (u) => Home(
               prefs,
@@ -129,8 +157,20 @@ class _LifeQuestState extends State<LifeQuest> {
               key: ValueKey(u.uid),
               mode: mode,
               onTheme: setMode,
+              onLook: refreshLook,
             ),
           ),
+  );
+  Widget localHome() => Home(
+    prefs,
+    uid: '__offline_v7__',
+    local: true,
+    mode: mode,
+    onTheme: setMode,
+    onLook: refreshLook,
+    onExit: () {
+      if (mounted) setState(() => signedOut = true);
+    },
   );
 }
 
@@ -140,6 +180,7 @@ class Home extends StatefulWidget {
   final bool local;
   final ThemeMode mode;
   final ValueChanged<ThemeMode>? onTheme;
+  final VoidCallback? onLook, onExit;
   const Home(
     this.prefs, {
     super.key,
@@ -147,6 +188,8 @@ class Home extends StatefulWidget {
     this.local = false,
     this.mode = ThemeMode.system,
     this.onTheme,
+    this.onLook,
+    this.onExit,
   });
   @override
   State<Home> createState() => _HomeState();
@@ -196,8 +239,57 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   DateTime get now => DateTime.now();
   Season get season => Season.at(now);
   int get seasonXp => g.xpBetween(season.start, season.end);
-  int get level => 1 + g.xp ~/ 250;
-  int get sl => 1 + seasonXp ~/ 250;
+  Progress get career => Progress(g.xp);
+  Progress get pass => Progress(seasonXp, pass: true);
+  int get level => career.level;
+  int get sl => pass.level;
+  StreamSubscription<Uri?>? widgetLink;
+  static bool checkedLaunch = false;
+  void fromWidget(Uri? link) {
+    if (!mounted ||
+        damaged ||
+        loggingOut ||
+        link?.scheme != 'lifequest' ||
+        link?.host != 'widget')
+      return;
+    if (link!.path == '/notes') {
+      go(2);
+      return;
+    }
+    if (link.path == '/today' || link.path == '/pending') {
+      go(0);
+      setState(() => pendingOnly = link.path == '/pending');
+    }
+  }
+
+  Future<void> watchWidgets() async {
+    if (!androidPhone) return;
+    try {
+      if (!checkedLaunch) {
+        checkedLaunch = true;
+        final initial = await HomeWidget.initiallyLaunchedFromHomeWidget();
+        if (mounted) fromWidget(initial);
+      }
+      if (mounted)
+        widgetLink = HomeWidget.widgetClicked.listen(
+          fromWidget,
+          onError: (Object _) {},
+        );
+    } catch (_) {}
+  }
+
+  Future<void> readAlias() async {
+    try {
+      if (local) {
+        await fallbackAlias(widget.prefs);
+      } else {
+        final p = await api('/profile');
+        await widget.prefs.setString('lq-handle-${widget.uid}', p['name']);
+      }
+      if (mounted) setState(() {});
+    } catch (_) {}
+  }
+
   @override
   void initState() {
     super.initState();
@@ -212,6 +304,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       damaged = true;
       return;
     }
+    final first = widget.prefs.getInt('look-home') ?? 0;
+    if (tabs.contains(first)) tab = first;
+    readAlias();
+    watchWidgets();
     if (!local) {
       sync();
       if (PushService.supported &&
@@ -227,7 +323,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) resume();
+    if (state == AppLifecycleState.resumed) {
+      resume();
+      if (!damaged && !loggingOut) refreshReminders();
+    }
   }
 
   void resume() {
@@ -245,6 +344,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    widgetLink?.cancel();
     eventDays.dispose();
     taskSearch.dispose();
     noteSearch.dispose();
@@ -264,13 +364,18 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     notices = notices.then((_) async {
       if (!mounted || loggingOut) return;
       try {
-        await QuestWidget.update(g);
+        await QuestWidget.update(g, widget.prefs, space);
       } catch (_) {
         debugPrint('Widget unavailable');
       }
-      final enabled = widget.prefs.getBool('reminders-$space') ?? false;
+      final enabled = widget.prefs.getBool('reminders-$space');
+      if (enabled == null || !mounted || loggingOut) return;
       try {
-        await Reminders.refresh(g, enabled: enabled);
+        await Reminders.refresh(
+          g,
+          enabled: enabled,
+          review: widget.prefs.getBool('review-$space') ?? true,
+        );
       } catch (_) {
         if (enabled)
           message(
@@ -457,6 +562,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       await showDialog<bool>(
         context: context,
         builder: (c) => AlertDialog(
+          scrollable: true,
           title: Text(title),
           content: Text(body),
           actions: [
@@ -836,7 +942,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
             TextButton(onPressed: () => go(1, now), child: const Text('Hoy')),
           ],
         ),
-        if (local && androidPhone)
+        if (androidPhone)
           DeviceCalendar(
             key: _calendarKey,
             day: selected,
@@ -1008,19 +1114,24 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
             Crest(rank: rankIndex(sl), season: season.id, year: season.year),
             const SizedBox(height: 8),
             Text(
-              ranks[rankIndex(sl)] + ' · Nivel $sl',
+              ranks[rankIndex(sl)] + ' · Pase $sl',
               style: Theme.of(
                 context,
               ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
             ),
+            Text('$seasonXp XP de temporada · Nivel total $level'),
             Text('Hasta ${dayKey(season.end)}'),
             const SizedBox(height: 12),
             Text('${g.coins} QuestCoins'),
             const SizedBox(height: 8),
-            LinearProgressIndicator(value: (seasonXp % 250) / 250),
+            LinearProgressIndicator(
+              value: pass.fraction,
+              minHeight: 7,
+              borderRadius: BorderRadius.circular(9),
+            ),
             const SizedBox(height: 6),
             Text(
-              (250 - seasonXp % 250).toString() + ' XP para el siguiente nivel',
+              '${pass.earned} de ${pass.needed} XP · Faltan ${pass.left} XP',
             ),
             const SizedBox(height: 12),
             FilledButton(
@@ -1123,9 +1234,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       await Clipboard.setData(
         ClipboardData(text: damaged ? cache.raw ?? '' : g.encode()),
       );
-      message(
-        'Copia en el portapapeles. Las fotos y los audios se quedan en este teléfono.',
-      );
+      message('Copia en el portapapeles. Guárdala en un archivo privado.');
     } catch (_) {
       message('El dispositivo no permite copiar los datos.');
     }
@@ -1140,7 +1249,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       if (!mounted ||
           !await confirm(
             'Restaurar copia',
-            'Se sustituirán las tareas y notas del perfil local por ${fresh.quests.length} tareas y ${fresh.notes.length} notas.',
+            'Se reemplazarán tus tareas, notas y progreso por los de la copia (${fresh.quests.length} tareas y ${fresh.notes.length} notas). Tendrás que volver a conectar tus calendarios. Las citas de Google se conservan.',
             'Restaurar',
           ) ||
           !mounted)
@@ -1171,207 +1280,397 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     }
   }
 
-  Widget profile() => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      panel(
-        Column(
-          children: [
-            ProfilePhoto(
-              localStore: local ? widget.prefs : null,
-              editable: true,
-              frameColor: g.frame == 'default'
-                  ? const Color(0xff39304f)
-                  : Color(
-                      int.parse(
-                        rankColors[int.parse(g.frame.split('|')[1])]
-                            .replaceFirst('#', '0xff'),
-                      ),
-                    ),
+  int profileVersion = 0;
+  Color get frameColor => g.frame == 'default'
+      ? context.lq.lilac
+      : Color(
+          int.parse(
+            rankColors[int.parse(g.frame.split('|')[1])].replaceFirst(
+              '#',
+              '0xff',
             ),
-            const SizedBox(height: 14),
-            Text(
-              local ? 'Perfil local' : 'Mi perfil',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            Text(
-              'Nivel $level · ${g.xp} XP',
-              style: TextStyle(color: context.lq.subtle),
-            ),
-            const SizedBox(height: 24),
-            Cosmetics(game: g, select: (v) => change(() => g.frame = v)),
-          ],
+          ),
+        );
+  Widget profile() {
+    final who = person(local, widget.prefs);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ProfileSummary(
+          key: ValueKey(profileVersion),
+          name: who.name,
+          handle: who.handle,
+          localStore: local ? widget.prefs : null,
+          career: career,
+          pass: pass,
+          season: season,
+          frame: frameColor,
+          streak: g.streak(now),
+          completed: g.completions.length,
+          onPass: () => go(3),
         ),
-      ),
-      panel(
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text(
-              'Apariencia',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+        const SizedBox(height: 10),
+        OutlinedButton.icon(
+          onPressed: () => shareProgress(context),
+          icon: const Icon(Icons.ios_share_rounded),
+          label: const Text('Compartir progreso'),
+        ),
+        const SizedBox(height: 10),
+        if (!local || androidPhone)
+          FriendsPanel(
+            prefs: widget.prefs,
+            local: local,
+            name: '@${who.handle}',
+            career: career,
+            pass: pass,
+            openRanking: () => go(4),
+          ),
+        if (!local) ...[const SeasonHistory(), const SeasonAwards()],
+        if (g.claimed.isNotEmpty) ...[
+          heading('Vitrina'),
+          Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            children: [
+              for (final k in g.claimed)
+                Crest(
+                  rank: int.parse(k.split('|')[1]),
+                  season: k.split('|')[0],
+                  year: k.split('|')[2],
+                ),
+            ],
+          ),
+        ],
+        heading('Mi cuenta'),
+        OptionGroup([
+          ListTile(
+            leading: const Icon(Icons.manage_accounts_outlined),
+            title: const Text('Editar perfil'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => editProfile(context),
+          ),
+          if (!local || androidPhone) ...[
+            ListTile(
+              leading: const Icon(Icons.link_rounded),
+              title: Text(googleTitle),
+              subtitle: Text(googleHint),
+              onTap: () => connectGoogle(context),
             ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 6,
-              children: [
-                for (final item in const [
-                  (ThemeMode.system, Icons.brightness_auto_outlined, 'Sistema'),
-                  (ThemeMode.light, Icons.light_mode_outlined, 'Claro'),
-                  (ThemeMode.dark, Icons.dark_mode_outlined, 'Oscuro'),
-                ])
-                  ChoiceChip(
-                    key: ValueKey('theme-' + item.$1.name),
-                    selected: widget.mode == item.$1,
-                    avatar: Icon(item.$2, size: 18),
-                    showCheckmark: false,
-                    label: Text(item.$3),
-                    onSelected: (_) => widget.onTheme?.call(item.$1),
-                  ),
-              ],
+            ListTile(
+              leading: const Icon(Icons.lock_outline),
+              title: const Text('Cambiar contraseña'),
+              subtitle: local
+                  ? const Text('Bloqueo de apertura en este móvil')
+                  : null,
+              onTap: () => openPassword(context, local),
             ),
           ],
-        ),
-      ),
-      if (!local) ...[const SeasonHistory(), const SeasonAwards()],
-      if (g.claimed.isNotEmpty) ...[
-        heading('Vitrina'),
-        Wrap(
-          spacing: 12,
-          runSpacing: 12,
-          children: [
-            for (final k in g.claimed)
-              Crest(
-                rank: int.parse(k.split('|')[1]),
-                season: k.split('|')[0],
-                year: k.split('|')[2],
-              ),
-          ],
-        ),
+          ListTile(
+            leading: const Icon(Icons.logout),
+            title: const Text('Cerrar sesión'),
+            textColor: Theme.of(context).colorScheme.error,
+            iconColor: Theme.of(context).colorScheme.error,
+            onTap: closeSession,
+          ),
+        ]),
       ],
+    );
+  }
+
+  Widget gear() => IconButton.filledTonal(
+    tooltip: 'Ajustes',
+    onPressed: openSettings,
+    icon: const Icon(Icons.settings_outlined),
+  );
+  String get googleTitle => googleLinked(local, widget.prefs)
+      ? (local ? 'Cuenta de Google' : 'Google vinculado')
+      : 'Vincular con Google';
+  String get googleHint => local
+      ? (widget.prefs.getString(localGoogleKey) ?? 'Cuenta preferida de Agenda')
+      : 'Acceso a tu perfil en línea';
+  Future<void> connectGoogle(BuildContext ctx) async {
+    final result = await manageGoogle(ctx, local, widget.prefs);
+    if (mounted) {
+      setState(() {});
+      if (result != null) message(result);
+    }
+  }
+
+  Future<void> editProfile(BuildContext ctx) async {
+    await Navigator.of(ctx).push(
+      MaterialPageRoute(
+        builder: (_) =>
+            AccountEdit(local: local, prefs: widget.prefs, frame: frameColor),
+      ),
+    );
+    if (mounted) setState(() => profileVersion++);
+  }
+
+  Future<void> shareProgress(BuildContext ctx) async {
+    await Navigator.of(ctx).push(
+      MaterialPageRoute(
+        builder: (_) => ProgressShare(
+          store: local ? widget.prefs : null,
+          handle: person(local, widget.prefs).handle,
+          career: career,
+          pass: pass,
+          streak: g.streak(now),
+          completed: g.completions.length,
+          season: season,
+        ),
+      ),
+    );
+  }
+
+  Future<void> closeSession() async {
+    if (loggingOut) return;
+    if (!await confirm(
+          '¿Cerrar sesión?',
+          local
+              ? 'Los datos se quedan en este teléfono. Si quieres protegerlos al volver a entrar, configura antes una contraseña de apertura.'
+              : 'Dejarás de recibir avisos de esta cuenta en el dispositivo.',
+          'Cerrar sesión',
+        ) ||
+        !mounted)
+      return;
+    await cache.queue;
+    if (!mounted) return;
+    if ((!local && (dirty || syncing)) || storageError) {
+      message('Espera a que se guarden tus cambios antes de salir.');
+      return;
+    }
+    loggingOut = true;
+    try {
+      await notices.timeout(const Duration(seconds: 20));
+      if (!local &&
+          PushService.supported &&
+          (widget.prefs.getBool('push-$space') ?? false))
+        await PushService.disable();
+      if (widget.prefs.getBool('reminders-$space') ?? false)
+        await Reminders.refresh(g, enabled: false);
+      try {
+        await QuestWidget.clear();
+      } on MissingPluginException {}
+      if (local && !await widget.prefs.setBool(localOutKey, true))
+        throw StateError('storage');
+      if (!mounted) return;
+      Navigator.of(context).popUntil((route) => route.isFirst);
+      if (local) {
+        widget.onExit?.call();
+      } else {
+        await FirebaseAuth.instance.signOut();
+      }
+    } catch (_) {
+      loggingOut = false;
+      message('No se pudo cerrar la sesión. Inténtalo otra vez.');
+      await refreshReminders();
+    }
+  }
+
+  Widget dataPage() => StatefulBuilder(
+    builder: (ctx, rebuild) => SettingsBody('Tus datos', [
       if (local)
-        panel(
+        Panel(
           Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const Text(
-                'Tus datos',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                'Copia de seguridad',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
               ),
-              const SizedBox(height: 6),
-              Text(
-                'El portapapeles copia tareas, textos, listas y dibujos. Las fotos y los audios solo se guardan en la app y se pierden al desinstalarla. Las tareas vinculadas también están en tu calendario de Google.',
-                style: TextStyle(color: context.lq.subtle),
+              const SizedBox(height: 10),
+              const Text(
+                'La copia incluye tareas, progreso, textos, listas y dibujos. El perfil, las tarjetas de amigos, los eventos locales, las fotos y los audios se quedan en este móvil y se pierden si desinstalas la app.',
               ),
-              const SizedBox(height: 14),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  OutlinedButton.icon(
-                    onPressed: backup,
-                    icon: const Icon(Icons.copy_rounded),
-                    label: const Text('Copiar datos'),
-                  ),
-                  TextButton(
-                    onPressed: restore,
-                    child: const Text('Restaurar desde el portapapeles'),
-                  ),
-                ],
+              const SizedBox(height: 16),
+              OutlinedButton.icon(
+                onPressed: backup,
+                icon: const Icon(Icons.copy_rounded),
+                label: const Text('Copiar datos'),
+              ),
+              TextButton(
+                onPressed: () async {
+                  await restore();
+                  if (ctx.mounted) rebuild(() {});
+                },
+                child: const Text('Restaurar desde el portapapeles'),
               ),
             ],
           ),
-        ),
-      SwitchListTile(
-        title: const Text('Recordatorios locales'),
-        subtitle: const Text('Android/iOS · zona Europe/Madrid'),
-        value: widget.prefs.getBool('reminders-$space') ?? false,
-        onChanged: Reminders.supported
-            ? (v) async {
-                try {
-                  if (v && !(await Reminders.permission())) {
-                    if (mounted)
-                      message(
-                        'Permiso de notificaciones no concedido. Puedes habilitarlo en Ajustes.',
-                      );
-                    return;
-                  }
-                  await widget.prefs.setBool('reminders-$space', v);
-                  await refreshReminders();
-                  if (mounted) setState(() {});
-                } catch (e) {
-                  if (mounted) message(e.toString());
-                }
-              }
-            : null,
-      ),
-      if (!local)
-        SwitchListTile(
-          title: const Text('Notificaciones push'),
-          value: widget.prefs.getBool('push-$space') ?? false,
-          onChanged: PushService.supported
-              ? (v) async {
-                  try {
-                    if (v) {
-                      await PushService.enable((v) {
-                        if (mounted) message(v);
-                      });
-                    } else {
-                      await PushService.disable();
-                    }
-                    await widget.prefs.setBool('push-$space', v);
-                    if (mounted) setState(() {});
-                  } catch (e) {
-                    if (mounted) message('$e');
-                  }
-                }
-              : null,
-        ),
-      if (!local) panel(Text(syncStatus)),
-      const SizedBox(height: 12),
-      if (!local)
-        OutlinedButton(onPressed: sync, child: const Text('Sincronizar ahora')),
-      const SizedBox(height: 12),
-      OutlinedButton(
-        onPressed: () => Share.share(
-          'Mi racha en LifeQuest: ${g.streak(now)} días · Nivel $level',
-        ),
-        child: const Text('Compartir progreso'),
-      ),
-      const SizedBox(height: 12),
-      if (!local)
-        OutlinedButton(
+        )
+      else ...[
+        panel(Text(syncStatus)),
+        FilledButton(
           onPressed: () async {
-            if (dirty || storageError) {
-              message('Guarda y sincroniza los cambios antes de salir.');
-              return;
-            }
-            try {
-              await Reminders.refresh(g, enabled: false);
-            } catch (_) {}
-            if (PushService.supported) {
-              try {
-                await PushService.disable();
-              } catch (e) {
-                if (mounted) message('No se pudo desactivar push: $e');
-                return;
-              }
-            }
-            await QuestWidget.clear();
-            await FirebaseAuth.instance.signOut();
+            await sync();
+            if (ctx.mounted) rebuild(() {});
           },
-          child: const Text('Cerrar sesión'),
+          child: const Text('Sincronizar ahora'),
         ),
-      const SizedBox(height: 22),
-      Center(
-        child: Text(
-          'LifeQuest 0.9.1',
-          style: TextStyle(color: context.lq.subtle),
+      ],
+    ]),
+  );
+  Future<void> openSettings() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => OptionsPage(
+          options: (ctx, reload) {
+            Future<void> push(Widget page) async {
+              await Navigator.of(
+                ctx,
+              ).push(MaterialPageRoute(builder: (_) => page));
+              if (ctx.mounted) reload();
+            }
+
+            return [
+              OptionRow(
+                'Tu cuenta',
+                Icons.badge_outlined,
+                'Editar perfil',
+                'Foto, nombre, usuario y correo',
+                'avatar datos personales',
+                () async {
+                  await editProfile(ctx);
+                  if (ctx.mounted) reload();
+                },
+              ),
+              if (!local || androidPhone) ...[
+                OptionRow(
+                  'Tu cuenta',
+                  Icons.lock_outline,
+                  'Cambiar contraseña',
+                  local
+                      ? 'Protege la apertura de LifeQuest'
+                      : 'Seguridad de la cuenta',
+                  'acceso bloqueo clave',
+                  () => openPassword(ctx, local),
+                ),
+                OptionRow(
+                  'Tu cuenta',
+                  Icons.link_rounded,
+                  googleTitle,
+                  googleHint,
+                  'google calendar vincular conexión',
+                  () async {
+                    await connectGoogle(ctx);
+                    if (ctx.mounted) reload();
+                  },
+                ),
+              ],
+              OptionRow(
+                'Personalización',
+                Icons.palette_outlined,
+                'Interfaz',
+                'Tema, colores, cristal e inicio',
+                'claro oscuro apariencia navegación tamaño compacto transparente glass',
+                () => push(
+                  LookPage(widget.prefs, (m) => widget.onTheme?.call(m), () {
+                    widget.onLook?.call();
+                    refreshReminders();
+                  }),
+                ),
+              ),
+              if (g.claimed.isNotEmpty)
+                OptionRow(
+                  'Personalización',
+                  Icons.military_tech_outlined,
+                  'Marcos de colección',
+                  'Elige la insignia de tu foto',
+                  'temporada',
+                  () => push(
+                    StatefulBuilder(
+                      builder: (c, redraw) =>
+                          SettingsBody('Marcos de colección', [
+                            Panel(
+                              Cosmetics(
+                                game: g,
+                                select: (v) {
+                                  change(() => g.frame = v);
+                                  redraw(() {});
+                                },
+                              ),
+                            ),
+                          ]),
+                    ),
+                  ),
+                ),
+              if (Reminders.supported)
+                OptionRow(
+                  'Personalización',
+                  Icons.notifications_none_rounded,
+                  'Notificaciones',
+                  'Recordatorios y aviso de prueba',
+                  'permisos alarmas sonido hora exacta',
+                  () => push(
+                    AlertsPage(widget.prefs, space, local, refreshReminders),
+                  ),
+                ),
+              if (androidPhone)
+                OptionRow(
+                  'Personalización',
+                  Icons.widgets_outlined,
+                  'Widgets',
+                  'Racha, pendientes y notas',
+                  'escritorio pantalla inicio privacidad',
+                  () =>
+                      push(WidgetsPage(widget.prefs, space, refreshReminders)),
+                ),
+              OptionRow(
+                'Actividad y privacidad',
+                Icons.ios_share_rounded,
+                'Compartir progreso',
+                'Vista previa de tu imagen',
+                'tarjeta nivel racha estadísticas',
+                () => shareProgress(ctx),
+              ),
+              OptionRow(
+                'Actividad y privacidad',
+                Icons.storage_rounded,
+                'Tus datos',
+                local ? 'Copiar y restaurar' : 'Sincronizar ahora',
+                'seguridad copia exportar importar respaldo',
+                () => push(dataPage()),
+              ),
+              if (androidPhone)
+                OptionRow(
+                  'Actividad y privacidad',
+                  Icons.admin_panel_settings_outlined,
+                  'Permisos del dispositivo',
+                  'Cámara, calendario, audio y avisos',
+                  'notificaciones micrófono galería',
+                  () async {
+                    try {
+                      await phone.invokeMethod('settings');
+                    } catch (_) {
+                      message('Abre los permisos en Ajustes de Android.');
+                    }
+                  },
+                ),
+              OptionRow(
+                'Ayuda',
+                Icons.menu_book_outlined,
+                'Manual de usuario',
+                'Guías con imágenes paso a paso',
+                'preguntas instrucciones',
+                () => push(const UserManual()),
+              ),
+              OptionRow(
+                'Sesión',
+                Icons.logout,
+                'Cerrar sesión',
+                local ? 'Perfil local' : 'Cuenta en línea',
+                'salir desconectar',
+                closeSession,
+                alert: true,
+              ),
+            ];
+          },
         ),
       ),
-    ],
-  );
+    );
+    if (mounted) setState(() => profileVersion++);
+  }
+
   void go(int i, [DateTime? day, bool back = false]) {
     if (i != tab) FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
@@ -1603,8 +1902,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
             ? AppBar(
                 title: const Brand(),
                 actions: [
-                  if (!short || !local) status(),
-                  if (assistantAvailable) assistant(),
+                  if (tab != 5 && (!short || !local)) status(),
+                  if (tab != 5 && assistantAvailable) assistant(),
+                  if (tab == 5) gear(),
                   if (tab <= 2) const SizedBox(width: 5),
                   if (tab <= 2)
                     IconButton.filled(
@@ -1620,124 +1920,127 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                 ],
               )
             : null,
-        body: Row(
-          children: [
-            if (!narrow) side(wide),
-            Expanded(
-              child: SafeArea(
-                left: narrow,
-                child: Column(
-                  children: [
-                    if (storageError)
-                      MaterialBanner(
-                        content: const Text(
-                          'No se pudo guardar. Conserva una copia antes de salir.',
-                        ),
-                        actions: [
-                          TextButton(
-                            onPressed: backup,
-                            child: const Text('Copiar'),
+        body: Aura(
+          child: Row(
+            children: [
+              if (!narrow) side(wide),
+              Expanded(
+                child: SafeArea(
+                  left: narrow,
+                  child: Column(
+                    children: [
+                      if (storageError)
+                        MaterialBanner(
+                          content: const Text(
+                            'No se pudo guardar. Conserva una copia antes de salir.',
                           ),
-                          TextButton(
-                            onPressed: persist,
-                            child: const Text('Reintentar'),
-                          ),
-                        ],
-                      ),
-                    if (!local &&
-                        dirty &&
-                        !syncing &&
-                        syncStatus != 'Pendiente de sincronizar')
-                      MaterialBanner(
-                        content: Text(syncStatus),
-                        actions: [
-                          TextButton(
-                            onPressed: sync,
-                            child: const Text('Reintentar'),
-                          ),
-                        ],
-                      ),
-                    Expanded(
-                      child: SingleChildScrollView(
-                        key: PageStorageKey('tab-$tab'),
-                        padding: EdgeInsets.symmetric(
-                          horizontal: narrow || landscape ? 16 : 30,
-                          vertical: landscape
-                              ? 6
-                              : narrow
-                              ? 12
-                              : 28,
-                        ),
-                        child: Align(
-                          alignment: Alignment.topCenter,
-                          child: ConstrainedBox(
-                            constraints: BoxConstraints(
-                              maxWidth: tab == 0 ? 1170 : 760,
+                          actions: [
+                            TextButton(
+                              onPressed: backup,
+                              child: const Text('Copiar'),
                             ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            labels[tab],
-                                            style: TextStyle(
-                                              fontSize: landscape
-                                                  ? 23
-                                                  : narrow
-                                                  ? 28
-                                                  : 32,
-                                              fontWeight: FontWeight.w900,
-                                              letterSpacing: -1,
-                                            ),
-                                          ),
-                                          if (tab == 0)
+                            TextButton(
+                              onPressed: persist,
+                              child: const Text('Reintentar'),
+                            ),
+                          ],
+                        ),
+                      if (!local &&
+                          dirty &&
+                          !syncing &&
+                          syncStatus != 'Pendiente de sincronizar')
+                        MaterialBanner(
+                          content: Text(syncStatus),
+                          actions: [
+                            TextButton(
+                              onPressed: sync,
+                              child: const Text('Reintentar'),
+                            ),
+                          ],
+                        ),
+                      Expanded(
+                        child: SingleChildScrollView(
+                          key: PageStorageKey('tab-$tab'),
+                          padding: EdgeInsets.symmetric(
+                            horizontal: narrow || landscape ? 16 : 30,
+                            vertical: landscape
+                                ? 6
+                                : narrow
+                                ? 12
+                                : 28,
+                          ),
+                          child: Align(
+                            alignment: Alignment.topCenter,
+                            child: ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxWidth: tab == 0 ? 1170 : 760,
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
                                             Text(
-                                              pretty(now),
+                                              labels[tab],
                                               style: TextStyle(
-                                                color: context.lq.subtle,
+                                                fontSize: landscape
+                                                    ? 23
+                                                    : narrow
+                                                    ? 28
+                                                    : 32,
+                                                fontWeight: FontWeight.w900,
+                                                letterSpacing: -1,
                                               ),
                                             ),
-                                        ],
+                                            if (tab == 0)
+                                              Text(
+                                                pretty(now),
+                                                style: TextStyle(
+                                                  color: context.lq.subtle,
+                                                ),
+                                              ),
+                                          ],
+                                        ),
                                       ),
-                                    ),
-                                    if (tab <= 2 && !narrow)
-                                      FilledButton.icon(
-                                        onPressed: add,
-                                        icon: const Icon(Icons.add),
-                                        label: Text(label),
-                                      ),
-                                  ],
-                                ),
-                                SizedBox(height: landscape ? 8 : 20),
-                                KeyedSubtree(
-                                  key: ValueKey(tab),
-                                  child: content(),
-                                ),
-                                const SizedBox(height: 20),
-                              ],
+                                      if (tab == 5 && !narrow) gear(),
+                                      if (tab <= 2 && !narrow)
+                                        FilledButton.icon(
+                                          onPressed: add,
+                                          icon: const Icon(Icons.add),
+                                          label: Text(label),
+                                        ),
+                                    ],
+                                  ),
+                                  SizedBox(height: landscape ? 8 : 20),
+                                  KeyedSubtree(
+                                    key: ValueKey(tab),
+                                    child: content(),
+                                  ),
+                                  const SizedBox(height: 20),
+                                ],
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
         bottomNavigationBar: !narrow
             ? null
             : NavigationBar(
                 height: 70,
                 selectedIndex: entries.indexOf(tab),
-                labelBehavior: short
+                labelBehavior: short || context.lq.shortNav
                     ? NavigationDestinationLabelBehavior.onlyShowSelected
                     : NavigationDestinationLabelBehavior.alwaysShow,
                 onDestinationSelected: (i) => go(entries[i]),

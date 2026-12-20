@@ -555,6 +555,8 @@ class _EditorState extends State<MemoPage> with WidgetsBindingObserver {
       ),
     );
     if (source == null || !mounted) return;
+    if (!await authorizePhoto(context, source, avatar: false) || !mounted)
+      return;
     setState(() => waiting = true);
     try {
       final pic = await ImagePicker().pickImage(

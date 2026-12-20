@@ -172,15 +172,15 @@ void main() {
     expect(find.text('Pasear con Luna'), findsOneWidget);
     await t.tap(find.text('Pasear con Luna'));
     await t.pumpAndSettle();
-    expect(find.text('25 de 250 XP'), findsOneWidget);
+    expect(find.text('25 de 200 XP'), findsOneWidget);
     await t.pumpWidget(const SizedBox.shrink());
     await t.pumpAndSettle();
     await t.pumpWidget(LifeQuest(prefs, local: true));
     await t.pumpAndSettle();
-    expect(find.text('25 de 250 XP'), findsOneWidget);
+    expect(find.text('25 de 200 XP'), findsOneWidget);
     await t.tap(find.text('Pasear con Luna'));
     await t.pumpAndSettle();
-    expect(find.text('0 de 250 XP'), findsOneWidget);
+    expect(find.text('0 de 200 XP'), findsOneWidget);
     await t.pumpWidget(const SizedBox.shrink());
   });
   testWidgets(
@@ -243,6 +243,10 @@ void main() {
     (t) async {
       await open(t, const Size(393, 851));
       await t.tap(find.byIcon(Icons.person_outline_rounded).first);
+      await t.pumpAndSettle();
+      await t.tap(find.byTooltip('Ajustes'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Editar perfil'));
       await t.pumpAndSettle();
       await t.tap(find.text('Cambiar foto'));
       // A live progress bar runs until the sheet is dismissed.

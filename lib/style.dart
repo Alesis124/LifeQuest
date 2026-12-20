@@ -1,27 +1,158 @@
-import 'dart:math' as math;
+import 'progress.dart';
+import 'dart:ui' show ImageFilter;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'account.dart' show lifeQuestLogoSvg;
 
-class QuestPalette {
-  final bool light;
-  const QuestPalette(this.light);
-  Color get bg => light ? const Color(0xfff6f5fc) : const Color(0xff101019);
-  Color get panelColor => light ? Colors.white : const Color(0xff1b1c2a);
-  Color get line => light ? const Color(0xffdedbea) : const Color(0xff38384d);
-  Color get ink => light ? Colors.white : const Color(0xff21183c);
-  Color get lilac => light ? const Color(0xff6142b2) : const Color(0xffbfacff);
-  Color get subtle => light ? const Color(0xff605d72) : const Color(0xffbabacf);
-  Color get mint => light ? const Color(0xff006956) : const Color(0xff75e4c4);
+const accentChoices = <(String, int, int)>[
+  ('Iris', 0xff6641bb, 0xffc1acff),
+  ('Océano', 0xff155ac5, 0xff8dbbff),
+  ('Turquesa', 0xff006d68, 0xff62e0ce),
+  ('Bosque', 0xff23733d, 0xff85da98),
+  ('Ámbar', 0xff915200, 0xffffbf58),
+  ('Coral', 0xffb13b2c, 0xffff9986),
+  ('Rosa', 0xffab2568, 0xffff9bc9),
+  ('Grafito', 0xff434b59, 0xffc9d1de),
+];
+
+class QuestPalette extends ThemeExtension<QuestPalette> {
+  final bool light, glass, compact, shortNav;
+  final int tone;
+  const QuestPalette(
+    this.light, {
+    this.tone = 0,
+    this.glass = false,
+    this.compact = false,
+    this.shortNav = false,
+  });
+  Color get lilac =>
+      Color(light ? accentChoices[tone].$2 : accentChoices[tone].$3);
+  Color tint(Color c, double a) =>
+      Color.alphaBlend(lilac.withValues(alpha: a), c);
+  Color get bg => tint(
+    light ? const Color(0xfffafbfc) : const Color(0xff0b0d12),
+    glass ? 0.065 : .026,
+  );
+  Color get panelColor =>
+      tint(light ? Colors.white : const Color(0xff191b21), .018);
+  Color get line =>
+      tint(light ? const Color(0xffe6e8ed) : const Color(0xff353840), .07);
+  Color get ink => light ? Colors.white : const Color(0xff10151c);
+  Color get subtle => light ? const Color(0xff505765) : const Color(0xffc2c7d0);
+  Color get mint => light ? const Color(0xff00695e) : const Color(0xff79e4cd);
   Color get gold => light ? const Color(0xff875100) : const Color(0xffffca75);
-  Color get rail => light ? const Color(0xfffdfcff) : const Color(0xff151521);
-  Color get selected =>
-      light ? const Color(0xffe7dfff) : const Color(0xff44356b);
+  Color get rail => tint(light ? Colors.white : const Color(0xff13151a), .04);
+  Color get selected => tint(panelColor, light ? 0.14 : .23);
+  Color get surface =>
+      glass ? panelColor.withValues(alpha: light ? 0.69 : .58) : panelColor;
+  @override
+  QuestPalette copyWith({
+    bool? light,
+    int? tone,
+    bool? glass,
+    bool? compact,
+    bool? shortNav,
+  }) => QuestPalette(
+    light ?? this.light,
+    tone: tone ?? this.tone,
+    glass: glass ?? this.glass,
+    compact: compact ?? this.compact,
+    shortNav: shortNav ?? this.shortNav,
+  );
+  @override
+  QuestPalette lerp(ThemeExtension<QuestPalette>? other, double t) =>
+      other is QuestPalette && t >= .5 ? other : this;
 }
 
 extension QuestColors on BuildContext {
   QuestPalette get lq =>
+      Theme.of(this).extension<QuestPalette>() ??
       QuestPalette(Theme.of(this).brightness == Brightness.light);
+}
+
+/// The background is opaque per route. Frosting never reveals a previous page.
+class Aura extends StatelessWidget {
+  final Widget child;
+  const Aura({super.key, required this.child});
+  @override
+  Widget build(BuildContext context) {
+    final p = context.lq;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (p.glass)
+          Positioned.fill(
+            child: IgnorePointer(child: CustomPaint(painter: _Glow(p))),
+          ),
+        child,
+      ],
+    );
+  }
+}
+
+class _Glow extends CustomPainter {
+  final QuestPalette p;
+  const _Glow(this.p);
+  @override
+  bool shouldRepaint(_Glow old) => old.p != p;
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawColor(p.bg, BlendMode.srcOver);
+    void bloom(double x, double y, double radius, Color color) {
+      final focus = Offset(x * size.width, y * size.height);
+      final r = size.shortestSide * radius;
+      canvas.drawCircle(
+        focus,
+        r,
+        Paint()
+          ..shader = RadialGradient(
+            colors: [
+              color.withValues(alpha: p.light ? 0.32 : .39),
+              color.withValues(alpha: 0),
+            ],
+          ).createShader(Rect.fromCircle(center: focus, radius: r)),
+      );
+    }
+
+    bloom(.88, .16, .96, p.lilac);
+    bloom(.06, .59, .78, p.mint);
+    bloom(.98, .94, .88, p.lilac);
+  }
+}
+
+class Frost extends StatelessWidget {
+  final Widget child;
+  final double radius;
+  const Frost({super.key, required this.child, this.radius = 22});
+  @override
+  Widget build(BuildContext context) {
+    final p = context.lq;
+    if (!p.glass) return child;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(radius),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(radius),
+            border: Border.all(
+              color: Colors.white.withValues(alpha: p.light ? 0.88 : .26),
+            ),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Colors.white.withValues(alpha: p.light ? 0.4 : .10),
+                Colors.white.withValues(alpha: .018),
+                p.lilac.withValues(alpha: .065),
+              ],
+            ),
+          ),
+          child: child,
+        ),
+      ),
+    );
+  }
 }
 
 const weekdays = [
@@ -37,13 +168,10 @@ String capitalize(String t) =>
     t.isEmpty ? t : t[0].toUpperCase() + t.substring(1);
 String pretty(DateTime d) =>
     '${capitalize(weekdays[d.weekday - 1])}, ${d.day} de ${const ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"][d.month - 1]}';
-ThemeData lifeTheme([Brightness mode = Brightness.dark]) {
-  final p = QuestPalette(mode == Brightness.light);
-  final scheme =
-      ColorScheme.fromSeed(
-        seedColor: const Color(0xff7455c3),
-        brightness: mode,
-      ).copyWith(
+ThemeData lifeTheme([Brightness mode = Brightness.dark, QuestPalette? custom]) {
+  final p = custom ?? QuestPalette(mode == Brightness.light);
+  final scheme = ColorScheme.fromSeed(seedColor: p.lilac, brightness: mode)
+      .copyWith(
         primary: p.lilac,
         onPrimary: p.ink,
         surface: p.bg,
@@ -54,6 +182,8 @@ ThemeData lifeTheme([Brightness mode = Brightness.dark]) {
       );
   return ThemeData(
     useMaterial3: true,
+    extensions: [p],
+    visualDensity: p.compact ? VisualDensity.compact : VisualDensity.standard,
     brightness: mode,
     fontFamily: 'LqSans',
     colorScheme: scheme,
@@ -64,7 +194,7 @@ ThemeData lifeTheme([Brightness mode = Brightness.dark]) {
       centerTitle: false,
     ),
     cardTheme: CardThemeData(
-      color: p.panelColor,
+      color: p.surface,
       elevation: 0,
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
@@ -83,7 +213,7 @@ ThemeData lifeTheme([Brightness mode = Brightness.dark]) {
     dialogTheme: DialogThemeData(backgroundColor: p.panelColor),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: p.light ? const Color(0xfff2f0f9) : const Color(0xff171723),
+      fillColor: p.tint(p.bg, .05),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
         borderSide: BorderSide(color: p.line),
@@ -95,9 +225,7 @@ ThemeData lifeTheme([Brightness mode = Brightness.dark]) {
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         minimumSize: const Size(0, 44),
-        side: BorderSide(
-          color: p.light ? const Color(0xff9189aa) : const Color(0xff686181),
-        ),
+        side: BorderSide(color: p.tint(p.line, .32)),
       ),
     ),
   );
@@ -109,7 +237,12 @@ class Brand extends StatelessWidget {
   Widget build(BuildContext context) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
-      SvgPicture.string(lifeQuestLogoSvg, width: 34, height: 34),
+      SvgPicture.string(
+        lifeQuestLogoSvg,
+        width: 34,
+        height: 34,
+        colorFilter: ColorFilter.mode(context.lq.lilac, BlendMode.srcIn),
+      ),
       const SizedBox(width: 9),
       const Flexible(
         child: FittedBox(
@@ -133,8 +266,13 @@ class Panel extends StatelessWidget {
   final double inset;
   const Panel(this.child, {super.key, this.inset = 19});
   @override
-  Widget build(BuildContext context) => Card(
-    child: Padding(padding: EdgeInsets.all(inset), child: child),
+  Widget build(BuildContext context) => Frost(
+    child: Card(
+      child: Padding(
+        padding: EdgeInsets.all(context.lq.compact ? inset * .74 : inset),
+        child: child,
+      ),
+    ),
   );
 }
 
@@ -142,346 +280,84 @@ class Adventure extends StatelessWidget {
   final int xp, today, coins;
   const Adventure(this.xp, this.today, this.coins, {super.key});
   @override
-  Widget build(BuildContext context) => ClipRRect(
-    borderRadius: BorderRadius.circular(23),
-    child: CustomPaint(
-      painter: const _Landscape(),
-      child: LayoutBuilder(
-        builder: (c, b) {
-          final small = b.maxWidth < 440;
-          return Padding(
-            padding: EdgeInsets.fromLTRB(
-              small ? 19 : 28,
-              small ? 21 : 26,
-              18,
-              small ? 19 : 26,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'TU AVENTURA',
-                  style: TextStyle(
-                    color: Color(0xffdbd0ff),
-                    letterSpacing: 1.75,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 11,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'Nivel ${1 + xp ~/ 250}',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: small ? 30 : 37,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: -1,
-                  ),
-                ),
-                const SizedBox(height: 13),
-                SizedBox(
-                  width: b.maxWidth * .49,
-                  child: LinearProgressIndicator(
-                    backgroundColor: const Color(0x24ffffff),
-                    value: (xp % 250) / 250,
-                    borderRadius: BorderRadius.circular(6),
-                    minHeight: 7,
-                    color: const Color(0xff75e4c4),
-                    semanticsLabel: 'Avance al siguiente nivel',
-                  ),
-                ),
-                const SizedBox(height: 7),
-                Text(
-                  '${xp % 250} de 250 XP',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w600,
-                    fontSize: 13,
-                    color: Color(0xffebe6ff),
-                  ),
-                ),
-                const SizedBox(height: 19),
-                Wrap(
-                  spacing: 16,
-                  runSpacing: 10,
+  Widget build(BuildContext context) {
+    final p = context.lq, v = Progress(xp);
+    return Panel(
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    reward(
-                      Icons.bolt_rounded,
-                      '+$today XP hoy',
-                      const Color(0xff75e4c4),
+                    Text(
+                      'Nivel total ${v.level}',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w900,
+                        fontSize: 26,
+                        letterSpacing: -.8,
+                      ),
                     ),
-                    reward(
-                      Icons.paid_outlined,
-                      '$coins',
-                      const Color(0xffffca75),
+                    const SizedBox(height: 3),
+                    Text(
+                      '${v.earned} de ${v.needed} XP',
+                      style: TextStyle(color: p.subtle),
                     ),
                   ],
                 ),
-              ],
-            ),
-          );
-        },
+              ),
+              const SizedBox(width: 8),
+              SizedBox.square(
+                dimension: 62,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Positioned.fill(
+                      child: CircularProgressIndicator(
+                        value: v.fraction,
+                        color: p.lilac,
+                        backgroundColor: p.selected,
+                        strokeCap: StrokeCap.round,
+                        strokeWidth: 6,
+                      ),
+                    ),
+                    Icon(Icons.bolt_rounded, size: 35, color: p.lilac),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 18,
+            runSpacing: 8,
+            children: [
+              _reward(Icons.trending_up_rounded, '+$today XP hoy', p.mint),
+              _reward(
+                Icons.paid_outlined,
+                '$coins ${coins == 1 ? 'moneda' : 'monedas'}',
+                p.gold,
+              ),
+            ],
+          ),
+        ],
       ),
-    ),
-  );
-  Widget reward(IconData icon, String s, Color color) => Row(
+    );
+  }
+
+  Widget _reward(IconData icon, String s, Color color) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
-      Icon(icon, size: 17, color: color),
-      const SizedBox(width: 5),
+      Icon(icon, size: 18, color: color),
+      const SizedBox(width: 6),
       Flexible(
         child: Text(
           s,
-          style: TextStyle(
-            color: color,
-            fontSize: 13,
-            fontWeight: FontWeight.w800,
-          ),
+          style: TextStyle(fontWeight: FontWeight.w700, color: color),
         ),
       ),
     ],
   );
-}
-
-class _Landscape extends CustomPainter {
-  const _Landscape();
-  @override
-  bool shouldRepaint(_Landscape oldDelegate) => false;
-  @override
-  void paint(Canvas canvas, Size s) {
-    final w = s.width,
-        h = s.height,
-        rect = Offset.zero & s,
-        cx = w * .78,
-        cy = h * .50;
-    final sc = math.min(w / 348, h / 180);
-    final p = Paint();
-    canvas.drawRect(
-      rect,
-      p
-        ..shader = const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            Color(0xff3d307c),
-            Color(0xff8862cc),
-            Color(0xffedaba0),
-            Color(0xff534379),
-          ],
-          stops: [0, .37, .61, 1],
-        ).createShader(rect),
-    );
-    p.shader = null;
-    final rand = math.Random(33);
-    for (int i = 0; i < 80; i++) {
-      final x = rand.nextDouble() * w,
-          y = rand.nextDouble() * h * .46,
-          r = rand.nextDouble();
-      canvas.drawCircle(
-        Offset(x, y),
-        r * .86 + .32,
-        p..color = Color.fromRGBO(255, 244, 221, .4 + .5 * r),
-      );
-      if (i % 13 == 0) {
-        canvas.drawRect(
-          Rect.fromCenter(center: Offset(x, y), width: 5, height: 1),
-          p,
-        );
-        canvas.drawRect(
-          Rect.fromCenter(center: Offset(x, y), width: 1, height: 5),
-          p,
-        );
-      }
-    }
-    void polygon(List<double> v, int col) {
-      final path = Path()..moveTo(v[0], v[1]);
-      for (int i = 2; i < v.length; i += 2) {
-        path.lineTo(v[i], v[i + 1]);
-      }
-      canvas.drawPath(path..close(), p..color = Color(col));
-    }
-
-    for (int i = 0; i < 3; i++) {
-      canvas.drawCircle(
-        Offset(cx, cy),
-        (52 - 9 * i) * sc,
-        p..color = Color([0x19ffda9d, 0x33ffdb9d, 0xffffe2a8][i]),
-      );
-    }
-    for (int i = 0; i < 3; i++) {
-      final y = h * (.55 + i * .027);
-      canvas.drawRect(
-        Rect.fromLTWH(cx - (120 + i * 32) * sc, y, (56 - i * 6) * sc, 1.3 * sc),
-        p..color = const Color(0x42ffdbcf),
-      );
-      canvas.drawRect(
-        Rect.fromLTWH(cx + (43 + i * 16) * sc, y - 33 * sc, 38 * sc, sc),
-        p,
-      );
-    }
-    polygon([
-      0,
-      h,
-      0,
-      h * .53,
-      w * .37,
-      h * .39,
-      w * .56,
-      h * .58,
-      w * .66,
-      h * .49,
-      cx,
-      h * .62,
-      w * .927,
-      h * .43,
-      w,
-      h * .53,
-      w,
-      h,
-    ], 0xff9166ae);
-    polygon([
-      0,
-      h,
-      0,
-      h * .5,
-      w * .38,
-      h * .62,
-      w * .52,
-      h * .5,
-      w * .64,
-      h * .66,
-      w * .72,
-      h * .54,
-      cx,
-      h * .62,
-      w * .90,
-      h * .56,
-      w,
-      h * .68,
-      w,
-      h,
-    ], 0xff654b97);
-    polygon([
-      0,
-      h,
-      0,
-      h * .7,
-      w * .34,
-      h * .61,
-      w * .49,
-      h * .70,
-      w * .6,
-      h * .61,
-      w * .72,
-      h * .69,
-      cx,
-      h * .60,
-      w * .92,
-      h * .65,
-      w,
-      h * .57,
-      w,
-      h,
-    ], 0xff453271);
-    canvas.save();
-    canvas.translate(cx, h * .62);
-    canvas.scale(sc);
-    void box(double x, double y, double a, double b, int col) =>
-        canvas.drawRect(Rect.fromLTWH(x, y, a, b), p..color = Color(col));
-    void tower(double x, double height, double width) {
-      box(x - width / 2, -height, width, height + 2, 0xff29204e);
-      box(x, -height, width / 2, height + 2, 0xff4a337c);
-      polygon([
-        x - width * .7,
-        -height,
-        x,
-        -height - width * 1.52,
-        x + width * .7,
-        -height,
-      ], 0xff191936);
-      polygon([
-        x,
-        -height - width * 1.52,
-        x + width * .7,
-        -height,
-        x,
-        -height,
-      ], 0xff664b9c);
-      for (double y = -height + 4; y < -4; y += 9)
-        box(x - 1, y, 1.6, 4, 0xffffd49b);
-    }
-
-    box(-18, -16, 36, 19, 0xff28204b);
-    box(-.8, -68, 1.4, 29, 0xff221a45);
-    polygon([0, -68, 9, -70, 18, -67, 10, -63, 0, -64], 0xffff906f);
-    tower(0, 34, 13);
-    tower(-12, 23, 9);
-    tower(11, 28, 8);
-    tower(-19, 16, 6);
-    tower(18, 16, 7);
-    box(-3, -8, 6, 12, 0xff17172e);
-    canvas.restore();
-    canvas.drawPath(
-      Path()
-        ..moveTo(0, h * .76)
-        ..quadraticBezierTo(w * .5, h * .84, cx - 17 * sc, h * .61)
-        ..lineTo(cx + 17 * sc, h * .61)
-        ..lineTo(w, h * .8)
-        ..lineTo(w, h)
-        ..lineTo(0, h)
-        ..close(),
-      p..color = const Color(0xff33275f),
-    );
-    canvas.drawPath(
-      Path()
-        ..moveTo(cx - 1, h * .62)
-        ..cubicTo(
-          cx + 44 * sc,
-          h * .7,
-          cx - 62 * sc,
-          h * .76,
-          cx - 20 * sc,
-          h * .91,
-        )
-        ..lineTo(cx + 6 * sc, h)
-        ..lineTo(cx + 37 * sc, h)
-        ..cubicTo(cx - 61 * sc, h * .81, cx + 53 * sc, h * .74, cx + 2, h * .62)
-        ..close(),
-      p..color = const Color(0xffad86dc),
-    );
-    for (int i = 0; i < 48; i++) {
-      final x = w * (.31 + rand.nextDouble() * .75);
-      if ((x - cx).abs() < 55 * sc) continue;
-      final base = h * (.75 + rand.nextDouble() * .32),
-          t = sc * (12 + rand.nextDouble() * 38);
-      final col = i % 2 == 0 ? 0xff1b193c : 0xff27204d;
-      polygon([
-        x - t * .34,
-        base,
-        x - t * .15,
-        base - t * .38,
-        x - t * .26,
-        base - t * .38,
-        x,
-        base - t,
-        x + t * .26,
-        base - t * .38,
-        x + t * .15,
-        base - t * .38,
-        x + t * .34,
-        base,
-        x + t * .34,
-        h,
-        x - t * .34,
-        h,
-      ], col);
-    }
-    canvas.drawRect(
-      rect,
-      p
-        ..shader = const LinearGradient(
-          colors: [Color(0xff211d46), Color(0xef292353), Color(0x0035286d)],
-          stops: [0, .29, .73],
-        ).createShader(rect),
-    );
-  }
 }

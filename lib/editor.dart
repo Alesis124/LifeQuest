@@ -291,19 +291,43 @@ class _QuestEditorState extends State<QuestEditor> {
                     ),
                     const SizedBox(height: 16),
                     Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
+                      spacing: 6,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        OutlinedButton.icon(
-                          onPressed: () => pickDate(start),
-                          icon: const Icon(Icons.calendar_today_outlined),
-                          label: Text(dateLabel),
-                        ),
-                        OutlinedButton.icon(
-                          onPressed: () => pickTime(time),
-                          icon: const Icon(Icons.schedule),
+                        for (final (i, label) in ['Hoy', 'Mañana'].indexed)
+                          ChoiceChip(
+                            key: ValueKey('task-date-$i'),
+                            showCheckmark: false,
+                            label: Text(label),
+                            selected: dateLabel == label,
+                            onSelected: (_) => setState(() {
+                              final now = DateTime.now();
+                              start.text = dayKey(
+                                DateTime(now.year, now.month, now.day + i),
+                              );
+                              error = null;
+                            }),
+                          ),
+                        ChoiceChip(
+                          avatar: const Icon(
+                            Icons.calendar_today_outlined,
+                            size: 16,
+                          ),
+                          selected: dateLabel != 'Hoy' && dateLabel != 'Mañana',
+                          showCheckmark: false,
                           label: Text(
-                            time.text.isEmpty ? 'Sin hora' : time.text,
+                            dateLabel == 'Hoy' || dateLabel == 'Mañana'
+                                ? 'Otra fecha'
+                                : dateLabel,
+                          ),
+                          onSelected: (_) => pickDate(start),
+                        ),
+                        ActionChip(
+                          avatar: const Icon(Icons.schedule, size: 18),
+                          onPressed: () => pickTime(time),
+                          label: Text(
+                            time.text.isEmpty ? 'Añadir hora' : time.text,
                           ),
                         ),
                         if (time.text.isNotEmpty)
@@ -314,17 +338,19 @@ class _QuestEditorState extends State<QuestEditor> {
                           ),
                       ],
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 4),
                     ExpansionTile(
                       tilePadding: EdgeInsets.zero,
-                      childrenPadding: const EdgeInsets.only(bottom: 12),
+                      childrenPadding: const EdgeInsets.only(
+                        top: 10,
+                        bottom: 12,
+                      ),
                       initiallyExpanded:
                           widget.existing != null ||
                           widget.suggestion?.frequency == "repeat",
                       title: const Text('Más opciones'),
-                      subtitle: const Text(
-                        'Repetición, XP, subtareas y límites',
-                      ),
+                      shape: const Border(),
+                      collapsedShape: const Border(),
                       children: [
                         DropdownButtonFormField<String>(
                           isExpanded: true,
@@ -352,6 +378,24 @@ class _QuestEditorState extends State<QuestEditor> {
                         if (frequency != 'once') ...[
                           if (frequency == 'interval')
                             field(interval, 'Intervalo en días'),
+                          if (frequency == "repeat")
+                            Wrap(
+                              spacing: 6,
+                              children: [
+                                for (final preset in const [
+                                  ('Toda la semana', <int>[]),
+                                  ('Lunes a viernes', [1, 2, 3, 4, 5]),
+                                  ('Fin de semana', [6, 7]),
+                                ])
+                                  ActionChip(
+                                    label: Text(preset.$1),
+                                    onPressed: () => setState(() {
+                                      days = [...preset.$2];
+                                    }),
+                                  ),
+                              ],
+                            ),
+                          const SizedBox(height: 8),
                           const Text('Días de semana (vacío = todos)'),
                           chips(List.generate(7, (i) => i + 1), days, [
                             'L',
