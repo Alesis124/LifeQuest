@@ -85,8 +85,9 @@ class _AlertsPageState extends State<AlertsPage> with WidgetsBindingObserver {
 
   Future<bool> allow() async {
     if (!await Reminders.permission() || await Reminders.silentChannel()) {
-      info =
-          'Activa las notificaciones y el canal Recordatorios en el sistema.';
+      info = androidPhone
+          ? 'Activa las notificaciones y el canal Recordatorios en el sistema.'
+          : 'Permite las notificaciones de LifeQuest en los ajustes del sistema.';
       return false;
     }
     return true;
@@ -128,23 +129,13 @@ class _AlertsPageState extends State<AlertsPage> with WidgetsBindingObserver {
             Text(
               blocked
                   ? 'Revisa el permiso del sistema y el canal Recordatorios.'
-                  : 'Prueba el sonido y la aparición del aviso en este dispositivo.',
+                  : enabled
+                  ? 'Los avisos se actualizan cuando cambias tus tareas.'
+                  : 'Activa los recordatorios para recibir avisos de tus tareas con hora.',
               textAlign: TextAlign.center,
               style: TextStyle(color: context.lq.subtle),
             ),
-            const SizedBox(height: 12),
-            FilledButton.tonalIcon(
-              onPressed: busy
-                  ? null
-                  : () => run(() async {
-                      if (!await allow()) return;
-                      await Reminders.testNow();
-                      info =
-                          'Prueba enviada al sistema. Comprueba el panel de notificaciones.';
-                    }),
-              icon: const Icon(Icons.send_outlined),
-              label: const Text('Enviar aviso de prueba'),
-            ),
+            if (busy || info != null) const SizedBox(height: 12),
             if (busy) const LinearProgressIndicator(),
             if (info != null) Text(info!, textAlign: TextAlign.center),
           ],

@@ -18,7 +18,7 @@ El APK para pruebas tiene otro identificador y datos independientes. Conserva la
 
 ## Notificaciones y escritorio
 
-1. Pulsa Enviar aviso de prueba y revisa el panel de Android. Si deniegas el permiso, comprueba que el botón de Ajustes de Android te permite recuperarlo.
+1. Abre Notificaciones. Comprueba que solo se pide permiso al activar Recordatorios locales. Si deniegas el permiso, comprueba que el botón de Ajustes de Android te permite recuperarlo.
 2. Activa los recordatorios y concede el permiso de alarmas exactas si lo deseas. Programa dos tareas para dentro de tres y seis minutos y marca como completada la segunda. Vuelve al escritorio y comprueba que solo recibes el primer aviso. Si no autorizas las alarmas exactas, el sistema puede aplazarlas.
 3. Programa otra tarea con hora futura, reinicia el móvil y desbloquéalo. Comprueba si llega el aviso. La revisión de las 22:30 se puede activar y desactivar por separado.
 4. Añade los tres widgets. Revisa que muestran recuentos hasta que permitas los títulos. Fija una nota y completa una tarea. Toca cada widget y comprueba el destino. Cierra sesión y comprueba que se han ocultado los datos.

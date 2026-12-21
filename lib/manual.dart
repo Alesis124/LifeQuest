@@ -179,10 +179,10 @@ const _guides = [
     Icons.notifications_outlined,
     'Configura los recordatorios',
     'Perfil › Ajustes › Notificaciones',
-    'notificaciones permiso alarma android prueba hora',
+    'notificaciones permiso alarma android recordatorio hora',
     [
-      'Pulsa Enviar aviso de prueba, concede el permiso y comprueba el panel de notificaciones. Puedes probarlo aunque tengas los recordatorios desactivados.',
-      'Activa Recordatorios locales y añade una hora futura a tus tareas. En Android se utiliza la zona horaria del móvil. Puedes desactivar la revisión de las 22:30 por separado.',
+      'Activa Recordatorios locales y concede permiso para que LifeQuest pueda avisarte. Añade una hora futura a una tarea pendiente.',
+      'En Android se utiliza la zona horaria del móvil. Si quieres recibir solo los avisos de las tareas, desactiva Revisión de las 22:30.',
       'Si los avisos se retrasan, abre Alarmas exactas y concede el acceso en Android. Si no llegan, revisa el permiso de avisos y el canal Recordatorios en Ajustes de Android.',
       'Comprueba cuántos avisos hay programados. Se conservan hasta los 60 más próximos del siguiente año. Vuelve a abrir LifeQuest para renovar la lista.',
     ],

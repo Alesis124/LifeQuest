@@ -360,8 +360,9 @@ void main() {
     },
   );
   testWidgets(
-    'La prueba de avisos solicita el permiso en el momento y mantiene los recordatorios apagados',
+    'Los recordatorios solo piden permiso al activarse y no envían avisos inmediatos',
     (t) async {
+      mockPhone((c) async => c.method == 'timeZone' ? 'Europe/Madrid' : null);
       AndroidFlutterLocalNotificationsPlugin.registerWith();
       Reminders.ready = false;
       const channel = MethodChannel(
@@ -390,13 +391,19 @@ void main() {
         calls.any((c) => c.method == 'requestNotificationsPermission'),
         isFalse,
       );
-      await tap(t, find.text('Enviar aviso de prueba'));
-      expect(
-        calls.any((c) => c.method == 'requestNotificationsPermission'),
-        isTrue,
-      );
-      expect(calls.any((c) => c.method == 'show'), isTrue);
+      expect(find.text('Enviar aviso de prueba'), findsNothing);
       expect(prefs.getBool('reminders-$scope'), isNot(isTrue));
+      await tap(t, find.text('Recordatorios locales'));
+      expect(prefs.getBool('reminders-$scope'), isTrue);
+      await tap(t, find.text('Revisión de las 22:30'));
+      expect(prefs.getBool('review-$scope'), isFalse);
+      await tap(t, find.text('Recordatorios locales'));
+      expect(prefs.getBool('reminders-$scope'), isFalse);
+      expect(
+        calls.where((c) => c.method == 'requestNotificationsPermission'),
+        hasLength(1),
+      );
+      expect(calls.any((c) => c.method == 'show'), isFalse);
       await closeApp(t);
     },
   );

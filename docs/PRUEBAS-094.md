@@ -25,7 +25,7 @@ Mientras LifeQuest está abierta la sincronización se solicita al editar, al vo
 - La app calcula hoy y los siete días siguientes para el escritorio. El lanzador puede retrasar la actualización de medianoche. Si el período almacenado se agota, se solicita abrir la app. Después de editar o sincronizar se envía la vista nueva al sistema.
 - Completa las tareas de Hoy y prueba **Reducir movimiento** en **Interfaz**. En el manual pulsa el botón de cada guía. Entrar en un editor no debe crear nada por sí solo.
 - Selecciona año y mes en Agenda. Prueba cancelar en el segundo paso y pasar del 31 de enero a febrero de un año bisiesto. Comprueba que se conserva la fecha si cancelas.
-- Prueba los recordatorios desde **Ajustes → Notificaciones**. Permite los avisos, envía una prueba y programa una tarea para dentro de cinco minutos. Verifica los permisos de alarma si usas la hora exacta.
+- Prueba los recordatorios desde **Ajustes → Notificaciones**. Permite los avisos y programa una tarea para dentro de cinco minutos. Verifica los permisos de alarma si usas la hora exacta.
 
 ## Servidor existente
 

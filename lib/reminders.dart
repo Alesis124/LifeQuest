@@ -136,15 +136,6 @@ class Reminders {
     iOS: DarwinNotificationDetails(),
     macOS: DarwinNotificationDetails(),
   );
-  static Future<void> testNow() async {
-    await init();
-    await plugin.show(
-      95001,
-      'LifeQuest · Prueba',
-      'Tus notificaciones locales están listas.',
-      details,
-    );
-  }
 
   static Future<bool> precise() async =>
       androidPhone && await android?.canScheduleExactNotifications() == true;

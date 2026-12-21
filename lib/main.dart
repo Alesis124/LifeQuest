@@ -1960,7 +1960,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                   'Personalización',
                   Icons.notifications_none_rounded,
                   'Notificaciones',
-                  'Recordatorios y aviso de prueba',
+                  'Recordatorios de tareas y revisión diaria',
                   'permisos alarmas sonido hora exacta',
                   () => push(
                     AlertsPage(widget.prefs, space, local, refreshReminders),
