@@ -1,33 +1,49 @@
 import 'api.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'avatar.dart';
-import 'package:qr_flutter/qr_flutter.dart';
+export 'ranking.dart' show SocialPage;
 import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:google_sign_in/google_sign_in.dart';
+import 'google_access.dart';
+import 'phone.dart' show androidPhone;
+import 'spark.dart';
+import 'style.dart';
 
 export 'api.dart';
 
 const lifeQuestLogoSvg =
     '''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><path d="M32 3L58 17V46L32 61L6 46V17Z" fill="#9580ed" fill-opacity="0.13333" stroke="#9580ed" stroke-width="2"/><path d="M35 10L17 35H31L28 54L48 26H34Z" fill="#9580ed"/></svg>''';
 
-class AccountGate extends StatelessWidget {
+class AccountGate extends StatefulWidget {
   final Widget Function(User) home;
-  const AccountGate({super.key, required this.home});
+  final VoidCallback? guest;
+  final bool Function(String)? hasCache;
+  const AccountGate({super.key, required this.home, this.guest, this.hasCache});
+  @override
+  State<AccountGate> createState() => _AccountGateState();
+}
+
+class _AccountGateState extends State<AccountGate> {
+  // A theme update must not re-subscribe, drop the profile and restart sync.
+  late final Stream<User?> session = FirebaseAuth.instance.authStateChanges();
   @override
   Widget build(BuildContext context) => StreamBuilder<User?>(
-    stream: FirebaseAuth.instance.authStateChanges(),
+    stream: session,
     builder: (context, s) {
       if (s.connectionState == ConnectionState.waiting)
         return const Scaffold(body: Center(child: CircularProgressIndicator()));
       final u = s.data;
       return u == null
-          ? const LoginPage()
+          ? LoginPage(guest: widget.guest)
           : KeyedSubtree(
               key: ValueKey(u.uid),
-              child: ProfileGate(user: u, home: home),
+              child: ProfileGate(
+                user: u,
+                home: widget.home,
+                allowCached: widget.hasCache?.call(u.uid) ?? false,
+              ),
             );
     },
   );
@@ -47,17 +63,24 @@ String? usernameError(String name) {
 class ProfileGate extends StatefulWidget {
   final User user;
   final Widget Function(User) home;
-  const ProfileGate({super.key, required this.user, required this.home});
+  final bool allowCached;
+  const ProfileGate({
+    super.key,
+    required this.user,
+    required this.home,
+    this.allowCached = false,
+  });
   @override
   State<ProfileGate> createState() => _ProfileGateState();
 }
 
 class _ProfileGateState extends State<ProfileGate> {
   late Future<dynamic> profile;
+  bool offline = false;
   @override
   void initState() {
     super.initState();
-    profile = api('/profile');
+    profile = api('/profile', expectedUser: widget.user.uid);
   }
 
   @override
@@ -66,6 +89,11 @@ class _ProfileGateState extends State<ProfileGate> {
     builder: (context, s) {
       if (s.connectionState != ConnectionState.done)
         return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      if (s.hasError &&
+          offline &&
+          widget.allowCached &&
+          isConnectionError(s.error!))
+        return widget.home(widget.user);
       if (s.hasError)
         return Scaffold(
           body: Center(
@@ -77,10 +105,16 @@ class _ProfileGateState extends State<ProfileGate> {
                   const Icon(Icons.cloud_off, size: 48),
                   const SizedBox(height: 16),
                   Text(apiErrorMessage(s.error!), textAlign: TextAlign.center),
+                  if (widget.allowCached && isConnectionError(s.error!))
+                    TextButton.icon(
+                      icon: const Icon(Icons.cloud_off),
+                      label: const Text('Abrir la copia de esta cuenta'),
+                      onPressed: () => setState(() => offline = true),
+                    ),
                   const SizedBox(height: 16),
                   FilledButton(
                     onPressed: () => setState(() {
-                      profile = api('/profile');
+                      profile = api('/profile', expectedUser: widget.user.uid);
                     }),
                     child: const Text('Reintentar'),
                   ),
@@ -99,7 +133,7 @@ class _ProfileGateState extends State<ProfileGate> {
         return WelcomeProfile(
           user: widget.user,
           onDone: () => setState(() {
-            profile = api('/profile');
+            profile = api('/profile', expectedUser: widget.user.uid);
           }),
         );
       return widget.home(widget.user);
@@ -181,7 +215,7 @@ class _WelcomeProfileState extends State<WelcomeProfile> {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  'lifequest.',
+                  'LifeQuest',
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.headlineMedium,
                 ),
@@ -251,15 +285,17 @@ class _WelcomeProfileState extends State<WelcomeProfile> {
 }
 
 class LoginPage extends StatefulWidget {
-  const LoginPage({super.key});
+  final VoidCallback? guest;
+  const LoginPage({super.key, this.guest});
   @override
   State<LoginPage> createState() => _LoginPageState();
 }
 
 class _LoginPageState extends State<LoginPage> {
   final email = TextEditingController(), password = TextEditingController();
-  bool register = false, busy = false;
+  bool register = false, busy = false, hide = true;
   String error = '';
+  GoogleIssue? issue;
   @override
   void dispose() {
     email.dispose();
@@ -267,15 +303,25 @@ class _LoginPageState extends State<LoginPage> {
     super.dispose();
   }
 
-  Future<void> run(Future<void> Function() action) async {
+  Future<void> run(
+    Future<void> Function() action, {
+    bool withGoogle = false,
+  }) async {
+    if (busy) return;
+    FocusScope.of(context).unfocus();
     setState(() {
       busy = true;
+      issue = null;
       error = '';
     });
     try {
       await action();
     } catch (e) {
-      if (mounted) setState(() => error = e.toString());
+      if (mounted)
+        setState(() {
+          issue = withGoogle ? googleIssue(e) : null;
+          error = issue?.message ?? loginError(e);
+        });
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -287,15 +333,9 @@ class _LoginPageState extends State<LoginPage> {
     } else if (defaultTargetPlatform == TargetPlatform.android ||
         defaultTargetPlatform == TargetPlatform.iOS ||
         defaultTargetPlatform == TargetPlatform.macOS) {
-      final account = await GoogleSignIn().signIn();
-      if (account == null) return;
-      final a = await account.authentication;
-      await FirebaseAuth.instance.signInWithCredential(
-        GoogleAuthProvider.credential(
-          accessToken: a.accessToken,
-          idToken: a.idToken,
-        ),
-      );
+      final credential = await googleCredential();
+      if (credential == null || !mounted) return;
+      await FirebaseAuth.instance.signInWithCredential(credential);
     } else {
       throw Exception(
         'Usa correo o la versión web para Google en este escritorio.',
@@ -303,93 +343,255 @@ class _LoginPageState extends State<LoginPage> {
     }
   }
 
+  Future<void> submit({bool reset = false}) async {
+    issue = null;
+    final address = email.text.trim(), secret = password.text;
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(address)) {
+      setState(() => error = 'Escribe un correo electrónico válido.');
+      return;
+    }
+    if (!reset && (secret.isEmpty || register && secret.length < 6)) {
+      setState(
+        () => error = register
+            ? 'Usa al menos 6 caracteres.'
+            : 'Escribe tu contraseña.',
+      );
+      return;
+    }
+    FocusScope.of(context).unfocus();
+    await run(() async {
+      final auth = FirebaseAuth.instance;
+      if (reset) {
+        await auth.sendPasswordResetEmail(email: address);
+        if (mounted)
+          setState(
+            () => error =
+                'Si hay una cuenta disponible, recibirás un enlace de recuperación.',
+          );
+      } else if (register) {
+        final result = await auth.createUserWithEmailAndPassword(
+          email: address,
+          password: secret,
+        );
+        try {
+          await result.user?.sendEmailVerification();
+        } on FirebaseAuthException {
+          /* The account already exists; verification can be requested again in Settings. */
+        }
+      } else {
+        await auth.signInWithEmailAndPassword(email: address, password: secret);
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 420),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: SvgPicture.string(
-                  lifeQuestLogoSvg,
-                  width: 64,
-                  height: 64,
+    body: Aura(
+      child: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 414),
+              child: QuestEntrance(
+                child: AutofillGroup(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          SvgPicture.string(
+                            lifeQuestLogoSvg,
+                            width: 34,
+                            height: 34,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  'LifeQuest',
+                                  style: Theme.of(context).textTheme.titleLarge
+                                      ?.copyWith(
+                                        fontWeight: FontWeight.w900,
+                                        letterSpacing: -.8,
+                                      ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 26),
+                      QuestEntrance(
+                        key: ValueKey(('access-title', register)),
+                        child: Text(
+                          register ? 'Crea tu cuenta' : 'Inicia sesión',
+                          style: Theme.of(context).textTheme.headlineMedium
+                              ?.copyWith(
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -1,
+                              ),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Tus tareas y tu progreso en todos tus dispositivos.',
+                        style: TextStyle(
+                          color: context.lq.subtle,
+                          height: 1.35,
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                      TextField(
+                        key: const ValueKey('login-email'),
+                        controller: email,
+                        enabled: !busy,
+                        autocorrect: false,
+                        keyboardType: TextInputType.emailAddress,
+                        textInputAction: TextInputAction.next,
+                        autofillHints: const [AutofillHints.email],
+                        decoration: const InputDecoration(
+                          prefixIcon: Icon(Icons.alternate_email_rounded),
+                          labelText: 'Correo electrónico',
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      TextField(
+                        key: const ValueKey('login-password'),
+                        controller: password,
+                        enabled: !busy,
+                        obscureText: hide,
+                        autocorrect: false,
+                        enableSuggestions: false,
+                        onSubmitted: (_) {
+                          if (!busy) submit();
+                        },
+                        autofillHints: [
+                          register
+                              ? AutofillHints.newPassword
+                              : AutofillHints.password,
+                        ],
+                        decoration: InputDecoration(
+                          prefixIcon: const Icon(Icons.lock_outline_rounded),
+                          labelText: 'Contraseña',
+                          suffixIcon: IconButton(
+                            tooltip: hide
+                                ? 'Mostrar contraseña'
+                                : 'Ocultar contraseña',
+                            onPressed: () => setState(() => hide = !hide),
+                            icon: Icon(
+                              hide
+                                  ? Icons.visibility_outlined
+                                  : Icons.visibility_off_outlined,
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (!register)
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton(
+                            onPressed: busy ? null : () => submit(reset: true),
+                            child: const Text('Recuperar contraseña'),
+                          ),
+                        ),
+                      if (register) const SizedBox(height: 16),
+                      AnimatedSize(
+                        alignment: Alignment.topCenter,
+                        duration: MediaQuery.disableAnimationsOf(context)
+                            ? Duration.zero
+                            : const Duration(milliseconds: 220),
+                        curve: Curves.easeOutCubic,
+                        child: error.isEmpty
+                            ? const SizedBox(width: double.infinity)
+                            : Padding(
+                                padding: const EdgeInsets.only(bottom: 12),
+                                child: Semantics(
+                                  liveRegion: true,
+                                  child: Text(
+                                    error,
+                                    style: TextStyle(color: context.lq.lilac),
+                                  ),
+                                ),
+                              ),
+                      ),
+                      FilledButton(
+                        onPressed: busy ? null : () => submit(),
+                        child: Text(
+                          register ? 'Crear cuenta' : 'Iniciar sesión',
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        onPressed: busy
+                            ? null
+                            : () => run(google, withGoogle: true),
+                        icon: const Icon(Icons.account_circle_outlined),
+                        label: const Text('Continuar con Google'),
+                      ),
+                      if (androidPhone && issue?.configuration == true)
+                        TextButton.icon(
+                          onPressed: busy
+                              ? null
+                              : () => showGoogleDetails(context, issue),
+                          icon: const Icon(Icons.info_outline_rounded),
+                          label: const Text('Ver detalles de Google'),
+                        ),
+                      TextButton(
+                        onPressed: busy
+                            ? null
+                            : () => setState(() {
+                                register = !register;
+                                issue = null;
+                                error = '';
+                                hide = true;
+                                password.clear();
+                              }),
+                        child: Text(
+                          register ? 'Ya tengo cuenta' : 'Crear una cuenta',
+                        ),
+                      ),
+                      if (busy) const LinearProgressIndicator(),
+                      if (widget.guest != null) ...[
+                        const Divider(height: 24),
+                        TextButton.icon(
+                          icon: const Icon(Icons.phone_android_rounded),
+                          onPressed: busy ? null : widget.guest,
+                          label: const Text('Usar solo este dispositivo'),
+                        ),
+                        Text(
+                          'El perfil local se guarda en este móvil y se mantiene separado de tu cuenta.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: context.lq.subtle,
+                          ),
+                        ),
+                      ],
+                      if (androidPhone && issue?.configuration != true)
+                        TextButton(
+                          onPressed: busy
+                              ? null
+                              : () => showGoogleDetails(
+                                  context,
+                                  issue?.code == 'cancelled' ? null : issue,
+                                ),
+                          child: Text(
+                            '¿Problemas con Google?',
+                            style: TextStyle(
+                              color: context.lq.subtle,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
-              Text(
-                'lifequest.',
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.displaySmall,
-              ),
-              const SizedBox(height: 32),
-              TextField(
-                controller: email,
-                keyboardType: TextInputType.emailAddress,
-                decoration: const InputDecoration(
-                  labelText: 'Correo electrónico',
-                ),
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: password,
-                obscureText: true,
-                decoration: const InputDecoration(labelText: 'Contraseña'),
-              ),
-              const SizedBox(height: 20),
-              FilledButton(
-                onPressed: busy
-                    ? null
-                    : () => run(() async {
-                        if (register) {
-                          final r = await FirebaseAuth.instance
-                              .createUserWithEmailAndPassword(
-                                email: email.text.trim(),
-                                password: password.text,
-                              );
-                          await r.user?.sendEmailVerification();
-                        } else {
-                          await FirebaseAuth.instance
-                              .signInWithEmailAndPassword(
-                                email: email.text.trim(),
-                                password: password.text,
-                              );
-                        }
-                      }),
-                child: Text(register ? 'Crear cuenta' : 'Iniciar sesión'),
-              ),
-              const SizedBox(height: 12),
-              OutlinedButton(
-                onPressed: busy ? null : () => run(google),
-                child: const Text('Continuar con Google'),
-              ),
-              const SizedBox(height: 12),
-              TextButton(
-                onPressed: busy
-                    ? null
-                    : () => setState(() => register = !register),
-                child: Text(register ? 'Ya tengo cuenta' : 'Crear una cuenta'),
-              ),
-              TextButton(
-                onPressed: busy
-                    ? null
-                    : () => run(() async {
-                        await FirebaseAuth.instance.sendPasswordResetEmail(
-                          email: email.text.trim(),
-                        );
-                        if (mounted)
-                          setState(
-                            () => error = 'Correo de recuperación solicitado.',
-                          );
-                      }),
-                child: const Text('Recuperar contraseña'),
-              ),
-              if (busy) const LinearProgressIndicator(),
-              if (error.isNotEmpty) Text(error),
-            ],
+            ),
           ),
         ),
       ),
@@ -397,302 +599,30 @@ class _LoginPageState extends State<LoginPage> {
   );
 }
 
-class SocialPage extends StatefulWidget {
-  final Future<void> Function() sync;
-  const SocialPage({super.key, required this.sync});
-  @override
-  State<SocialPage> createState() => _SocialPageState();
-}
-
-class _SocialPageState extends State<SocialPage> {
-  final name = TextEditingController();
-  String period = 'day', error = '';
-  Map<String, dynamic>? profile;
-  List friends = [], ranking = [];
-  bool busy = false;
-  @override
-  void initState() {
-    super.initState();
-    load();
-  }
-
-  @override
-  void dispose() {
-    name.dispose();
-    super.dispose();
-  }
-
-  Future<void> load([Future<void> Function()? action]) async {
-    if (busy) return;
-    setState(() => busy = true);
-    try {
-      if (action != null) await action();
-      await widget.sync();
-      final p = await api('/profile');
-      final f = await api('/friends');
-      final r = await api('/ranking?period=$period');
-      if (mounted)
-        setState(() {
-          profile = Map<String, dynamic>.from(p);
-          friends = f;
-          ranking = r;
-          error = '';
-        });
-    } catch (e) {
-      if (mounted) setState(() => error = apiErrorMessage(e));
-    } finally {
-      if (mounted) setState(() => busy = false);
-    }
-  }
-
-  Future<void> rename() async {
-    final controller = TextEditingController(
-      text: profile?['name'] as String? ?? '',
-    );
-    final value = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Cambiar mi usuario'),
-        content: TextField(
-          controller: controller,
-          maxLength: 32,
-          decoration: const InputDecoration(labelText: 'Nombre de usuario'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
-            child: const Text('Guardar'),
-          ),
-        ],
-      ),
-    );
-    // Wait for the dialog's exit animation before releasing its controller.
-    await Future<void>.delayed(const Duration(milliseconds: 350));
-    controller.dispose();
-    if (value == null || !mounted) return;
-    final problem = usernameError(value);
-    if (problem != null) {
-      setState(() => error = problem);
-      return;
-    }
-    await load(() async {
-      await api('/profile', method: 'PUT', body: {'name': value});
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Row(
-        children: [
-          Expanded(
-            child: Text(
-              'Clasificación',
-              style: Theme.of(context).textTheme.headlineSmall,
-            ),
-          ),
-          IconButton(
-            onPressed: busy ? null : () => load(),
-            icon: const Icon(Icons.refresh),
-            tooltip: 'Actualizar',
-          ),
-        ],
-      ),
-      const SizedBox(height: 16),
-      if (profile != null) ...[
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  'Mi perfil de amistad',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: 12),
-                Text('@${profile!['name']}'),
-                const SizedBox(height: 8),
-                SelectableText('Código: ${profile!['code']}'),
-                const SizedBox(height: 16),
-                Center(
-                  child: QrImageView(
-                    data: profile!['code'] as String,
-                    size: 142,
-                    backgroundColor: Colors.white,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Wrap(
-                  alignment: WrapAlignment.center,
-                  spacing: 12,
-                  runSpacing: 12,
-                  children: [
-                    OutlinedButton.icon(
-                      onPressed: () => Clipboard.setData(
-                        ClipboardData(text: profile!['code'] as String),
-                      ),
-                      icon: const Icon(Icons.copy),
-                      label: const Text('Copiar código'),
-                    ),
-                    TextButton(
-                      onPressed: busy ? null : rename,
-                      child: const Text('Cambiar mi usuario'),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 24),
-      ],
-      Text('Añadir amigos', style: Theme.of(context).textTheme.titleMedium),
-      const SizedBox(height: 12),
-      TextField(
-        controller: name,
-        decoration: const InputDecoration(
-          labelText: 'Usuario o código de amistad',
-        ),
-      ),
-      const SizedBox(height: 12),
-      Align(
-        alignment: Alignment.centerLeft,
-        child: FilledButton.icon(
-          onPressed: busy
-              ? null
-              : () => load(() async {
-                  await api(
-                    '/friends/request',
-                    method: 'POST',
-                    body: {
-                      'name': name.text.trim().replaceFirst(RegExp(r'^@'), ''),
-                    },
-                  );
-                  if (mounted) name.clear();
-                }),
-          icon: const Icon(Icons.person_add_alt_1),
-          label: const Text('Agregar amigo'),
-        ),
-      ),
-      const SizedBox(height: 16),
-      if (busy) const LinearProgressIndicator(),
-      if (error.isNotEmpty)
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              children: [
-                Text(error, textAlign: TextAlign.center),
-                const SizedBox(height: 12),
-                TextButton(
-                  onPressed: busy ? null : () => load(),
-                  child: const Text('Actualizar'),
-                ),
-              ],
-            ),
-          ),
-        ),
-      for (final f in friends)
-        ListTile(
-          title: Text(f['name']),
-          subtitle: Text(
-            f['accepted'] == 1
-                ? 'Amigo'
-                : f['outgoing'] == 1
-                ? 'Solicitud enviada'
-                : 'Solicitud recibida',
-          ),
-          trailing: Wrap(
-            spacing: 8,
-            children: [
-              if (f['accepted'] == 0 && f['outgoing'] == 0)
-                IconButton(
-                  icon: const Icon(Icons.check),
-                  onPressed: () => load(() async {
-                    await api(
-                      '/friends/accept',
-                      method: 'POST',
-                      body: {'name': f['name']},
-                    );
-                  }),
-                ),
-              IconButton(
-                icon: const Icon(Icons.person_remove),
-                onPressed: () => load(() async {
-                  await api(
-                    '/friends/remove',
-                    method: 'POST',
-                    body: {'name': f['name']},
-                  );
-                }),
-              ),
-            ],
-          ),
-        ),
-      SwitchListTile(
-        title: const Text('Compartir mis estadísticas con amigos'),
-        value: profile?['visible'] == 1,
-        onChanged: busy || profile == null
-            ? null
-            : (v) => load(() async {
-                await api('/visibility', method: 'PUT', body: {'visible': v});
-              }),
-      ),
-      const SizedBox(height: 24),
-      Text('Ranking', style: Theme.of(context).textTheme.titleLarge),
-      const SizedBox(height: 12),
-      Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          for (final p in {
-            'day': 'Hoy',
-            'week': 'Semana',
-            'month': 'Mes',
-            'season': 'Temporada',
-          }.entries)
-            ChoiceChip(
-              label: Text(p.value),
-              selected: period == p.key,
-              onSelected: busy
-                  ? null
-                  : (_) {
-                      setState(() => period = p.key);
-                      load();
-                    },
-            ),
-        ],
-      ),
-      const SizedBox(height: 12),
-      for (var i = 0; i < ranking.length; i++)
-        Card(
-          margin: const EdgeInsets.only(bottom: 12),
-          child: ListTile(
-            leading: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text('${i + 1}'),
-                const SizedBox(width: 8),
-                ProfilePhoto(
-                  key: ValueKey(ranking[i]['name']),
-                  name: ranking[i]['name'] as String,
-                  radius: 18,
-                ),
-              ],
-            ),
-            title: Text(ranking[i]['name']),
-            subtitle: Text(
-              'Nivel ${ranking[i]['level']} · Temporada ${ranking[i]['season_level']}',
-            ),
-            trailing: Text('${ranking[i]['xp']} XP'),
-          ),
-        ),
-    ],
-  );
+String loginError(Object e) {
+  if (e is FirebaseAuthException)
+    return switch (e.code) {
+      'email-already-in-use' =>
+        'Este correo ya tiene una cuenta. Inicia sesión o recupera tu contraseña.',
+      'invalid-credential' ||
+      'wrong-password' ||
+      'user-not-found' ||
+      'invalid-login-credentials' => 'Revisa el correo y la contraseña.',
+      'invalid-email' => 'Revisa el formato del correo.',
+      'weak-password' => 'Elige una contraseña más segura.',
+      'too-many-requests' =>
+        'Hay demasiados intentos. Espera un poco y vuelve a probar.',
+      'user-disabled' => 'Esta cuenta está desactivada.',
+      'network-request-failed' =>
+        'Comprueba tu conexión y vuelve a intentarlo.',
+      'operation-not-allowed' =>
+        'Ese método de acceso no está habilitado en Firebase.',
+      'account-exists-with-different-credential' =>
+        'Usa tu método habitual y vincula Google en Ajustes.',
+      _ => 'No se pudo acceder a tu cuenta (${e.code}).',
+    };
+  if (e is PlatformException)
+    return googleIssue(e)?.message ??
+        'No se pudo completar el acceso. Vuelve a intentarlo.';
+  return apiErrorMessage(e);
 }

@@ -1,5 +1,5 @@
 import 'dart:math';
-import 'package:google_sign_in/google_sign_in.dart';
+import 'google_access.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'dart:convert';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -612,7 +612,7 @@ Future<String?> manageGoogle(
             [
               if (current != null) current,
               'Elige la cuenta que aparecerá primero al conectar calendarios en Agenda. Tú decides qué calendarios activar.',
-              'Tu perfil sigue siendo local. Para iniciar sesión y sincronizar LifeQuest se necesita la versión en línea.',
+              'Tu perfil sigue siendo local. Para sincronizar LifeQuest, elige Iniciar sesión o registrarme en Ajustes.',
             ].join('\n\n'),
           ),
           actions: [
@@ -648,19 +648,29 @@ Future<String?> manageGoogle(
     if (kIsWeb) {
       await u.linkWithPopup(GoogleAuthProvider());
     } else {
-      final account = await GoogleSignIn().signIn();
-      if (account == null) return null;
-      final auth = await account.authentication;
-      await u.linkWithCredential(
-        GoogleAuthProvider.credential(
-          idToken: auth.idToken,
-          accessToken: auth.accessToken,
-        ),
-      );
+      final credential = await googleCredential();
+      if (credential == null || FirebaseAuth.instance.currentUser?.uid != u.uid)
+        return null;
+      await u.linkWithCredential(credential);
     }
     await u.reload();
     return 'Ya puedes entrar con Google en esta cuenta.';
+  } on PlatformException catch (e) {
+    if (local) return 'No se pudo seleccionar la cuenta de Google.';
+    final issue = googleIssue(e);
+    if (issue?.code == 'cancelled') return null;
+    if (androidPhone && context.mounted && issue?.configuration == true) {
+      await showGoogleDetails(context, issue);
+      return null;
+    }
+    return issue?.message ?? 'No se pudo seleccionar la cuenta de Google.';
   } on FirebaseAuthException catch (e) {
+    final issue = googleIssue(e);
+    if (androidPhone && context.mounted && issue?.configuration == true) {
+      await showGoogleDetails(context, issue);
+      return null;
+    }
+    if (issue != null) return issue.message;
     return switch (e.code) {
       'credential-already-in-use' || 'email-already-in-use' =>
         'Esa cuenta de Google ya está asociada a otro perfil.',

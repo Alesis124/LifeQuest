@@ -17,7 +17,12 @@ Future<dynamic> api(
   if (user == null || expectedUser != null && expectedUser != user.uid)
     throw Exception('Inicia sesión');
   final token = await user.getIdToken();
+  if (token == null ||
+      token.isEmpty ||
+      FirebaseAuth.instance.currentUser?.uid != user.uid)
+    throw Exception('Inicia sesión');
   final req = http.Request(method, Uri.parse('$apiBase$path'));
+  req.followRedirects = false;
   req.headers.addAll({
     'Authorization': 'Bearer $token',
     'Content-Type': 'application/json',
@@ -29,7 +34,9 @@ Future<dynamic> api(
   debugPrint(
     'LifeQuest API $method ${Uri.parse(path).path}: HTTP ${res.statusCode}',
   );
-  if (res.statusCode >= 400)
+  if (FirebaseAuth.instance.currentUser?.uid != user.uid)
+    throw Exception('La sesión ha cambiado');
+  if (res.statusCode >= 300)
     throw Exception('Servidor ${res.statusCode}: ${res.body}');
   return jsonDecode(utf8.decode(res.bodyBytes));
 }
@@ -42,7 +49,22 @@ String apiDiagnostic(Object e) {
   return status == null ? e.runtimeType.toString() : 'HTTP $status';
 }
 
+bool isConnectionError(Object e) =>
+    (e is FirebaseAuthException && e.code == 'network-request-failed') ||
+    [
+      'Failed to fetch',
+      'ClientException',
+      'SocketException',
+      'TimeoutException',
+      'Servidor 502',
+      'Servidor 503',
+      'Servidor 504',
+    ].any(e.toString().contains);
 String apiErrorMessage(Object e) {
+  if (isConnectionError(e))
+    return 'Sin conexión con LifeQuest. Se conservan tus cambios en este dispositivo.';
+  if (e.toString().contains('Servidor 413'))
+    return 'La copia supera el límite de 2 MB. Conserva una copia antes de reducirla.';
   if (e is FirebaseAuthException)
     return 'Firebase: ${e.code}. Vuelve a iniciar sesión si es necesario.';
   final text = e.toString();

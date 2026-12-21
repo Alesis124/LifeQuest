@@ -190,7 +190,7 @@ void main() {
         return null;
       });
       final prefs = await open(t);
-      await profile(t);
+      await settings(t);
       await tap(t, find.text('Editar perfil'));
       await t.enterText(find.byType(TextField).first, 'Dato Personal');
       await t.enterText(find.byType(TextField).at(1), 'mal escrito');
@@ -200,6 +200,7 @@ void main() {
       await t.enterText(find.byType(TextField).last, 'ejemplo@example.invalid');
       await tap(t, find.text('Guardar perfil'));
       expect(person(true, prefs).handle, 'mercurio_3');
+      await back(t);
       await tap(t, find.text('Compartir progreso'));
       expect(find.text('@mercurio_3'), findsOneWidget);
       expect(find.text('Dato Personal'), findsNothing);

@@ -1,5 +1,9 @@
+import 'reward.dart';
+import 'motion.dart';
+import 'task_sync.dart';
+import 'spark.dart';
 import 'dart:async';
-import 'package:flutter/foundation.dart' as platform;
+import 'lifequest_firebase.dart';
 import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -38,26 +42,33 @@ export 'editor.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  var local =
-      (!platform.kIsWeb &&
-          platform.defaultTargetPlatform == platform.TargetPlatform.android &&
-          !const bool.fromEnvironment('ONLINE_MODE')) ||
-      const bool.fromEnvironment('LOCAL_MODE');
+  var local = const bool.fromEnvironment('LOCAL_MODE');
   try {
     if (!local) {
       FirebaseOptions? options;
-      try {
-        options = DefaultFirebaseOptions.currentPlatform;
-      } on UnsupportedError {
-        local = true;
+      if (androidPhone) {
+        options = androidFirebase;
+      } else {
+        try {
+          options = DefaultFirebaseOptions.currentPlatform;
+        } on UnsupportedError {
+          local = true;
+        }
       }
-      if (!local) await Firebase.initializeApp(options: options);
+      if (!local) {
+        final app = await Firebase.initializeApp(options: options);
+        if (androidPhone && app.options.projectId != androidFirebase.projectId)
+          throw StateError('Proyecto de Firebase inesperado');
+        try {
+          await FirebaseAuth.instance.setLanguageCode('es');
+        } catch (_) {}
+      }
     }
     runApp(
       LifeQuest(
         await SharedPreferences.getInstance(),
         local: local,
-        protect: local && androidPhone,
+        protect: androidPhone,
       ),
     );
   } catch (e) {
@@ -75,6 +86,16 @@ Future<void> main() async {
                   FilledButton(
                     onPressed: main,
                     child: const Text('Reintentar'),
+                  ),
+                  TextButton(
+                    onPressed: () async => runApp(
+                      LifeQuest(
+                        await SharedPreferences.getInstance(),
+                        local: true,
+                        protect: androidPhone,
+                      ),
+                    ),
+                    child: const Text('Abrir perfil local'),
                   ),
                 ],
               ),
@@ -102,7 +123,27 @@ class LifeQuest extends StatefulWidget {
 
 class _LifeQuestState extends State<LifeQuest> {
   SharedPreferences get prefs => widget.prefs;
-  bool get local => widget.local;
+  late bool guest =
+      !widget.local &&
+      (prefs.getBool('lq-guest') ?? false) &&
+      FirebaseAuth.instance.currentUser == null;
+  bool get local => widget.local || guest;
+  Future<void> chooseLocal() async {
+    if (await prefs.setBool('lq-guest', true)) {
+      await prefs.remove(localOutKey);
+      if (mounted)
+        setState(() {
+          signedOut = false;
+          guest = true;
+        });
+    }
+  }
+
+  Future<void> chooseOnline() async {
+    await prefs.remove('lq-guest');
+    if (mounted) setState(() => guest = false);
+  }
+
   late bool signedOut = prefs.getBool(localOutKey) ?? false;
   void refreshLook() {
     if (mounted) setState(() {});
@@ -141,7 +182,12 @@ class _LifeQuestState extends State<LifeQuest> {
     supportedLocales: const [Locale('es', 'ES')],
     localizationsDelegates: GlobalMaterialLocalizations.delegates,
     builder: (c, w) => MediaQuery(
-      data: MediaQuery.of(c).copyWith(alwaysUse24HourFormat: true),
+      data: MediaQuery.of(c).copyWith(
+        alwaysUse24HourFormat: true,
+        disableAnimations:
+            MediaQuery.disableAnimationsOf(c) ||
+            (prefs.getBool('look-still') ?? false),
+      ),
       child: w!,
     ),
     home: local
@@ -151,6 +197,10 @@ class _LifeQuestState extends State<LifeQuest> {
               ? StartupLock(child: localHome())
               : localHome())
         : AccountGate(
+            guest: chooseLocal,
+            hasCache: (uid) =>
+                prefs.containsKey('lq-handle-$uid') &&
+                QuestCache(prefs, uid).raw != null,
             home: (u) => Home(
               prefs,
               uid: u.uid,
@@ -168,7 +218,12 @@ class _LifeQuestState extends State<LifeQuest> {
     mode: mode,
     onTheme: setMode,
     onLook: refreshLook,
+    onOnline: widget.local ? null : chooseOnline,
     onExit: () {
+      if (!widget.local) {
+        chooseOnline();
+        return;
+      }
       if (mounted) setState(() => signedOut = true);
     },
   );
@@ -181,6 +236,7 @@ class Home extends StatefulWidget {
   final ThemeMode mode;
   final ValueChanged<ThemeMode>? onTheme;
   final VoidCallback? onLook, onExit;
+  final Future<void> Function()? onOnline;
   const Home(
     this.prefs, {
     super.key,
@@ -190,6 +246,7 @@ class Home extends StatefulWidget {
     this.onTheme,
     this.onLook,
     this.onExit,
+    this.onOnline,
   });
   @override
   State<Home> createState() => _HomeState();
@@ -202,9 +259,11 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   final _history = <int>[];
   final eventDays = ValueNotifier<Set<String>>({});
   // Keep the same observer and connection while the month moves beside the day.
-  final _calendarKey = GlobalKey();
+  final _calendarKey = GlobalKey<DeviceCalendarState>();
+  final _friendsKey = GlobalKey<FriendsPanelState>();
   DateTime selected = DateTime.now(), lastDay = DateTime.now();
   Timer? timer, soon;
+  bool loadingAccount = false, importing = false;
   bool dirty = false,
       syncing = false,
       damaged = false,
@@ -233,7 +292,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   ];
   bool get local => widget.local;
   String get space => local ? 'offline:${widget.uid}' : widget.uid;
-  bool get assistantAvailable => local
+  bool get assistantAvailable => local || androidPhone
       ? const bool.fromEnvironment('LOCAL_ASSISTANT', defaultValue: true)
       : const bool.fromEnvironment('AI_PREVIEW_UI');
   DateTime get now => DateTime.now();
@@ -254,6 +313,14 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       return;
     if (link!.path == '/notes') {
       go(2);
+      return;
+    }
+    if (link.path == '/pass') {
+      go(3);
+      return;
+    }
+    if (link.path == '/streak') {
+      go(0);
       return;
     }
     if (link.path == '/today' || link.path == '/pending') {
@@ -283,7 +350,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       if (local) {
         await fallbackAlias(widget.prefs);
       } else {
-        final p = await api('/profile');
+        final p = await api('/profile', expectedUser: widget.uid);
         await widget.prefs.setString('lq-handle-${widget.uid}', p['name']);
       }
       if (mounted) setState(() {});
@@ -295,6 +362,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     cache = QuestCache(widget.prefs, space);
+    loadingAccount = !local && cache.raw == null;
     try {
       final initial = cache.read();
       g = initial.game;
@@ -310,12 +378,6 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     watchWidgets();
     if (!local) {
       sync();
-      if (PushService.supported &&
-          (widget.prefs.getBool('push-$space') ?? false)) {
-        PushService.enable(message).catchError((Object _) {
-          message('No se pudieron activar los avisos. Revisa los permisos.');
-        });
-      }
     }
     refreshReminders();
     timer = Timer.periodic(const Duration(minutes: 1), (_) => resume());
@@ -323,6 +385,11 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) rewards.currentState?.clear();
+    if (state == AppLifecycleState.paused && dirty && !local) {
+      soon?.cancel();
+      sync();
+    }
     if (state == AppLifecycleState.resumed) {
       resume();
       if (!damaged && !loggingOut) refreshReminders();
@@ -355,6 +422,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
 
   void message(String s, {SnackBarAction? action}) {
     if (!mounted) return;
+    rewards.currentState?.clear();
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(s), action: action));
@@ -397,6 +465,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
 
   void change(VoidCallback f) {
     if (!mounted || damaged || loggingOut) return;
+    rewards.currentState?.clear();
     setState(() {
       f();
       edits++;
@@ -411,54 +480,76 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   }
 
   Future<void> sync() async {
-    if (local || syncing || !mounted || loggingOut || damaged) return;
+    if (local || syncing || !mounted || loggingOut || damaged || importing)
+      return;
     final stamp = edits;
+    final sent = dirty ? g.encode() : null;
     setState(() {
       syncing = true;
       syncStatus = 'Pendiente de sincronizar';
     });
     try {
-      final remote = dirty
+      final remote = sent != null
           ? await api(
               '/state',
               method: 'PUT',
-              body: {'revision': revision, 'state': jsonDecode(g.encode())},
+              body: {'revision': revision, 'state': jsonDecode(sent)},
               expectedUser: widget.uid,
             )
           : await api('/state', expectedUser: widget.uid);
       if (!mounted || loggingOut) return;
+      final state = decodeState(
+        remote,
+        previous: revision,
+        wrote: sent != null,
+      );
       if (stamp != edits) {
+        // Acknowledge only what was actually sent. A fast undo must be
+        // compared against the successful write rather than its old base.
+        if (sent != null && state.game?.encode() == sent) {
+          revision = state.revision;
+          await persist();
+        }
         soon?.cancel();
         soon = Timer(const Duration(milliseconds: 300), sync);
         return;
       }
-      final rev = remote['revision'] as int;
-      if (rev < revision) {
-        syncStatus = 'La copia del servidor es anterior. Conservamos la local.';
-        return;
-      }
-      if ((dirty || rev != revision) && remote['state'] != null) {
-        final parsed = Game.decode(jsonEncode(remote['state']));
-        g = parsed;
-        revision = rev;
+      final first = loadingAccount;
+      loadingAccount = false;
+      if ((dirty || state.revision != revision || first) &&
+          state.game != null) {
+        g = state.game!;
+        edits++;
+        revision = state.revision;
         dirty = false;
         await persist();
-        refreshReminders();
+        if (mounted) refreshReminders();
+      } else if (first) {
+        await persist();
       }
-      if (mounted && stamp == edits) syncStatus = 'Sincronizado';
+      if (mounted && !dirty) syncStatus = 'Sincronizado';
     } catch (e) {
-      syncStatus = apiErrorMessage(e);
+      syncStatus = e is StateError && e.message == 'older-state'
+          ? 'El servidor tiene una versión anterior. Se conserva tu copia.'
+          : apiErrorMessage(e);
     } finally {
+      if (mounted && dirty && stamp != edits) {
+        soon?.cancel();
+        soon = Timer(const Duration(milliseconds: 300), sync);
+      }
       syncing = false;
       if (mounted) setState(() {});
     }
   }
 
-  Future<void> create([Quest? suggestion]) async {
+  Future<void> create([Quest? suggestion, bool habit = false]) async {
     final q = await showDialog<Quest>(
       context: context,
-      builder: (_) =>
-          QuestEditor(date: tab == 1 ? selected : now, suggestion: suggestion),
+      builder: (_) => QuestEditor(
+        date: tab == 1 ? selected : now,
+        suggestion: suggestion,
+        startRepeat: habit,
+      ),
     );
     if (q == null || !mounted) return;
     change(() {
@@ -478,13 +569,16 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     final q = await Navigator.push<Quest>(
       context,
       MaterialPageRoute(
-        builder: (_) => androidPhone && local
+        builder: (_) => androidPhone
             ? ModelInstall(uid: space, prefs: widget.prefs)
             : LifeQuestAiPage(uid: space, prefs: widget.prefs, local: local),
       ),
     );
     if (mounted && q != null) await create(q);
   }
+
+  final rewards = GlobalKey<RewardLayerState>();
+  int flameEvent = 0, travel = 0;
 
   void complete(Quest q, DateTime d) {
     if (!g.quests.contains(q) || !g.due(d).contains(q)) return;
@@ -496,11 +590,27 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       message('Completa las subtareas primero.');
       return;
     }
-    change(() => g.toggle(q, d));
-    message(
-      g.done(q, d)
-          ? '¡Tarea completada! +${q.xp} XP'
-          : 'Tarea pendiente de nuevo.',
+    final today = dayKey(d) == dayKey(now);
+    final checked = g.done(q, d);
+    final affectsStreak = today && q.required;
+    final wasLit = affectsStreak && g.completeDay(now);
+    change(() {
+      g.toggle(q, d);
+      if (affectsStreak && !checked && g.done(q, d)) flameEvent++;
+    });
+    if (g.done(q, d) == checked) return;
+    if (checked) {
+      message('Tarea pendiente de nuevo.');
+      return;
+    }
+    ScaffoldMessenger.of(context).removeCurrentSnackBar();
+    final ignited = affectsStreak && !wasLit && g.completeDay(now);
+    rewards.currentState?.show(
+      earned: q.xp,
+      days: ignited ? g.streak(now) : null,
+      left: affectsStreak && !ignited
+          ? g.due(now).where((q) => q.required && !g.done(q, now)).length
+          : null,
     );
   }
 
@@ -590,61 +700,75 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     return Column(
       children: [
         const Divider(height: 19),
-        Row(
-          children: [
-            Tooltip(
-              message: done ? 'Marcar como pendiente' : 'Completar tarea',
-              child: Checkbox(
-                value: done,
-                shape: const CircleBorder(),
-                activeColor: context.lq.mint,
-                onChanged: (_) => complete(q, d),
-              ),
-            ),
-            Expanded(
-              child: InkWell(
-                onTap: () => complete(q, d),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      q.title,
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        color: done ? context.lq.subtle : null,
-                        decoration: done ? TextDecoration.lineThrough : null,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      meta.join(' · '),
-                      style: TextStyle(
-                        color: done ? context.lq.mint : context.lq.subtle,
-                        fontSize: 13,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            PopupMenuButton<String>(
-              tooltip: 'Opciones de ${q.title}',
-              onSelected: (v) => manage(v, q, d),
-              itemBuilder: (_) => [
-                const PopupMenuItem(value: 'edit', child: Text('Editar tarea')),
-                if (!done && !q.medication)
-                  const PopupMenuItem(
-                    value: 'move',
-                    child: Text('Posponer un día'),
+        TaskWash(
+          key: ValueKey(('wash', q.id, dayKey(d))),
+          done: done,
+          accent: context.lq.mint,
+          child: Row(
+            children: [
+              Tooltip(
+                message: done ? 'Marcar como pendiente' : 'Completar tarea',
+                child: Pulse(
+                  key: ValueKey((q.id, dayKey(d))),
+                  value: done,
+                  highlight: done,
+                  burst: true,
+                  child: Checkbox(
+                    value: done,
+                    shape: const CircleBorder(),
+                    activeColor: context.lq.mint,
+                    onChanged: (_) => complete(q, d),
                   ),
-                const PopupMenuItem(
-                  value: 'remove',
-                  child: Text('Eliminar tarea'),
                 ),
-              ],
-            ),
-          ],
+              ),
+              Expanded(
+                child: InkWell(
+                  onTap: () => complete(q, d),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        q.title,
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          color: done ? context.lq.subtle : null,
+                          decoration: done ? TextDecoration.lineThrough : null,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        meta.join(' · '),
+                        style: TextStyle(
+                          color: done ? context.lq.mint : context.lq.subtle,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              PopupMenuButton<String>(
+                tooltip: 'Opciones de ${q.title}',
+                onSelected: (v) => manage(v, q, d),
+                itemBuilder: (_) => [
+                  const PopupMenuItem(
+                    value: 'edit',
+                    child: Text('Editar tarea'),
+                  ),
+                  if (!done && !q.medication)
+                    const PopupMenuItem(
+                      value: 'move',
+                      child: Text('Posponer un día'),
+                    ),
+                  const PopupMenuItem(
+                    value: 'remove',
+                    child: Text('Eliminar tarea'),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
         if (q.items.isNotEmpty)
           ExpansionTile(
@@ -688,11 +812,14 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                   ),
                 ),
               ),
-              Text(
-                '$done/${list.length}',
-                style: TextStyle(
-                  color: context.lq.lilac,
-                  fontWeight: FontWeight.w700,
+              Pulse(
+                value: done,
+                child: Text(
+                  '$done/${list.length}',
+                  style: TextStyle(
+                    color: context.lq.lilac,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
               IconButton(
@@ -716,13 +843,25 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
               ),
             ),
           if (list.isNotEmpty)
-            LinearProgressIndicator(
-              value: done / list.length,
-              color: context.lq.mint,
-              minHeight: 4,
-              borderRadius: BorderRadius.circular(20),
+            TweenAnimationBuilder<double>(
+              tween: Tween(end: done / list.length),
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 330),
+              curve: Curves.easeOutCubic,
+              builder: (c, x, _) => LinearProgressIndicator(
+                value: x,
+                color: context.lq.mint,
+                minHeight: 4,
+                borderRadius: BorderRadius.circular(20),
+              ),
             ),
-          for (final q in shown) questTile(q, d),
+          for (final (slot, q) in shown.indexed)
+            TaskSlot(
+              key: ValueKey((q.id, dayKey(d), 'mission')),
+              slot: slot,
+              child: questTile(q, d),
+            ),
           if (shown.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 20),
@@ -777,14 +916,22 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         children: [
           Row(
             children: [
-              Icon(Icons.local_fire_department_rounded, color: context.lq.gold),
+              LiveFlame(
+                days: visits,
+                lit: g.completeDay(now),
+                event: flameEvent,
+              ),
               const SizedBox(width: 8),
               Expanded(
-                child: Text(
-                  '$visits ${visits == 1 ? "día" : "días"} de racha',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 18,
+                child: Pulse(
+                  value: visits,
+                  highlight: g.completeDay(now),
+                  child: Text(
+                    '$visits ${visits == 1 ? "día" : "días"} de racha',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 18,
+                    ),
                   ),
                 ),
               ),
@@ -834,30 +981,39 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                 ),
               ),
             ),
-            Container(
-              width: 32,
-              height: 32,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: done
-                    ? context.lq.mint
-                    : active
-                    ? context.lq.selected
-                    : context.lq.bg,
-                border: active ? Border.all(color: context.lq.lilac) : null,
-              ),
-              child: done
-                  ? Icon(Icons.check, size: 17, color: context.lq.ink)
-                  : FittedBox(
-                      child: Text(
-                        '${d.day}',
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
+            Pulse(
+              value: done,
+              highlight: done,
+              burst: done,
+              child: AnimatedContainer(
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 380),
+                curve: Curves.easeOutCubic,
+                width: 32,
+                height: 32,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: done
+                      ? context.lq.mint
+                      : active
+                      ? context.lq.selected
+                      : context.lq.bg,
+                  border: active ? Border.all(color: context.lq.lilac) : null,
+                ),
+                child: done
+                    ? Icon(Icons.check, size: 17, color: context.lq.ink)
+                    : FittedBox(
+                        child: Text(
+                          '${d.day}',
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
-                    ),
+              ),
             ),
           ],
         ),
@@ -887,7 +1043,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       prefs: widget.prefs,
       uid: space,
       panels: {
-        'Nivel y experiencia': Adventure(g.xp, g.xpBetween(now, now), g.coins),
+        'Nivel y experiencia': Adventure(g.xp, g.xpBetween(now, now)),
         'Misiones de hoy': quests(now),
         'Racha': streak(),
         'Concentración': FocusTimer(widget.prefs, space),
@@ -959,7 +1115,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         else if (!local)
           GoogleAgenda(day: selected),
         const SizedBox(height: 8),
-        quests(selected),
+        QuestEntrance(key: ValueKey(dayKey(selected)), child: quests(selected)),
       ],
     );
     return LayoutBuilder(
@@ -1111,7 +1267,15 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       panel(
         Column(
           children: [
-            Crest(rank: rankIndex(sl), season: season.id, year: season.year),
+            QuestEntrance(
+              pop: true,
+              key: ValueKey(sl),
+              child: Crest(
+                rank: rankIndex(sl),
+                season: season.id,
+                year: season.year,
+              ),
+            ),
             const SizedBox(height: 8),
             Text(
               ranks[rankIndex(sl)] + ' · Pase $sl',
@@ -1122,30 +1286,28 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
             Text('$seasonXp XP de temporada · Nivel total $level'),
             Text('Hasta ${dayKey(season.end)}'),
             const SizedBox(height: 12),
-            Text('${g.coins} QuestCoins'),
-            const SizedBox(height: 8),
-            LinearProgressIndicator(
-              value: pass.fraction,
-              minHeight: 7,
-              borderRadius: BorderRadius.circular(9),
+
+            TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0, end: pass.fraction),
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 650),
+              curve: Curves.easeOutCubic,
+              builder: (c, x, _) => LinearProgressIndicator(
+                value: x,
+                minHeight: 7,
+                borderRadius: BorderRadius.circular(9),
+              ),
             ),
             const SizedBox(height: 6),
             Text(
               '${pass.earned} de ${pass.needed} XP · Faltan ${pass.left} XP',
             ),
             const SizedBox(height: 12),
-            FilledButton(
-              onPressed: g.passes.contains(season.id) || g.coins < 10
-                  ? null
-                  : () => change(() {
-                      g.spent += 10;
-                      g.passes.add(season.id);
-                    }),
-              child: Text(
-                g.passes.contains(season.id)
-                    ? 'Pase desbloqueado'
-                    : 'Desbloquear pase · 10 monedas',
-              ),
+            Text(
+              'Reclama cada insignia al alcanzar su nivel.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: context.lq.subtle),
             ),
           ],
         ),
@@ -1158,8 +1320,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   Widget rankTile(int i) {
     final active = rankIndex(sl) == i, achieved = sl >= thresholds[i];
     final key = [season.id, '$i', season.year].join('|');
-    final claimed = g.claimed.contains(key),
-        ready = g.passes.contains(season.id) && achieved;
+    final claimed = g.claimed.contains(key), ready = achieved;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Card(
@@ -1175,7 +1336,16 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           child: Row(
             children: [
-              Crest(rank: i, season: season.id, year: season.year, size: 66),
+              Pulse(
+                value: claimed,
+                burst: claimed,
+                child: Crest(
+                  rank: i,
+                  season: season.id,
+                  year: season.year,
+                  size: 66,
+                ),
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -1204,10 +1374,13 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
               ),
               const SizedBox(width: 6),
               if (claimed)
-                Icon(
-                  Icons.check_circle_outline,
-                  color: context.lq.mint,
-                  semanticLabel: 'Reclamado',
+                QuestEntrance(
+                  pop: true,
+                  child: Icon(
+                    Icons.check_circle_outline,
+                    color: context.lq.mint,
+                    semanticLabel: 'Reclamado',
+                  ),
                 )
               else if (!achieved)
                 Icon(
@@ -1307,6 +1480,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           frame: frameColor,
           streak: g.streak(now),
           completed: g.completions.length,
+          lit: g.completeDay(now),
           onPass: () => go(3),
         ),
         const SizedBox(height: 10),
@@ -1318,6 +1492,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         const SizedBox(height: 10),
         if (!local || androidPhone)
           FriendsPanel(
+            key: _friendsKey,
             prefs: widget.prefs,
             local: local,
             name: '@${who.handle}',
@@ -1325,7 +1500,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
             pass: pass,
             openRanking: () => go(4),
           ),
-        if (!local) ...[const SeasonHistory(), const SeasonAwards()],
+        if (!local) const ProfileArchives(),
         if (g.claimed.isNotEmpty) ...[
           heading('Vitrina'),
           Wrap(
@@ -1341,38 +1516,6 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
             ],
           ),
         ],
-        heading('Mi cuenta'),
-        OptionGroup([
-          ListTile(
-            leading: const Icon(Icons.manage_accounts_outlined),
-            title: const Text('Editar perfil'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => editProfile(context),
-          ),
-          if (!local || androidPhone) ...[
-            ListTile(
-              leading: const Icon(Icons.link_rounded),
-              title: Text(googleTitle),
-              subtitle: Text(googleHint),
-              onTap: () => connectGoogle(context),
-            ),
-            ListTile(
-              leading: const Icon(Icons.lock_outline),
-              title: const Text('Cambiar contraseña'),
-              subtitle: local
-                  ? const Text('Bloqueo de apertura en este móvil')
-                  : null,
-              onTap: () => openPassword(context, local),
-            ),
-          ],
-          ListTile(
-            leading: const Icon(Icons.logout),
-            title: const Text('Cerrar sesión'),
-            textColor: Theme.of(context).colorScheme.error,
-            iconColor: Theme.of(context).colorScheme.error,
-            onTap: closeSession,
-          ),
-        ]),
       ],
     );
   }
@@ -1422,30 +1565,39 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     );
   }
 
-  Future<void> closeSession() async {
+  Future<void> closeSession({bool forOnline = false}) async {
     if (loggingOut) return;
     if (!await confirm(
-          '¿Cerrar sesión?',
-          local
+          forOnline ? '¿Abrir el acceso en línea?' : '¿Cerrar sesión?',
+          forOnline
+              ? 'Tus datos locales se quedan en este dispositivo. Para llevarlos a una cuenta nueva, usa Copiar datos y luego Importar copia local en Tus datos.'
+              : local
               ? 'Los datos se quedan en este teléfono. Si quieres protegerlos al volver a entrar, configura antes una contraseña de apertura.'
               : 'Dejarás de recibir avisos de esta cuenta en el dispositivo.',
-          'Cerrar sesión',
+          forOnline ? 'Continuar' : 'Cerrar sesión',
         ) ||
         !mounted)
       return;
     await cache.queue;
     if (!mounted) return;
-    if ((!local && (dirty || syncing)) || storageError) {
+    if (!local && dirty && !syncing) await sync();
+    if (!mounted) return;
+    if ((!local && (syncing || importing)) || storageError) {
       message('Espera a que se guarden tus cambios antes de salir.');
       return;
     }
+    if (!local &&
+        dirty &&
+        !await confirm(
+          'Cambios sin enviar',
+          'Los cambios seguirán en este dispositivo. Para sincronizarlos tendrás que volver a iniciar sesión con esta misma cuenta antes de borrar la aplicación.',
+          'Salir de todas formas',
+        ))
+      return;
+    if (!mounted || syncing || importing) return;
     loggingOut = true;
     try {
       await notices.timeout(const Duration(seconds: 20));
-      if (!local &&
-          PushService.supported &&
-          (widget.prefs.getBool('push-$space') ?? false))
-        await PushService.disable();
       if (widget.prefs.getBool('reminders-$space') ?? false)
         await Reminders.refresh(g, enabled: false);
       try {
@@ -1456,14 +1608,95 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       if (!mounted) return;
       Navigator.of(context).popUntil((route) => route.isFirst);
       if (local) {
-        widget.onExit?.call();
+        if (forOnline) {
+          await widget.onOnline?.call();
+        } else {
+          widget.onExit?.call();
+        }
       } else {
         await FirebaseAuth.instance.signOut();
+        if (androidPhone) {
+          try {
+            await googleClient().signOut();
+          } catch (_) {}
+        }
       }
     } catch (_) {
       loggingOut = false;
       message('No se pudo cerrar la sesión. Inténtalo otra vez.');
       await refreshReminders();
+    }
+  }
+
+  Future<void> importLocal(BuildContext ctx) async {
+    if (importing ||
+        syncing ||
+        local ||
+        !canImportState(revision, g, dirty: dirty))
+      return;
+    importing = true;
+    void report(String text) {
+      if (ctx.mounted)
+        ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: Text(text)));
+    }
+
+    try {
+      final copy = prepareImport(
+        (await Clipboard.getData(Clipboard.kTextPlain))?.text ?? '',
+      );
+      if (!mounted || !ctx.mounted) return;
+      if (!await confirm(
+            '¿Importar en esta cuenta?',
+            'Enviarás a tu servidor ${copy.quests.length} tareas, ${copy.completions.length} registros y ${copy.notes.length} notas. La copia de origen se conserva. Los adjuntos, la foto, las citas y los amigos locales se quedan en el otro perfil.',
+            'Importar',
+          ) ||
+          !mounted ||
+          !ctx.mounted)
+        return;
+      final server = decodeState(
+        await api('/state', expectedUser: widget.uid),
+        previous: 0,
+      );
+      if (server.revision != 0 ||
+          server.game != null ||
+          !canImportState(revision, g, dirty: dirty)) {
+        report('Ya hay progreso en esta cuenta. Se conserva sin cambios.');
+        return;
+      }
+      final result = decodeState(
+        await api(
+          '/state',
+          method: 'PUT',
+          body: {
+            'revision': 0,
+            'state': jsonDecode(copy.encode()),
+            'only_empty': true,
+          },
+          expectedUser: widget.uid,
+        ),
+        previous: 0,
+        wrote: true,
+      );
+      if (!mounted) return;
+      setState(() {
+        g = result.game!;
+        edits++;
+        revision = result.revision;
+        dirty = false;
+        syncStatus = 'Sincronizado';
+        storageError = false;
+      });
+      await persist();
+      await refreshReminders();
+      report('Copia importada y sincronizada.');
+    } on FormatException {
+      report(
+        'Copia los datos desde la otra instalación y comprueba que la copia sea válida y no supere 2 MB.',
+      );
+    } catch (e) {
+      report(apiErrorMessage(e));
+    } finally {
+      importing = false;
     }
   }
 
@@ -1499,7 +1732,22 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           ),
         )
       else ...[
-        panel(Text(syncStatus)),
+        panel(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(syncStatus, style: Theme.of(ctx).textTheme.titleMedium),
+              const SizedBox(height: 8),
+              Text(
+                '${g.quests.length} tareas · ${g.completions.length} registros · ${g.notes.length} notas',
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Tus tareas, días completados, subtareas, progreso y notas se guardan en el servidor de LifeQuest. Las fotos y los audios de las notas solo están en el dispositivo de origen.',
+              ),
+            ],
+          ),
+        ),
         FilledButton(
           onPressed: () async {
             await sync();
@@ -1507,13 +1755,117 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           },
           child: const Text('Sincronizar ahora'),
         ),
+        OutlinedButton.icon(
+          onPressed: backup,
+          icon: const Icon(Icons.copy_rounded),
+          label: const Text('Copiar datos'),
+        ),
+        if (canImportState(revision, g, dirty: dirty)) ...[
+          const SizedBox(height: 14),
+          const Text(
+            '¿Vienes de la edición local? Copia tus datos en la otra aplicación y vuelve aquí. Solo se puede importar en una cuenta nueva.',
+          ),
+          TextButton.icon(
+            icon: const Icon(Icons.move_to_inbox_outlined),
+            label: const Text('Importar copia local'),
+            onPressed: () async {
+              await importLocal(ctx);
+              if (ctx.mounted) rebuild(() {});
+            },
+          ),
+        ],
       ],
     ]),
   );
+  Future<void> manual(BuildContext ctx, VoidCallback reload) async {
+    final nav = Navigator.of(ctx);
+    final target = await nav.push<String>(
+      MaterialPageRoute(
+        builder: (_) => UserManual(
+          available: (name) => switch (name) {
+            'ia' => assistantAvailable,
+            'avisos' => Reminders.supported,
+            'widgets' || 'evento' || 'agenda' => androidPhone,
+            'amigos' => androidPhone || !local,
+            _ => true,
+          },
+        ),
+      ),
+    );
+    if (target == null || !mounted || !ctx.mounted) return;
+    switch (target) {
+      case 'cuenta':
+        await editProfile(ctx);
+      case 'ajustes':
+        break;
+      case 'compartir':
+        await shareProgress(ctx);
+      case 'interfaz' || 'avisos' || 'widgets' || 'datos':
+        await nav.push<void>(
+          MaterialPageRoute(
+            builder: (_) => switch (target) {
+              'interfaz' => LookPage(
+                widget.prefs,
+                (m) => widget.onTheme?.call(m),
+                () {
+                  widget.onLook?.call();
+                  refreshReminders();
+                },
+              ),
+              'avisos' => AlertsPage(
+                widget.prefs,
+                space,
+                local,
+                refreshReminders,
+              ),
+              'widgets' => WidgetsPage(
+                widget.prefs,
+                space,
+                refreshReminders,
+                game: g,
+              ),
+              _ => dataPage(),
+            },
+          ),
+        );
+      default:
+        nav.popUntil((r) => r.isFirst);
+        go(switch (target) {
+          'agenda' || 'evento' => 1,
+          'notas' => 2,
+          'perfil' => 3,
+          'amigos' => 5,
+          _ => 0,
+        });
+        await WidgetsBinding.instance.endOfFrame;
+        if (!mounted) return;
+        switch (target) {
+          case 'tarea' || 'habito':
+            await create(null, target == 'habito');
+          case 'evento':
+            await _calendarKey.currentState?.newEvent();
+          case 'agenda':
+            final c = _calendarKey.currentContext;
+            if (c != null && c.mounted) await Scrollable.ensureVisible(c);
+            if (mounted && _calendarKey.currentState?.busy == false)
+              await _calendarKey.currentState?.connect();
+          case 'amigos':
+            final c = _friendsKey.currentContext;
+            if (c != null && c.mounted) await Scrollable.ensureVisible(c);
+            if (mounted) await _friendsKey.currentState?.add();
+          case 'ia':
+            await openAi();
+        }
+        return;
+    }
+    if (ctx.mounted) reload();
+  }
+
   Future<void> openSettings() async {
     await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => OptionsPage(
+          help: manual,
           options: (ctx, reload) {
             Future<void> push(Widget page) async {
               await Navigator.of(
@@ -1523,6 +1875,15 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
             }
 
             return [
+              if (local && widget.onOnline != null)
+                OptionRow(
+                  'Tu cuenta',
+                  Icons.cloud_outlined,
+                  'Iniciar sesión o registrarme',
+                  'Accede a tus tareas desde otros dispositivos',
+                  'firebase cuenta online Google',
+                  () => closeSession(forOnline: true),
+                ),
               OptionRow(
                 'Tu cuenta',
                 Icons.badge_outlined,
@@ -1610,10 +1971,11 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                   'Personalización',
                   Icons.widgets_outlined,
                   'Widgets',
-                  'Racha, pendientes y notas',
+                  'Racha, pase, pendientes, notas y resumen',
                   'escritorio pantalla inicio privacidad',
-                  () =>
-                      push(WidgetsPage(widget.prefs, space, refreshReminders)),
+                  () => push(
+                    WidgetsPage(widget.prefs, space, refreshReminders, game: g),
+                  ),
                 ),
               OptionRow(
                 'Actividad y privacidad',
@@ -1652,7 +2014,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                 'Manual de usuario',
                 'Guías con imágenes paso a paso',
                 'preguntas instrucciones',
-                () => push(const UserManual()),
+                () => manual(ctx, reload),
               ),
               OptionRow(
                 'Sesión',
@@ -1672,7 +2034,11 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   }
 
   void go(int i, [DateTime? day, bool back = false]) {
-    if (i != tab) FocusManager.instance.primaryFocus?.unfocus();
+    rewards.currentState?.clear();
+    if (i != tab) {
+      travel = (i - tab).sign;
+      FocusManager.instance.primaryFocus?.unfocus();
+    }
     setState(() {
       if (i != tab && !back) {
         if (i == 0) {
@@ -1698,7 +2064,16 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     1 => agenda(),
     2 => notes(),
     3 => seasonPage(),
-    4 => SocialPage(sync: sync),
+    4 => SocialPage(
+      sync: sync,
+      openFriends: () async {
+        go(5);
+        await WidgetsBinding.instance.endOfFrame;
+        final c = _friendsKey.currentContext;
+        if (mounted && c != null && c.mounted)
+          await Scrollable.ensureVisible(c);
+      },
+    ),
     _ => profile(),
   };
   Widget assistant() => IconButton.filledTonal(
@@ -1706,26 +2081,13 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     onPressed: openAi,
     icon: Icon(Icons.auto_awesome_outlined, color: context.lq.lilac),
   );
-  Widget status() => !local
-      ? IconButton(
-          onPressed: syncing ? null : sync,
-          tooltip: syncStatus,
-          icon: Icon(
-            syncing
-                ? Icons.sync
-                : dirty
-                ? Icons.cloud_upload_outlined
-                : Icons.cloud_done_outlined,
-            color: dirty ? context.lq.gold : context.lq.subtle,
-          ),
-        )
-      : Padding(
-          padding: EdgeInsets.symmetric(horizontal: 7),
-          child: Text(
-            'Local',
-            style: TextStyle(color: context.lq.subtle, fontSize: 13),
-          ),
-        );
+  Widget localLabel() => Padding(
+    padding: EdgeInsets.symmetric(horizontal: 7),
+    child: Text(
+      'Local',
+      style: TextStyle(color: context.lq.subtle, fontSize: 13),
+    ),
+  );
   Widget side(bool wide) {
     final compact = MediaQuery.sizeOf(context).height < 550;
     final sideInset = MediaQuery.paddingOf(context).left;
@@ -1778,12 +2140,16 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
                                   if (wide) const SizedBox(width: 16),
-                                  Icon(
-                                    icons[i],
-                                    size: 21,
-                                    color: tab == i
-                                        ? context.lq.lilac
-                                        : context.lq.subtle,
+                                  Pulse(
+                                    value: tab == i,
+                                    highlight: tab == i,
+                                    child: Icon(
+                                      icons[i],
+                                      size: 21,
+                                      color: tab == i
+                                          ? context.lq.lilac
+                                          : context.lq.subtle,
+                                    ),
                                   ),
                                   if (wide) ...[
                                     const SizedBox(width: 22),
@@ -1820,7 +2186,6 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                 ],
               ),
             ),
-            if (!local && !compact) status(),
             if (wide)
               Material(
                 color: Colors.transparent,
@@ -1847,6 +2212,37 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    if (loadingAccount && !damaged)
+      return Scaffold(
+        body: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (syncing) ...[
+                    const CircularProgressIndicator(),
+                    const SizedBox(height: 20),
+                    const Text('Cargando tus tareas y tu progreso…'),
+                  ] else ...[
+                    Text(syncStatus, textAlign: TextAlign.center),
+                    const SizedBox(height: 16),
+                    FilledButton(
+                      onPressed: sync,
+                      child: const Text('Reintentar'),
+                    ),
+                    TextButton(
+                      onPressed: closeSession,
+                      child: const Text('Cerrar sesión'),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
     if (damaged)
       return Scaffold(
         body: Center(
@@ -1902,7 +2298,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
             ? AppBar(
                 title: const Brand(),
                 actions: [
-                  if (tab != 5 && (!short || !local)) status(),
+                  if (local && tab != 5 && !short) localLabel(),
                   if (tab != 5 && assistantAvailable) assistant(),
                   if (tab == 5) gear(),
                   if (tab <= 2) const SizedBox(width: 5),
@@ -1920,119 +2316,124 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                 ],
               )
             : null,
-        body: Aura(
-          child: Row(
-            children: [
-              if (!narrow) side(wide),
-              Expanded(
-                child: SafeArea(
-                  left: narrow,
-                  child: Column(
-                    children: [
-                      if (storageError)
-                        MaterialBanner(
-                          content: const Text(
-                            'No se pudo guardar. Conserva una copia antes de salir.',
-                          ),
-                          actions: [
-                            TextButton(
-                              onPressed: backup,
-                              child: const Text('Copiar'),
+        body: RewardLayer(
+          key: rewards,
+          child: Aura(
+            child: Row(
+              children: [
+                if (!narrow) side(wide),
+                Expanded(
+                  child: SafeArea(
+                    left: narrow,
+                    child: Column(
+                      children: [
+                        if (storageError)
+                          MaterialBanner(
+                            content: const Text(
+                              'No se pudo guardar. Conserva una copia antes de salir.',
                             ),
-                            TextButton(
-                              onPressed: persist,
-                              child: const Text('Reintentar'),
-                            ),
-                          ],
-                        ),
-                      if (!local &&
-                          dirty &&
-                          !syncing &&
-                          syncStatus != 'Pendiente de sincronizar')
-                        MaterialBanner(
-                          content: Text(syncStatus),
-                          actions: [
-                            TextButton(
-                              onPressed: sync,
-                              child: const Text('Reintentar'),
-                            ),
-                          ],
-                        ),
-                      Expanded(
-                        child: SingleChildScrollView(
-                          key: PageStorageKey('tab-$tab'),
-                          padding: EdgeInsets.symmetric(
-                            horizontal: narrow || landscape ? 16 : 30,
-                            vertical: landscape
-                                ? 6
-                                : narrow
-                                ? 12
-                                : 28,
-                          ),
-                          child: Align(
-                            alignment: Alignment.topCenter,
-                            child: ConstrainedBox(
-                              constraints: BoxConstraints(
-                                maxWidth: tab == 0 ? 1170 : 760,
+                            actions: [
+                              TextButton(
+                                onPressed: backup,
+                                child: const Text('Copiar'),
                               ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  Row(
+                              TextButton(
+                                onPressed: persist,
+                                child: const Text('Reintentar'),
+                              ),
+                            ],
+                          ),
+                        if (!local &&
+                            dirty &&
+                            !syncing &&
+                            syncStatus != 'Pendiente de sincronizar')
+                          MaterialBanner(
+                            content: Text(syncStatus),
+                            actions: [
+                              TextButton(
+                                onPressed: sync,
+                                child: const Text('Reintentar'),
+                              ),
+                            ],
+                          ),
+                        Expanded(
+                          child: TabArrival(
+                            key: ValueKey(tab),
+                            direction: travel,
+                            child: SingleChildScrollView(
+                              key: PageStorageKey('tab-$tab'),
+                              padding: EdgeInsets.symmetric(
+                                horizontal: narrow || landscape ? 16 : 30,
+                                vertical: landscape
+                                    ? 6
+                                    : narrow
+                                    ? 12
+                                    : 28,
+                              ),
+                              child: Align(
+                                alignment: Alignment.topCenter,
+                                child: ConstrainedBox(
+                                  constraints: BoxConstraints(
+                                    maxWidth: tab == 0 ? 1170 : 760,
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
                                     children: [
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              labels[tab],
-                                              style: TextStyle(
-                                                fontSize: landscape
-                                                    ? 23
-                                                    : narrow
-                                                    ? 28
-                                                    : 32,
-                                                fontWeight: FontWeight.w900,
-                                                letterSpacing: -1,
-                                              ),
-                                            ),
-                                            if (tab == 0)
-                                              Text(
-                                                pretty(now),
-                                                style: TextStyle(
-                                                  color: context.lq.subtle,
+                                      Row(
+                                        children: [
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  labels[tab],
+                                                  style: TextStyle(
+                                                    fontSize: landscape
+                                                        ? 23
+                                                        : narrow
+                                                        ? 28
+                                                        : 32,
+                                                    fontWeight: FontWeight.w900,
+                                                    letterSpacing: -1,
+                                                  ),
                                                 ),
-                                              ),
-                                          ],
-                                        ),
+                                                if (tab == 0)
+                                                  Text(
+                                                    pretty(now),
+                                                    style: TextStyle(
+                                                      color: context.lq.subtle,
+                                                    ),
+                                                  ),
+                                              ],
+                                            ),
+                                          ),
+                                          if (tab == 5 && !narrow) gear(),
+                                          if (tab <= 2 && !narrow)
+                                            FilledButton.icon(
+                                              onPressed: add,
+                                              icon: const Icon(Icons.add),
+                                              label: Text(label),
+                                            ),
+                                        ],
                                       ),
-                                      if (tab == 5 && !narrow) gear(),
-                                      if (tab <= 2 && !narrow)
-                                        FilledButton.icon(
-                                          onPressed: add,
-                                          icon: const Icon(Icons.add),
-                                          label: Text(label),
-                                        ),
+                                      SizedBox(height: landscape ? 8 : 20),
+                                      content(),
+                                      const SizedBox(height: 20),
                                     ],
                                   ),
-                                  SizedBox(height: landscape ? 8 : 20),
-                                  KeyedSubtree(
-                                    key: ValueKey(tab),
-                                    child: content(),
-                                  ),
-                                  const SizedBox(height: 20),
-                                ],
+                                ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
         bottomNavigationBar: !narrow
@@ -2047,7 +2448,11 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                 destinations: [
                   for (final i in entries)
                     NavigationDestination(
-                      icon: Icon(icons[i]),
+                      icon: Pulse(
+                        value: i == tab,
+                        highlight: i == tab,
+                        child: Icon(icons[i]),
+                      ),
                       label: const [
                         'Hoy',
                         'Agenda',

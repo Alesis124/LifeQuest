@@ -152,10 +152,11 @@ class Game {
   Map<String, String> moved = {};
   Map<String, List<int>> checks = {};
   List<String> notes = [];
-  Set<String> passes = {};
+  // Only for lossless round trips through older clients and server snapshots.
+  Set<String> _oldPasses = {};
   Set<String> claimed = {};
   String frame = 'default';
-  int spent = 0;
+  int _oldSpent = 0;
   String key(Quest q, DateTime d) => '${q.id}@${dayKey(d)}';
   List<Quest> due(DateTime d) {
     final date = dayKey(d),
@@ -284,7 +285,7 @@ class Game {
       .toSet()
       .where((d) => completeDay(DateTime.parse(d)))
       .toSet();
-  int get coins => (completedDays.length - spent).clamp(0, 1 << 30);
+
   int get bestDay {
     final totals = <String, int>{};
     for (final v in completions.values) {
@@ -300,9 +301,9 @@ class Game {
     'moved': moved,
     'checks': checks,
     'notes': notes,
-    'passes': passes.toList(),
+    'passes': _oldPasses.toList(),
     'claimed': claimed.toList(),
-    'spent': spent,
+    'spent': _oldSpent,
     'frame': frame,
   });
   factory Game.decode(String s) {
@@ -319,9 +320,9 @@ class Game {
       (k, v) => MapEntry(k.toString(), List<int>.from(v)),
     );
     g.notes = List<String>.from(j['notes'] ?? []);
-    g.passes = Set<String>.from(j['passes'] ?? []);
+    g._oldPasses = Set<String>.from(j['passes'] ?? []);
     g.claimed = Set<String>.from(j['claimed'] ?? []);
-    g.spent = j['spent'] ?? 0;
+    g._oldSpent = j['spent'] ?? 0;
     g.frame = j['frame'] ?? 'default';
     g.validate();
     return g;
@@ -376,7 +377,7 @@ class Game {
     for (final k in checks.keys) {
       if (!keyValid(k)) throw const FormatException('Subtarea dañada');
     }
-    if (spent < 0 ||
+    if (_oldSpent < 0 ||
         claimed.any(
           (v) => !RegExp(r'^T-?\d+\|[0-8]\|\d{4}(?:–\d\d)?$').hasMatch(v),
         ) ||

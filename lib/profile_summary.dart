@@ -4,6 +4,7 @@ import 'avatar.dart';
 import 'model.dart';
 import 'progress.dart';
 import 'style.dart';
+import 'spark.dart';
 import 'vector.dart';
 
 class ProfileSummary extends StatelessWidget {
@@ -13,6 +14,7 @@ class ProfileSummary extends StatelessWidget {
   final Progress career, pass;
   final Season season;
   final int streak, completed;
+  final bool lit;
   final VoidCallback onPass;
   const ProfileSummary({
     super.key,
@@ -24,6 +26,7 @@ class ProfileSummary extends StatelessWidget {
     required this.season,
     required this.frame,
     required this.streak,
+    this.lit = true,
     required this.completed,
     required this.onPass,
   });
@@ -38,7 +41,9 @@ class ProfileSummary extends StatelessWidget {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(icon, size: 17, color: color),
+                  icon == Icons.local_fire_department_rounded
+                      ? StreakFlame(streak, lit: lit, size: 23)
+                      : Icon(icon, size: 17, color: color),
                   const SizedBox(width: 4),
                   Flexible(
                     child: FittedBox(
@@ -82,13 +87,23 @@ class ProfileSummary extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 8),
-        LinearProgressIndicator(
-          value: p.fraction,
-          color: color,
-          backgroundColor: palette.line,
-          minHeight: 7,
-          borderRadius: BorderRadius.circular(10),
-          semanticsLabel: '$label · ${p.left} XP para subir',
+        TweenAnimationBuilder<double>(
+          tween: Tween(
+            begin: MediaQuery.disableAnimationsOf(context) ? p.fraction : 0.0,
+            end: p.fraction,
+          ),
+          duration: Duration(
+            milliseconds: MediaQuery.disableAnimationsOf(context) ? 0 : 520,
+          ),
+          curve: Curves.easeOutCubic,
+          builder: (ctx, value, _) => LinearProgressIndicator(
+            value: value,
+            color: color,
+            backgroundColor: palette.line,
+            minHeight: 7,
+            borderRadius: BorderRadius.circular(10),
+            semanticsLabel: '$label · ${p.left} XP para subir',
+          ),
         ),
       ],
     );

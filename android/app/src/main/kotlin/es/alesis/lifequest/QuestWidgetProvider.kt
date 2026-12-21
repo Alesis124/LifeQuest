@@ -3,6 +3,10 @@ package es.alesis.lifequest
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.SharedPreferences
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
 import android.net.Uri
 import android.widget.RemoteViews
 import es.antonborri.home_widget.HomeWidgetProvider
@@ -12,42 +16,111 @@ import java.util.Date
 import java.util.Locale
 import org.json.JSONObject
 
-class QuestWidgetProvider: DashboardWidget("today","Racha")
-class PendingWidgetProvider: DashboardWidget("pending","Hoy")
-class NotesWidgetProvider: DashboardWidget("notes","Notas")
+class QuestWidgetProvider: DashboardWidget("streak",R.layout.quest_widget)
+class PendingWidgetProvider: DashboardWidget("pending",R.layout.pending_widget)
+class NotesWidgetProvider: DashboardWidget("notes",R.layout.notes_widget)
+class PassWidgetProvider: DashboardWidget("pass",R.layout.pass_widget)
+class SummaryWidgetProvider: DashboardWidget("today",R.layout.summary_widget)
 
-abstract class DashboardWidget(private val page:String,private val label:String):HomeWidgetProvider(){
+private val levels=intArrayOf(R.drawable.lq_crest_0,R.drawable.lq_crest_1,R.drawable.lq_crest_2,
+    R.drawable.lq_crest_3,R.drawable.lq_crest_4,R.drawable.lq_crest_5,R.drawable.lq_crest_6,
+    R.drawable.lq_crest_7,R.drawable.lq_crest_8)
+private val flames=intArrayOf(R.drawable.lq_lit_0,R.drawable.lq_lit_1,R.drawable.lq_lit_2,
+    R.drawable.lq_lit_3,R.drawable.lq_lit_4,R.drawable.lq_lit_5)
+
+// A small bitmap keeps the progress ring accurate at every percentage and launcher density.
+private fun ring(total:Int, left:Int, accent:Int, known:Boolean):Bitmap {
+    val result=Bitmap.createBitmap(160,160,Bitmap.Config.ARGB_8888)
+    val c=Canvas(result)
+    val p=Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style=Paint.Style.STROKE; strokeWidth=13f; strokeCap=Paint.Cap.ROUND; strokeJoin=Paint.Join.ROUND
+        color=0xff383949.toInt()
+    }
+    c.drawCircle(80f,80f,69f,p)
+    if(!known)return result
+    val done=left==0
+    p.color=if(done)0xff62e0bd.toInt() else accent
+    val fraction=if(done)1f else ((total-left).toFloat()/total.coerceAtLeast(1)).coerceIn(0f,1f)
+    if(fraction>0)c.drawArc(11f,11f,149f,149f,-90f,360f*fraction,false,p)
+    if(done) {
+        c.drawPath(Path().apply{moveTo(48f,81f);lineTo(70f,103f);lineTo(114f,56f)},p)
+    }else{
+        p.style=Paint.Style.FILL
+        c.drawPath(Path().apply{moveTo(90f,32f);lineTo(48f,87f);lineTo(76f,87f)
+            lineTo(69f,128f);lineTo(114f,70f);lineTo(86f,70f);close()},p)
+    }
+    return result
+}
+
+abstract class DashboardWidget(private val page:String,private val layout:Int):HomeWidgetProvider(){
     override fun onUpdate(context:Context,manager:AppWidgetManager,ids:IntArray,data:SharedPreferences){
         val all=runCatching{ JSONObject(requireNotNull(data.getString("lq_dashboard",null))) }.getOrNull()
         val key=SimpleDateFormat("yyyy-MM-dd",Locale.US).format(Date())
         val day=all?.optJSONObject("days")?.optJSONObject(key)
-        var top="Abre LifeQuest"
-        var detail=if(all==null)"Accede a tu perfil" else "Actualiza el resumen de hoy"
-        if(all!=null && page=="notes"){
-            val count=all.optInt("count")
-            top=when(count){ 0->"Sin notas";1->"1 nota";else->"$count notas" }
-            detail=all.optString("notes").ifBlank { "Toca para abrir Notas" }
-        }else if(day!=null){
-            val pending=day.optInt("pending")
-            val total=day.optInt("total")
-            val remaining=when(pending){0->"Nada pendiente";1->"1 pendiente";else->"$pending pendientes"}
-            if(page=="pending"){
-                top=remaining
-                detail=day.optString("tasks").ifBlank{if(total>0&&pending==0)"¡Todo listo por hoy!" else "Toca para ver tus tareas"}
-            }else{
-                val streak=day.optInt("streak")
-                top=if(streak==1)"1 día de racha" else "$streak días de racha"
-                detail="${total-pending}/$total completadas · $remaining"
-            }
-        }
+        val accent=all?.optLong("accent",0xffc1acffL)?.toInt()?:0xffc1acff.toInt()
+        val action=if(all==null)"Accede a tu perfil" else "Abre LifeQuest"
         for(id in ids){
-            val view=RemoteViews(context.packageName,R.layout.quest_widget)
-            view.setTextViewText(R.id.heading,"LifeQuest   /   $label")
-            if(all!=null)view.setTextColor(R.id.heading,all.optLong("accent",0xffc4b0ffL).toInt())
-            view.setTextViewText(R.id.summary,top)
-            view.setTextViewText(R.id.pending,detail)
-            view.setOnClickPendingIntent(R.id.root,HomeWidgetLaunchIntent.getActivity(context,MainActivity::class.java, Uri.parse("lifequest://widget/$page")))
-            manager.updateAppWidget(id,view)
+            val v=RemoteViews(context.packageName,layout)
+            fun link(view:Int, target:String){
+                v.setOnClickPendingIntent(view,HomeWidgetLaunchIntent.getActivity(context,MainActivity::class.java, Uri.parse("lifequest://widget/$target")))
+            }
+            fun show(view:Int,label:String)=v.setTextViewText(view,label)
+            link(R.id.root,page)
+            if(page=="streak"||page=="pass"||page=="today"){
+                val n=day?.optInt("streak")?:0
+                val lit=day?.optBoolean("lit")==true
+                val flame=if(lit)flames[day!!.optInt("tier").coerceIn(flames.indices)] else R.drawable.lq_unlit
+                v.setImageViewResource(R.id.flame,flame)
+                v.setContentDescription(R.id.flame,when{
+                    day==null->action
+                    lit->"Objetivo de hoy cumplido"
+                    day.optBoolean("rest")->"Día de descanso"
+                    else->"Racha de hoy pendiente"
+                })
+                show(R.id.day_count,day?.let { n.toString() }?:"—")
+                show(R.id.day_unit,if(day==null)"Abrir" else if(n==1)"día" else "días")
+                link(R.id.fire_block,"streak")
+            }
+            if(page=="pass"||page=="today"){
+                val level=day?.optInt("level")?:0
+                v.setImageViewResource(R.id.shield,if(level>0)levels[day!!.optInt("rank").coerceIn(levels.indices)] else 0)
+                show(R.id.pass_level,if(level>0)"Nv. $level" else "Pase")
+                show(R.id.pass_rank,if(level>0)day!!.optString("shield") else "Abrir")
+                link(R.id.pass_block,"pass")
+            }
+            if(page=="pending"||page=="today"){
+                val total=day?.optInt("total")?:0
+                val left=day?.optInt("pending")?:0
+                val done=day!=null&&left==0
+                v.setImageViewBitmap(R.id.charge,ring(total,left,accent,day!=null))
+                v.setContentDescription(R.id.charge,if(day==null)action else "${total-left} de $total completadas")
+                show(R.id.task_label,when{day==null->"LifeQuest";done->"Estás al día";else->"Pendientes"})
+                v.setTextColor(R.id.task_label,if(done)0xff62e0bd.toInt() else accent)
+                show(R.id.task_count,when{day==null->"Abrir";done&&total==0->"Día libre";done->"$total de $total";left==1->"1 tarea";else->"$left tareas"})
+                show(R.id.task_titles,when{
+                    day==null->action
+                    done->"Nada pendiente para hoy"
+                    else->day.optString("tasks").ifBlank{"Toca para ver las pendientes"}
+                })
+                link(R.id.task_block,if(done)"today" else "pending")
+                link(R.id.task_titles,if(done)"today" else "pending")
+            }
+            if(page=="notes"||page=="today"){
+                val count=all?.optInt("count")?:0
+                val label=when{all==null->"Notas";count==0->"Sin notas";count==1->"1 nota";else->"$count notas"}
+                val titles=all?.optString("notes").orEmpty()
+                context.getDrawable(R.drawable.lq_memo)?.mutate()?.let { icon ->
+                    val colored=Bitmap.createBitmap(112,112,Bitmap.Config.ARGB_8888)
+                    icon.setBounds(0,0,112,112)
+                    icon.setTint(accent)
+                    icon.draw(Canvas(colored))
+                    v.setImageViewBitmap(R.id.memo_icon,colored)
+                }
+                show(R.id.memo_label,if(page=="today"&&titles.isNotBlank())"$label  ·  ${titles.lineSequence().first()}" else label)
+                if(page=="notes") show(R.id.memo_titles,titles.ifBlank{if(all==null) action else "Toca para abrir Notas"})
+                link(R.id.memo_block,"notes")
+            }
+            manager.updateAppWidget(id,v)
         }
     }
 }

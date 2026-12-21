@@ -1,0 +1,15 @@
+// Applied explicitly only to the isolated demo package.
+allprojects { project ->
+  if (project.path == ':app') {
+    project.pluginManager.withPlugin("com.android.application") {
+      project.androidComponents.finalizeDsl { dsl ->
+        if (project.findProperty('target') != 'lib/preview.dart') {
+          throw new GradleException('La demo requiere -Ptarget=lib/preview.dart')
+        }
+        dsl.defaultConfig.applicationId = "es.alesis.lifequest.vista095"
+        dsl.defaultConfig.manifestPlaceholders['appLabel'] = "LifeQuest Demo"
+        dsl.sourceSets.getByName('release').manifest.srcFile(project.file('../../scripts/demo095.xml'))
+      }
+    }
+  }
+}

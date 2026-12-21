@@ -8,10 +8,9 @@ from fastapi import FastAPI, HTTPException, Header, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 import firebase_admin
-from seasonal import schema,close_seasons,pending,level_for
+from seasonal import schema,close_seasons,level_for
 from merge import merge
 import avatars
-from firebase_admin import messaging
 import asyncio,logging
 from firebase_admin import auth
 @asynccontextmanager
@@ -37,13 +36,20 @@ def db():
             avatars.schema(c)
         yield c
 
+def bridged_code(old):
+    # L0 is reserved, since 0 never occurs in the current generator.
+    return 'L0'+old.upper() if re.fullmatch(r'[0-9a-f]{10}',old,re.I) else None
+
+def available_code(c,code):
+    return not c.execute('SELECT uid FROM profiles WHERE code=? COLLATE NOCASE OR name=? COLLATE NOCASE UNION ALL SELECT uid FROM friend_aliases WHERE code=?',(code,code,code)).fetchone()
+
 def friend_code(c):
     alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
     for _ in range(32):
         code=''.join(secrets.choice(alphabet) for _ in range(12))
         if not any(x.isdigit() for x in code) or not any(x.isalpha() for x in code):
             continue
-        if not c.execute('SELECT uid FROM profiles WHERE code=? COLLATE NOCASE OR name=? COLLATE NOCASE UNION ALL SELECT uid FROM friend_aliases WHERE code=?',(code,code,code)).fetchone():
+        if available_code(c,code):
             return code
     raise HTTPException(503,'Retry creating your profile')
 
@@ -62,6 +68,7 @@ def identity(authorization:str=Header(default='')):
 class Name(BaseModel):name:str=Field(min_length=3,max_length=64)
 class Visibility(BaseModel):visible:bool
 class Snapshot(BaseModel):
+    only_empty:bool=False
     revision:int=Field(ge=0,strict=True)
     state:dict
 
@@ -81,12 +88,16 @@ def profile(uid=Depends(identity)):
             row=c.execute(get,(uid,)).fetchone()
             if len(row['code'])!=12:
                 c.execute('INSERT INTO friend_aliases(code,uid) VALUES(?,?)',(row['code'],uid))
-                c.execute('UPDATE profiles SET code=? WHERE uid=?',(friend_code(c),uid))
+                public=bridged_code(row['code'])
+                if not public or not available_code(c,public):
+                    public=friend_code(c)
+                c.execute('UPDATE profiles SET code=? WHERE uid=?',(public,uid))
                 row=c.execute(get,(uid,)).fetchone()
         return dict(row)
 @app.put('/profile')
 def rename(v:Name,uid=Depends(identity)):
     if not re.fullmatch(r'[A-Za-z0-9_]{3,32}',v.name) or re.fullmatch(r'user_[0-9a-f]{12}',v.name,re.I):raise HTTPException(422,'Invalid username')
+    if re.fullmatch(r'L0[0-9a-f]{10}',v.name,re.I):raise HTTPException(409,'Name taken')
     with db() as c:
         c.execute('BEGIN IMMEDIATE')
         if c.execute('SELECT 1 FROM profiles WHERE code=? COLLATE NOCASE AND uid<>? UNION ALL SELECT 1 FROM friend_aliases WHERE code=? AND uid<>?',(v.name,uid,v.name,uid)).fetchone():raise HTTPException(409,'Name taken')
@@ -109,6 +120,7 @@ def save(v:Snapshot,uid=Depends(identity)):
         c.execute('BEGIN IMMEDIATE')
         current=c.execute('SELECT revision,state FROM profiles WHERE uid=?',(uid,)).fetchone()
         rev=current['revision']; current_state=json.loads(current['state']) if current['state'] else {'quests':[],'completions':{},'moved':{},'checks':{},'notes':[],'passes':[],'claimed':[],'spent':0,'frame':'default'}
+        if v.only_empty and (v.revision or rev or current['state'] is not None):raise HTTPException(409,'Account is not empty')
         if v.revision>rev:raise HTTPException(409,'Server revision is older')
         if v.state==current_state:return {'revision':rev,'state':current_state}
         if v.revision!=rev:
@@ -125,9 +137,17 @@ def save(v:Snapshot,uid=Depends(identity)):
     return {'revision':rev+1,'state':result}
 
 def target(c,name,uid):
-    r=c.execute('SELECT uid FROM profiles WHERE name=? COLLATE NOCASE OR code=? COLLATE NOCASE UNION ALL SELECT p.uid FROM friend_aliases a JOIN profiles p ON p.uid=a.uid WHERE a.code=?',(name,name,name)).fetchone()
-    if not r or r['uid']==uid:raise HTTPException(404,'User not found')
-    return r['uid']
+    compact=re.sub(r'[-\s]', '', name)
+    bridged=re.fullmatch(r'L0([0-9a-f]{10})',compact,re.I)
+    # Both pre-migration profiles and earlier aliases can still be invited.
+    candidates=[compact]
+    if bridged:candidates.append(bridged[1])
+    matches=set()
+    for key in candidates:
+        matches.update(row['uid'] for row in c.execute('SELECT uid FROM profiles WHERE code=? COLLATE NOCASE UNION ALL SELECT p.uid FROM friend_aliases a JOIN profiles p ON p.uid=a.uid WHERE a.code=?',(key,key)))
+    matches.update(row['uid'] for row in c.execute('SELECT uid FROM profiles WHERE name=? COLLATE NOCASE',(name,)))
+    if len(matches)!=1 or uid in matches:raise HTTPException(404,'User not found')
+    return next(iter(matches))
 @app.post('/friends/request')
 def request(v:Name,uid=Depends(identity)):
     with db() as c:
@@ -179,8 +199,8 @@ class Device(BaseModel):
     platform:str='android'
 @app.post('/devices')
 def register_device(v:Device,uid=Depends(identity)):
-    with db() as c:c.execute('INSERT OR REPLACE INTO devices VALUES(?,?,?)',(v.token,uid,v.platform))
-    return {'ok':True}
+    # Legacy clients may still ask to register. Accept token removal only.
+    raise HTTPException(410,'Use local reminders')
 @app.post('/devices/remove')
 def remove_device(v:Device,uid=Depends(identity)):
     with db() as c:c.execute('DELETE FROM devices WHERE token=? AND uid=?',(v.token,uid))
@@ -191,22 +211,10 @@ def season_history(uid=Depends(identity)):
         return [dict(r) for r in c.execute('SELECT s.id,s.name,s.start,s.end,r.xp,r.level,r.rank,r.friend_position FROM season_results r JOIN seasons s ON s.id=r.season_id WHERE r.uid=? ORDER BY s.start DESC',(uid,))]
 
 def tick():
-    now=datetime.now(ZoneInfo('Europe/Madrid'));day=now.date();hour=now.strftime('%H:%M')
+    day = datetime.now(ZoneInfo('Europe/Madrid')).date()
     with db() as c:
         close_seasons(c,day)
-        if os.getenv('PUSH_ENABLED','false').lower()!='true':return
-        ensure_firebase()
-        for p in c.execute('SELECT d.uid,d.token,p.state FROM devices d JOIN profiles p ON p.uid=d.uid').fetchall():
-            tasks=pending(json.loads(p['state'] or '{}'),day)
-            events=[('quest:'+q['id']+':'+day.isoformat(),'Tienes una misión pendiente.') for q in tasks if q.get('time') and q['time']<=hour]
-            if tasks and hour>='22:30':events.append(('summary:'+day.isoformat(),'Consulta tus objetivos pendientes.'))
-            for key,body in events:
-                if c.execute('SELECT 1 FROM notifications WHERE uid=? AND event_key=? AND token=?',(p['uid'],key,p['token'])).fetchone():continue
-                try:
-                    messaging.send(messaging.Message(token=p['token'],notification=messaging.Notification(title='LifeQuest',body=body),data={'screen':'today','event_key':key},android=messaging.AndroidConfig(priority='high')))
-                    c.execute('INSERT OR IGNORE INTO notifications VALUES(?,?,?,?)',(p['uid'],key,p['token'],now.isoformat()))
-                except messaging.UnregisteredError:c.execute('DELETE FROM devices WHERE token=?',(p['token'],));break
-                except Exception:logging.exception('Push delivery failed');break
+
 async def worker():
     while True:
         try:await asyncio.to_thread(tick)

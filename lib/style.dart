@@ -1,3 +1,4 @@
+import 'motion.dart';
 import 'progress.dart';
 import 'dart:ui' show ImageFilter;
 import 'package:material_ui/material_ui.dart';
@@ -277,8 +278,8 @@ class Panel extends StatelessWidget {
 }
 
 class Adventure extends StatelessWidget {
-  final int xp, today, coins;
-  const Adventure(this.xp, this.today, this.coins, {super.key});
+  final int xp, today;
+  const Adventure(this.xp, this.today, {super.key});
   @override
   Widget build(BuildContext context) {
     final p = context.lq, v = Progress(xp);
@@ -292,12 +293,15 @@ class Adventure extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'Nivel total ${v.level}',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w900,
-                        fontSize: 26,
-                        letterSpacing: -.8,
+                    Pulse(
+                      value: v.level,
+                      child: Text(
+                        'Nivel total ${v.level}',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w900,
+                          fontSize: 26,
+                          letterSpacing: -.8,
+                        ),
                       ),
                     ),
                     const SizedBox(height: 3),
@@ -315,15 +319,26 @@ class Adventure extends StatelessWidget {
                   alignment: Alignment.center,
                   children: [
                     Positioned.fill(
-                      child: CircularProgressIndicator(
-                        value: v.fraction,
-                        color: p.lilac,
-                        backgroundColor: p.selected,
-                        strokeCap: StrokeCap.round,
-                        strokeWidth: 6,
+                      child: TweenAnimationBuilder<double>(
+                        tween: Tween(begin: 0, end: v.fraction),
+                        duration: MediaQuery.disableAnimationsOf(context)
+                            ? Duration.zero
+                            : const Duration(milliseconds: 460),
+                        curve: Curves.easeOutCubic,
+                        builder: (c, x, _) => CircularProgressIndicator(
+                          value: x,
+                          color: p.lilac,
+                          backgroundColor: p.selected,
+                          strokeCap: StrokeCap.round,
+                          strokeWidth: 6,
+                        ),
                       ),
                     ),
-                    Icon(Icons.bolt_rounded, size: 35, color: p.lilac),
+                    Pulse(
+                      value: xp,
+                      burst: true,
+                      child: Icon(Icons.bolt_rounded, size: 35, color: p.lilac),
+                    ),
                   ],
                 ),
               ),
@@ -334,11 +349,13 @@ class Adventure extends StatelessWidget {
             spacing: 18,
             runSpacing: 8,
             children: [
-              _reward(Icons.trending_up_rounded, '+$today XP hoy', p.mint),
-              _reward(
-                Icons.paid_outlined,
-                '$coins ${coins == 1 ? 'moneda' : 'monedas'}',
-                p.gold,
+              Pulse(
+                value: today,
+                child: _reward(
+                  Icons.trending_up_rounded,
+                  '+$today XP hoy',
+                  p.mint,
+                ),
               ),
             ],
           ),

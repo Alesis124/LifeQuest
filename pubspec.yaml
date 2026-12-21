@@ -1,7 +1,7 @@
 name: lifequest
 description: Personal quests and seasonal progression
 publish_to: none
-version: 0.9.3+44
+version: 0.9.6+47
 environment:
   sdk: '>=3.12.0 <4.0.0'
 dependencies:
@@ -16,7 +16,6 @@ dependencies:
   crypto: ^3.0.7
   firebase_core: ^3.15.2
   firebase_auth: ^5.7.0
-  firebase_messaging: ^15.2.10
   home_widget: ^0.7.0
   google_sign_in: ^6.3.0
   flutter_local_notifications: ^18.0.1

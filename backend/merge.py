@@ -5,6 +5,13 @@ def merge(base, local, remote, path=''):
     if local==remote:return local
     if local==base:return remote
     if remote==base:return local
+    if path.startswith('/completions/') and base is MISSING and isinstance(local,dict) and isinstance(remote,dict):
+        # Both phones completed the same occurrence. Keep one server timestamp
+        # and award experience once when the records otherwise agree.
+        if {k:v for k,v in local.items() if k!='at'}=={k:v for k,v in remote.items() if k!='at'}:return remote
+    if path.startswith('/checks/') and isinstance(local,list) and isinstance(remote,list) and (base is MISSING or isinstance(base,list)):
+        prior=set() if base is MISSING else set(base)
+        return sorted((set(local)|set(remote))-(prior-set(local))-(prior-set(remote)))
     if isinstance(base,dict) and isinstance(local,dict) and isinstance(remote,dict):
         out={}
         for k in sorted(base.keys()|local.keys()|remote.keys()):

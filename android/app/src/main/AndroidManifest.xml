@@ -45,7 +45,7 @@
             android:name="flutterEmbedding"
             android:value="2" />
     <!-- inside application -->
-<receiver android:name=".QuestWidgetProvider" android:label="Racha y progreso" android:exported="false"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/quest_widget_info"/></receiver>
+<receiver android:name=".QuestWidgetProvider" android:label="Racha" android:exported="false"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/quest_widget_info"/></receiver>
 
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver"/>
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
@@ -58,6 +58,9 @@
     
         <receiver android:name=".PendingWidgetProvider" android:label="Tareas pendientes" android:exported="false" xmlns:android="http://schemas.android.com/apk/res/android"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/pending_widget_info" /></receiver>
         <receiver android:name=".NotesWidgetProvider" android:label="Notas" android:exported="false" xmlns:android="http://schemas.android.com/apk/res/android"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/notes_widget_info" /></receiver>
+    
+        <receiver android:name=".SummaryWidgetProvider" android:label="Resumen del día" android:exported="false" xmlns:android="http://schemas.android.com/apk/res/android"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/summary_widget_info" /></receiver>
+        <receiver android:name=".PassWidgetProvider" android:label="Racha y pase" android:exported="false" xmlns:android="http://schemas.android.com/apk/res/android"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/pass_widget_info" /></receiver>
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and

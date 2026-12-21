@@ -17,9 +17,9 @@ android {
     }
 
     defaultConfig {
-        applicationId = "es.alesis.lifequest.v09"
+        applicationId = "es.alesis.lifequest"
         ndk { abiFilters.clear(); abiFilters.add("arm64-v8a") }
-        manifestPlaceholders["appLabel"] = "LifeQuest 0.9"
+        manifestPlaceholders["appLabel"] = "LifeQuest"
         minSdk = maxOf(24, flutter.minSdkVersion)
         targetSdk = flutter.targetSdkVersion
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION

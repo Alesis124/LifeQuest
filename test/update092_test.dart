@@ -60,7 +60,9 @@ void main() {
     await profile(t);
     expect(find.text('Nivel total 1'), findsOneWidget);
     expect(find.text('Nivel de pase 1'), findsOneWidget);
-    expect(find.text('Amigos · 0'), findsOneWidget);
+    expect(find.text('Amigos'), findsOneWidget);
+    expect(find.text('Amigos · 0'), findsNothing);
+    expect(find.text('Añadir amigo'), findsOneWidget);
     expect(find.text('Apariencia'), findsNothing);
     expect(find.text('Recordatorios locales'), findsNothing);
     await tap(t, find.byTooltip('Ajustes'));

@@ -4,10 +4,12 @@ import 'agenda_picker.dart';
 
 class QuestEditor extends StatefulWidget {
   final DateTime date;
+  final bool startRepeat;
   final Quest? existing, suggestion;
   const QuestEditor({
     super.key,
     required this.date,
+    this.startRepeat = false,
     this.existing,
     this.suggestion,
   });
@@ -39,7 +41,7 @@ class _QuestEditorState extends State<QuestEditor> {
     deadline = TextEditingController(text: q?.deadline ?? '');
     items = TextEditingController(text: q?.items.join('\n') ?? '');
     interval = TextEditingController(text: '${q?.interval ?? 1}');
-    frequency = q?.frequency ?? 'once';
+    frequency = q?.frequency ?? (widget.startRepeat ? 'repeat' : 'once');
     xp = q?.xp ?? 25;
     required = q?.required ?? true;
     medication = q?.medication ?? false;
@@ -346,6 +348,7 @@ class _QuestEditorState extends State<QuestEditor> {
                         bottom: 12,
                       ),
                       initiallyExpanded:
+                          widget.startRepeat ||
                           widget.existing != null ||
                           widget.suggestion?.frequency == "repeat",
                       title: const Text('Más opciones'),

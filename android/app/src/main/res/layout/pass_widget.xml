@@ -1,0 +1,19 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center_vertical" android:orientation="vertical" android:id="@+id/root" android:background="@drawable/lq_widget_bg" android:paddingStart="9dp" android:paddingEnd="9dp" android:paddingTop="2dp" android:paddingBottom="2dp">
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal" >
+<LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal" android:id="@+id/fire_block" android:layout_weight="1">
+<ImageView android:id="@+id/flame" android:layout_width="42dp" android:layout_height="42dp" android:adjustViewBounds="true" android:scaleType="fitCenter" android:src="@drawable/lq_lit_0" android:contentDescription="Racha"/>
+<LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="vertical" android:layout_weight="1" android:layout_marginStart="6dp">
+<TextView android:id="@+id/day_count" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="12" android:textSize="21sp" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:textColor="#F9F9FF" android:textStyle="bold"/>
+<TextView android:id="@+id/day_unit" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="días" android:textSize="12sp" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:textColor="#C4C5DA" android:textStyle="normal"/>
+</LinearLayout>
+</LinearLayout>
+<TextView android:layout_width="1dp" android:layout_height="30dp" android:layout_marginStart="3dp" android:layout_marginEnd="6dp" android:background="#30CED0EF"/>
+<LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal" android:id="@+id/pass_block" android:layout_weight="1">
+<ImageView android:id="@+id/shield" android:layout_width="43dp" android:layout_height="43dp" android:adjustViewBounds="true" android:scaleType="fitCenter" android:src="@drawable/lq_crest_2" android:contentDescription="Pase"/>
+<LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="vertical" android:layout_weight="1" android:layout_marginStart="6dp">
+<TextView android:id="@+id/pass_level" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Nv. 21" android:textSize="17sp" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:textColor="#F9F9FF" android:textStyle="bold"/>
+<TextView android:id="@+id/pass_rank" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Oro" android:textSize="12sp" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:textColor="#C4C5DA" android:textStyle="normal"/>
+</LinearLayout>
+</LinearLayout>
+</LinearLayout>
+</LinearLayout>

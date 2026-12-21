@@ -29,7 +29,7 @@ void main() {
       expect(g.moved.length, 1);
       g.toggle(a, day3);
       expect(g.streak(day3), 1);
-      expect(g.coins, 1);
+      expect(g.completedDays, {dayKey(day3)});
     },
   );
   test('no fusiona dos días de una rutina', () {

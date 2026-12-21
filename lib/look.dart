@@ -31,7 +31,8 @@ class OptionRow {
 
 class OptionsPage extends StatefulWidget {
   final List<OptionRow> Function(BuildContext, VoidCallback) options;
-  const OptionsPage({required this.options, super.key});
+  final void Function(BuildContext, VoidCallback)? help;
+  const OptionsPage({required this.options, this.help, super.key});
   @override
   State<OptionsPage> createState() => _OptionsPageState();
 }
@@ -72,10 +73,16 @@ class _OptionsPageState extends State<OptionsPage> {
         actions: [
           IconButton(
             tooltip: 'Ayuda',
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const UserManual()),
-            ),
+            onPressed: () {
+              if (widget.help != null) {
+                widget.help!(context, reload);
+              } else {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const UserManual()),
+                );
+              }
+            },
             icon: const Icon(Icons.help_outline_rounded),
           ),
           const SizedBox(width: 8),
@@ -147,70 +154,92 @@ class _OptionsPageState extends State<OptionsPage> {
                                 ),
                               ),
                               if (terms.isEmpty)
-                                Icon(
-                                  folded.contains(group)
-                                      ? Icons.expand_more
-                                      : Icons.expand_less,
-                                  color: p.lilac,
+                                AnimatedRotation(
+                                  duration:
+                                      MediaQuery.disableAnimationsOf(context)
+                                      ? Duration.zero
+                                      : const Duration(milliseconds: 230),
+                                  curve: Curves.easeOutCubic,
+                                  turns: folded.contains(group) ? 0 : .5,
+                                  child: Icon(
+                                    Icons.expand_more,
+                                    color: p.lilac,
+                                  ),
                                 ),
                             ],
                           ),
                         ),
                       ),
-                      if (terms.isNotEmpty || !folded.contains(group))
-                        OptionGroup([
-                          for (final r in rows.where((r) => r.group == group))
-                            Builder(
-                              builder: (ctx) {
-                                final color = r.alert
-                                    ? Theme.of(context).colorScheme.error
-                                    : p.lilac;
-                                return ListTile(
-                                  contentPadding: const EdgeInsets.symmetric(
-                                    horizontal: 14,
-                                    vertical: 2,
-                                  ),
-                                  leading: CircleAvatar(
-                                    radius: 19,
-                                    backgroundColor: color.withValues(
-                                      alpha: .115,
-                                    ),
-                                    child: Icon(r.icon, size: 21, color: color),
-                                  ),
-                                  title: Text(
-                                    r.title,
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w600,
-                                      color: r.alert ? color : null,
-                                    ),
-                                  ),
-                                  subtitle: r.hint.isEmpty
-                                      ? null
-                                      : Text(
-                                          r.hint,
-                                          style: TextStyle(
-                                            color: p.subtle,
-                                            fontSize: 13,
+                      AnimatedSize(
+                        key: ValueKey(group),
+                        duration: MediaQuery.disableAnimationsOf(context)
+                            ? Duration.zero
+                            : const Duration(milliseconds: 240),
+                        curve: Curves.easeOutCubic,
+                        alignment: Alignment.topCenter,
+                        child: terms.isEmpty && folded.contains(group)
+                            ? const SizedBox(width: double.infinity)
+                            : OptionGroup([
+                                for (final r in rows.where(
+                                  (r) => r.group == group,
+                                ))
+                                  Builder(
+                                    builder: (ctx) {
+                                      final color = r.alert
+                                          ? Theme.of(context).colorScheme.error
+                                          : p.lilac;
+                                      return ListTile(
+                                        contentPadding:
+                                            const EdgeInsets.symmetric(
+                                              horizontal: 14,
+                                              vertical: 2,
+                                            ),
+                                        leading: CircleAvatar(
+                                          radius: 19,
+                                          backgroundColor: color.withValues(
+                                            alpha: .115,
+                                          ),
+                                          child: Icon(
+                                            r.icon,
+                                            size: 21,
+                                            color: color,
                                           ),
                                         ),
-                                  trailing: Icon(
-                                    Icons.chevron_right_rounded,
-                                    color: p.subtle,
+                                        title: Text(
+                                          r.title,
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.w600,
+                                            color: r.alert ? color : null,
+                                          ),
+                                        ),
+                                        subtitle: r.hint.isEmpty
+                                            ? null
+                                            : Text(
+                                                r.hint,
+                                                style: TextStyle(
+                                                  color: p.subtle,
+                                                  fontSize: 13,
+                                                ),
+                                              ),
+                                        trailing: Icon(
+                                          Icons.chevron_right_rounded,
+                                          color: p.subtle,
+                                        ),
+                                        onTap: () {
+                                          FocusManager.instance.primaryFocus
+                                              ?.unfocus();
+                                          r.launch();
+                                        },
+                                      );
+                                    },
                                   ),
-                                  onTap: () {
-                                    FocusManager.instance.primaryFocus
-                                        ?.unfocus();
-                                    r.launch();
-                                  },
-                                );
-                              },
-                            ),
-                        ]),
+                              ]),
+                      ),
                     ],
                     Padding(
                       padding: const EdgeInsets.only(top: 24),
                       child: Text(
-                        'LifeQuest 0.9.3',
+                        'Versión 0.9.6',
                         textAlign: TextAlign.center,
                         style: TextStyle(color: p.subtle, fontSize: 13),
                       ),
@@ -398,6 +427,17 @@ class _LookPageState extends State<LookPage> {
           subtitle: const Text('Reduce los espacios entre controles.'),
         ),
       ]),
+      label('Movimiento'),
+      OptionGroup([
+        SwitchListTile(
+          value: prefs.getBool('look-still') ?? false,
+          onChanged: (v) => put('look-still', v),
+          title: const Text('Reducir movimiento'),
+          subtitle: const Text(
+            'Limita las animaciones. Se respeta también el ajuste de Android.',
+          ),
+        ),
+      ]),
       label('Navegación'),
       OptionGroup([
         SwitchListTile(
@@ -439,6 +479,7 @@ class _LookPageState extends State<LookPage> {
         label: const Text('Restablecer interfaz'),
         onPressed: () async {
           for (final key in [
+            'look-still',
             'look-tone',
             'look-glass',
             'look-compact',

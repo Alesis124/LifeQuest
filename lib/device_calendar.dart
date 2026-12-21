@@ -31,10 +31,10 @@ class DeviceCalendar extends StatefulWidget {
     required this.changed,
   });
   @override
-  State<DeviceCalendar> createState() => _DeviceCalendarState();
+  State<DeviceCalendar> createState() => DeviceCalendarState();
 }
 
-class _DeviceCalendarState extends State<DeviceCalendar>
+class DeviceCalendarState extends State<DeviceCalendar>
     with WidgetsBindingObserver {
   bool busy = false, again = false;
   String? warning;
@@ -56,6 +56,9 @@ class _DeviceCalendarState extends State<DeviceCalendar>
     widget.onDays?.call(days);
   }
 
+  Future<void> newEvent() => editEvent(
+    sources.where((c) => c.data['write'] == true && !c.invalid).toList(),
+  );
   Future<void> editEvent(List<_Calendar> calendars, [Map? existing]) async {
     final prefs = widget.prefs, storeKey = eventsKey;
     // Freeze the calendar identity and label for the whole editor session.

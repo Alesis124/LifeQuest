@@ -1,9 +1,9 @@
-import 'dart:async';
+import 'spark.dart';
+import 'progress.dart';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:http/http.dart' as http;
 import 'package:home_widget/home_widget.dart';
@@ -14,66 +14,13 @@ import 'style.dart';
 import 'phone.dart' show androidPhone;
 import 'package:shared_preferences/shared_preferences.dart';
 
-class PushService {
-  static bool get supported =>
-      !kIsWeb &&
-      (defaultTargetPlatform == TargetPlatform.android ||
-          defaultTargetPlatform == TargetPlatform.iOS);
-  static String? token;
-  static StreamSubscription<String>? refresh;
-  static StreamSubscription<RemoteMessage>? foreground;
-  static Future<void> enable(void Function(String) notify) async {
-    if (!supported)
-      throw Exception(
-        'Push disponible en móvil; web requiere integración adicional.',
-      );
-    final m = FirebaseMessaging.instance;
-    final p = await m.requestPermission();
-    if (p.authorizationStatus == AuthorizationStatus.denied)
-      throw Exception('Permiso denegado');
-    token = await m.getToken();
-    if (token == null) throw Exception('No se obtuvo token FCM');
-    await register(token!);
-    await refresh?.cancel();
-    await foreground?.cancel();
-    refresh = m.onTokenRefresh.listen((v) async {
-      try {
-        if (token != null)
-          await api('/devices/remove', method: 'POST', body: {'token': token});
-        await register(v);
-        token = v;
-      } catch (e) {
-        debugPrint('$e');
-      }
-    });
-    foreground = FirebaseMessaging.onMessage.listen(
-      (m) => notify(m.notification?.body ?? 'Revisa tus misiones'),
-    );
-  }
-
-  static Future<void> register(String v) async {
-    await api(
-      '/devices',
-      method: 'POST',
-      body: {'token': v, 'platform': defaultTargetPlatform.name},
-    );
-  }
-
-  static Future<void> disable() async {
-    await refresh?.cancel();
-    await foreground?.cancel();
-    if (token != null)
-      await api('/devices/remove', method: 'POST', body: {'token': token});
-    await FirebaseMessaging.instance.deleteToken();
-    token = null;
-  }
-}
-
 class QuestWidget {
   static const providers = [
     'QuestWidgetProvider',
     'PendingWidgetProvider',
     'NotesWidgetProvider',
+    'PassWidgetProvider',
+    'SummaryWidgetProvider',
   ];
   static String provider(int i) => 'es.alesis.lifequest.${providers[i]}';
   static String clean(String value) => String.fromCharCodes(
@@ -99,8 +46,21 @@ class QuestWidget {
                     : clean('${q.time} ${q.title}'),
             ]
           : <String>[];
+      final season = Season.at(d);
+      final level = Progress(
+        game.xpBetween(season.start, season.end),
+        pass: true,
+      ).level;
+      final rank = rankIndex(level);
+      final streak = game.streak(d);
       days[dayKey(d)] = {
-        'streak': game.streak(d),
+        'streak': streak,
+        'lit': game.completeDay(d),
+        'rest': game.rest(d),
+        'tier': flameTier(streak),
+        'level': level,
+        'rank': rank,
+        'shield': ranks[rank],
         'total': due.length,
         'pending': open.length,
         'tasks': lines.join('\n'),
@@ -455,55 +415,89 @@ class _GoogleAgendaState extends State<GoogleAgenda> {
   );
 }
 
-class SeasonHistory extends StatelessWidget {
-  const SeasonHistory({super.key});
+class ProfileArchives extends StatefulWidget {
+  final Future<dynamic> Function(String) read;
+  const ProfileArchives({super.key, this.read = api});
   @override
-  Widget build(BuildContext context) => FutureBuilder<dynamic>(
-    future: api('/seasons/history'),
-    builder: (context, s) => Column(
-      children: [
-        const ListTile(title: Text('Temporadas archivadas')),
-        if (s.hasError)
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: Text(apiErrorMessage(s.error!), textAlign: TextAlign.center),
-          )
-        else if (!s.hasData)
-          const LinearProgressIndicator()
-        else
-          for (final r in s.data as List)
-            ListTile(
-              leading: const Icon(Icons.shield),
-              title: Text('${r['id']} · ${r['rank']}'),
-              subtitle: Text('${r['name']} · Nivel ${r['level']}'),
-              trailing: Text('${r['xp']} XP · #${r['friend_position'] ?? '—'}'),
-            ),
-      ],
-    ),
-  );
+  State<ProfileArchives> createState() => _ProfileArchivesState();
 }
 
-class SeasonAwards extends StatelessWidget {
-  const SeasonAwards({super.key});
-  @override
-  Widget build(BuildContext context) => FutureBuilder<dynamic>(
-    future: api('/seasons/awards'),
-    builder: (context, s) => Column(
-      children: [
-        const ListTile(title: Text('Insignias de cierre')),
-        if (s.hasError)
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: Text(apiErrorMessage(s.error!), textAlign: TextAlign.center),
-          )
-        else if (s.hasData)
-          for (final a in s.data as List)
-            ListTile(
-              leading: const Icon(Icons.verified_outlined),
-              title: Text('${a['rank']} · ${a['season_id']}'),
-              subtitle: Text('${a['year']}'),
-            ),
-      ],
-    ),
+class _ProfileArchivesState extends State<ProfileArchives> {
+  // Keep the two requests independent. Opening the keyboard or changing
+  // appearance should never refetch them or flash an empty section.
+  late final history = widget.read('/seasons/history');
+  late final awards = widget.read('/seasons/awards');
+  Widget block(Future<dynamic> future, bool badge) => FutureBuilder<dynamic>(
+    future: future,
+    builder: (context, s) {
+      final response = s.data;
+      if (response is! List) return const SizedBox.shrink();
+      final rows = response.whereType<Map>().where((r) {
+        final key = r[badge ? 'season_id' : 'id'];
+        final rank = r['rank'];
+        return key is String &&
+            key.trim().isNotEmpty &&
+            rank is String &&
+            rank.trim().isNotEmpty &&
+            (badge || (r['xp'] is int && r['xp'] > 0));
+      }).toList();
+      if (rows.isEmpty) return const SizedBox.shrink();
+      return QuestEntrance(
+        child: Padding(
+          padding: const EdgeInsets.only(top: 18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                badge ? 'Insignias de cierre' : 'Temporadas archivadas',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 8),
+              Panel(
+                Column(
+                  children: [
+                    for (final r in rows)
+                      ListTile(
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                        ),
+                        leading: Icon(
+                          badge
+                              ? Icons.verified_outlined
+                              : Icons.shield_outlined,
+                          color: badge ? context.lq.gold : context.lq.lilac,
+                        ),
+                        title: Text(
+                          badge
+                              ? "${r['rank']} · ${r['season_id']}"
+                              : "${r['id']} · ${r['rank']}",
+                        ),
+                        subtitle: Text(
+                          (badge
+                                  ? [r['year']]
+                                  : [
+                                      r['name'],
+                                      if (r['level'] != null)
+                                        "Nivel ${r['level']}",
+                                      if (r['friend_position'] != null)
+                                        "Puesto ${r['friend_position']}",
+                                    ])
+                              .whereType<String>()
+                              .join(' · '),
+                        ),
+                        trailing: badge ? null : Text("${r['xp']} XP"),
+                      ),
+                  ],
+                ),
+                inset: 5,
+              ),
+            ],
+          ),
+        ),
+      );
+    },
   );
+  @override
+  Widget build(BuildContext context) =>
+      Column(children: [block(history, false), block(awards, true)]);
 }

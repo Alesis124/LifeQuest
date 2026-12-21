@@ -1,3 +1,4 @@
+import 'motion.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -95,7 +96,10 @@ class _DashboardLayoutState extends State<DashboardLayout> {
           Padding(
             key: ValueKey(k),
             padding: const EdgeInsets.only(bottom: 16),
-            child: widget.panels[k],
+            child: PanelArrival(
+              index: visible.indexOf(k),
+              child: widget.panels[k]!,
+            ),
           ),
       ],
     );

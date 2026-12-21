@@ -1,3 +1,4 @@
+import 'spark.dart';
 import 'dart:ui' as ui;
 import 'dart:typed_data';
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
@@ -84,7 +85,9 @@ class _ProgressShareState extends State<ProgressShare> {
         Expanded(
           child: Column(
             children: [
-              Icon(icon, color: color, size: 23),
+              icon == Icons.local_fire_department_rounded
+                  ? StreakFlame(widget.streak, lit: widget.streak > 0, size: 28)
+                  : Icon(icon, color: color, size: 23),
               const SizedBox(height: 6),
               FittedBox(
                 fit: BoxFit.scaleDown,

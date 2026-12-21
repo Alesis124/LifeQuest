@@ -201,6 +201,11 @@ void main() {
       ]) {
         await tap(t, find.byKey(const ValueKey('change-year')));
         await tap(t, find.byKey(ValueKey('year-$y')));
+        await tap(t, find.byKey(const ValueKey('month-4')));
+        expect(
+          t.widget<AgendaPicker>(find.byType(AgendaPicker)).selected.month,
+          4,
+        );
         expect(
           t.widget<AgendaPicker>(find.byType(AgendaPicker)).selected.year,
           y,

@@ -122,6 +122,8 @@ class MainActivity : FlutterActivity() {
     private fun handle(call:MethodCall,result:MethodChannel.Result){
         try {
             when(call.method){
+                "googleSignature" -> async(result){SignInSupport.signature(applicationContext)}
+                "googleSettings" -> result.success(SignInSupport.openSettings(this,call.arguments as? String))
                 "model" -> async(result,true){pack.status()}
                 "download" -> install(result, call.argument<String>("repo")!!,call.argument<String>("token") ?: "")
                 "cancelDownload" -> { pack.cancel=true;result.success(null) }

@@ -68,7 +68,7 @@ const _guides = [
     'Agenda › Nuevo evento',
     'calendario cita reunión ubicación crear google calendar',
     [
-      'Toca el mes o el año para cambiar de fecha y selecciona el día. Los indicadores del calendario te ayudan a localizar los días con actividad.',
+      'Toca el encabezado del calendario. Elige primero el año, después el mes y luego el día. Si cancelas, se conserva la fecha anterior. Los indicadores del calendario te ayudan a localizar los días con actividad.',
       'En Android pulsa Nuevo evento, escribe el título y elige su destino. En Este dispositivo se queda en LifeQuest. Para verlo en Google, selecciona un calendario de tu cuenta con permiso de escritura.',
       'Elige hora de inicio y fin o activa Todo el día. Comprueba el destino antes de guardar, sobre todo si compartes el calendario.',
       'Toca una cita local para editarla o eliminarla. Al tocar una cita de Google se abre la aplicación de calendario de Android. Vuelve a Agenda para ver los cambios.',
@@ -121,12 +121,13 @@ const _guides = [
     Icons.emoji_events_outlined,
     'Niveles, rachas y pase',
     'Perfil y Pase',
-    'XP experiencia monedas bronce plata oro platino diamante maestro recompensa vitrina',
+    'XP experiencia bronce plata oro platino diamante maestro recompensa vitrina',
     [
       'El nivel total suma la experiencia de todas las temporadas. El nivel del pase solo cuenta la temporada actual. Una nueva temporada comienza el 1 de marzo, junio, septiembre y diciembre.',
       'Llegar al nivel 2 cuesta 200 XP en ambos casos. Cada salto posterior cuesta 5 XP más en el nivel total y 1 XP más en el pase. En Perfil puedes consultar cuánto falta para el siguiente nivel.',
-      'Completa todas las tareas que cuentan para la racha de un día para ganar una moneda. Los días sin tareas necesarias son de descanso.',
-      'En Pase puedes desbloquear la temporada por 10 monedas y reclamar las recompensas disponibles. Las insignias que consigas aparecen en la vitrina de tu perfil.',
+      'Completa todas las tareas que cuentan para la racha del día para mantener tu racha. Los días sin tareas necesarias son de descanso.',
+      'La llama se enciende al cumplir hoy. Cambia de naranja a rojo al pasar de 50 días y a violeta al superar 150. A los 365, 730 y 1000 días gana nuevos tonos y destellos. Si aún no has terminado hoy, sigues viendo el número de ayer.',
+      'En Pase, pulsa Reclamar en cada rango que alcances. El pase se activa al comenzar la temporada. Las insignias que consigas aparecen en la vitrina de tu perfil.',
     ],
   ),
   _Guide(
@@ -136,13 +137,13 @@ const _guides = [
     'Perfil › Amigos',
     'amistad tarjeta código QR compartir actualizar nivel ranking clasificación',
     [
-      'Abre Mi tarjeta. Tu código tiene 12 letras y números. El QR de tu perfil local incluye tu usuario, niveles, temporada, fecha e identificador de amistad del dispositivo.',
+      'Con sesión iniciada, pulsa Mi código en Perfil o Ranking. Puedes copiar las 12 letras y números o compartir el QR. En Añadir amigo, escribe el @usuario o pega el código con o sin espacios. También puedes leer un QR y revisar el código antes de enviar la solicitud. Se admiten los códigos anteriores de 10 caracteres.',
+      'Acepta o rechaza solicitudes en Perfil. En Ranking compara los XP de hoy, la semana, el mes o la temporada. A igualdad de XP se comparte puesto. En Compartir mis estadísticas con amigos decides quién ve tu progreso.',
+      'En modo local, abre Mi tarjeta. Tu código tiene 12 letras y números. El QR de tu perfil local incluye tu usuario, niveles, temporada, fecha e identificador de amistad del dispositivo.',
       'Si estáis juntos, pulsa Añadir amigo y usa Fotografiar QR. Si está lejos, pídele que pulse Compartir QR y abre la imagen con Leer QR de una imagen. Comprueba el usuario antes de confirmar.',
-      'Para introducir el código sin usar cámara, conectaos a la misma Wi-Fi de confianza. Tu amigo debe activar Visible por Wi-Fi y dejar la tarjeta abierta. Tienes dos minutos para introducir el código y pulsar Revisar tarjeta.',
+      'Para usar el código local sin cámara, conectaos a la misma Wi-Fi de confianza. Tu amigo debe activar Visible por Wi-Fi y dejar la tarjeta abierta. Tienes dos minutos para introducir el código y pulsar Revisar tarjeta.',
       'Si la red aísla los móviles o impide encontrarlos, usa el QR. El código local se asocia a la instalación y cambia si la eliminas.',
       'Cada tarjeta muestra el progreso al compartirla. Para actualizar los niveles, importa una tarjeta más reciente del mismo dispositivo. Para que ambos os veáis, intercambiad las dos tarjetas.',
-      'Con una cuenta en línea y el servidor configurado puedes enviar solicitudes por nombre de usuario o código. La otra persona tiene que aceptar la invitación.',
-      'En línea, abre Ver ranking y activa Compartir mis estadísticas con amigos si quieres que vean tus niveles. Puedes desactivarlo en cualquier momento.',
     ],
   ),
   _Guide(
@@ -154,9 +155,10 @@ const _guides = [
     [
       'Pulsa el engranaje de la esquina superior derecha del perfil. En Editar perfil escribe tu nombre personal y un nombre de usuario para tus amigos. Para el usuario elige de 3 a 32 letras sin tildes, números o guiones bajos. Pulsa Guardar perfil.',
       'En Android puedes proteger la apertura con una contraseña si tienes un bloqueo de pantalla compatible. Si la olvidas, usa el bloqueo del dispositivo. Esta opción no cifra tus datos ni oculta avisos o widgets.',
-      'En una cuenta en línea, los cambios de correo o contraseña pueden requerir verificar tu identidad. Si entras con Google, gestiona la contraseña en Google.',
+      'En la pantalla de inicio elige Iniciar sesión o Crear una cuenta. También puedes usar el perfil local y entrar en línea más tarde desde Ajustes. En una cuenta en línea, los cambios de correo o contraseña pueden requerir verificar tu identidad. Si entras con Google, gestiona la contraseña en Google.',
       'En el perfil local, Vincular con Google elige la cuenta preferida para Agenda. En una cuenta en línea puedes añadir Google como método de acceso, si está configurado.',
-      'Pulsa Cerrar sesión y confirma. Para volver al perfil local pulsa Abrir perfil local e introduce la contraseña si la configuraste.',
+      'Si falla el acceso de Google en Android, abre ¿Problemas con Google? o Ver detalles de Google. Allí se muestra la huella de esta instalación. El administrador del proyecto puede comprobarla en Firebase.',
+      'Pulsa Cerrar sesión y confirma. Para volver al perfil local desde la pantalla de acceso pulsa Usar solo este dispositivo e introduce la contraseña si la configuraste.',
     ],
   ),
   _Guide(
@@ -167,7 +169,7 @@ const _guides = [
     'apariencia tema colores cristal transparente claro oscuro sistema compacta inicio',
     [
       'Elige Claro, Oscuro o Sistema. Toca uno de los ocho colores para aplicarlo a la aplicación. La vista previa muestra el nombre del color elegido.',
-      'Activa Efecto cristal para ver los paneles translúcidos sobre un fondo de color. Usa Diseño compacto si quieres reducir el espacio entre controles.',
+      'Al marcar una tarea verás la experiencia que ganas. Al completar las tareas obligatorias de hoy, la llama se enciende y suma un día de racha. Activa Reducir movimiento en Interfaz si prefieres las pantallas y la llama sin animación. Allí también puedes elegir Efecto cristal y Diseño compacto.',
       'En Navegación puedes dejar visible solo el nombre de la sección actual. En Página al iniciar elige la sección que abrirá LifeQuest al arrancar.',
       'Pulsa Restablecer interfaz para volver a la apariencia inicial. Las tareas y las notas se conservan.',
     ],
@@ -192,7 +194,7 @@ const _guides = [
     'Perfil › Ajustes › Widgets',
     'pantalla inicio android notas pendientes racha privacidad títulos',
     [
-      'Pulsa + junto a Racha y progreso, Tareas pendientes o Notas. Confirma la colocación si Android lo pide.',
+      'Toca el nombre para ver el diseño con tus datos. Pulsa + junto a Racha, Tareas pendientes, Notas, Racha y pase o Resumen del día. Confirma la colocación si Android lo pide.',
       'Si el lanzador no admite este botón, mantén pulsado un hueco de la pantalla de inicio, elige Widgets y busca LifeQuest. Arrastra la opción que prefieras.',
       'En Privacidad puedes mostrar hasta tres títulos de tareas o notas. Los títulos se ocultan al principio. Las notas fijadas tienen prioridad.',
       'Toca el widget para abrir su sección. Si el resumen ya no está actualizado, abre la aplicación. Al cerrar sesión se oculta el contenido.',
@@ -216,7 +218,7 @@ const _guides = [
     'Perfil › Ajustes › Tus datos',
     'copia seguridad exportar importar portapapeles respaldo compartir progreso',
     [
-      'En el perfil local pulsa Copiar datos y pega el contenido completo del portapapeles en un archivo privado. Compartir progreso es un resumen y no sirve para restaurar.',
+      'Para pasar de la edición anterior a una cuenta nueva, pulsa Copiar datos en el perfil local. Entra en la cuenta vacía, abre Tus datos, elige Importar copia local y revisa el resumen antes de confirmar. La copia local se conserva. Para una copia de seguridad, pulsa Copiar datos y pega el contenido completo del portapapeles en un archivo privado. Compartir progreso es un resumen y no sirve para restaurar.',
       'La copia incluye tareas, progreso, texto, listas y dibujos. Guarda aparte los originales de fotos y audios. La foto de perfil, los amigos locales y los eventos locales tampoco se trasladan con esta copia.',
       'Antes de restaurar, guarda una copia de lo que ya tienes. Copia el texto del archivo, pulsa Restaurar desde el portapapeles y comprueba las cantidades antes de confirmar la sustitución.',
       'Para recuperar las citas de Google en otro móvil, sincroniza la misma cuenta en Android y vuelve a conectar sus calendarios.',
@@ -236,8 +238,28 @@ const _guides = [
   ),
 ];
 
+const guideActions = <String, String>{
+  'hoy': 'Ir a Hoy',
+  'tarea': 'Crear una tarea',
+  'habito': 'Crear un hábito',
+  'evento': 'Abrir Nuevo evento',
+  'agenda': 'Ir al calendario',
+  'notas': 'Ir a Notas',
+  'cuenta': 'Editar perfil',
+  'perfil': 'Ver el pase',
+  'amigos': 'Añadir amigo',
+  'ajustes': 'Ir a Ajustes',
+  'interfaz': 'Ir a Interfaz',
+  'avisos': 'Ir a Notificaciones',
+  'widgets': 'Ir a Widgets',
+  'compartir': 'Ver mi imagen',
+  'datos': 'Ir a Tus datos',
+  'ia': 'Abrir asistente',
+};
+
 class UserManual extends StatefulWidget {
-  const UserManual({super.key});
+  final bool Function(String)? available;
+  const UserManual({super.key, this.available});
   @override
   State<UserManual> createState() => _UserManualState();
 }
@@ -325,6 +347,21 @@ class _UserManualState extends State<UserManual> {
                           4,
                         ),
                         children: [
+                          if (widget.available != null &&
+                              widget.available!(g.image))
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 14),
+                              child: SizedBox(
+                                width: double.infinity,
+                                child: FilledButton.tonalIcon(
+                                  key: ValueKey('guide-${g.image}'),
+                                  onPressed: () =>
+                                      Navigator.pop(context, g.image),
+                                  icon: const Icon(Icons.arrow_forward_rounded),
+                                  label: Text(guideActions[g.image]!),
+                                ),
+                              ),
+                            ),
                           _Reference(g),
                           for (final (i, step) in g.steps.indexed)
                             Padding(

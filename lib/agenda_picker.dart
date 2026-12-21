@@ -1,3 +1,4 @@
+import 'motion.dart';
 import 'package:material_ui/material_ui.dart';
 import 'model.dart';
 import 'style.dart';
@@ -102,6 +103,112 @@ Future<int?> chooseAgendaYear(BuildContext context, int year) {
   );
 }
 
+/// A candidate year never reaches the calendar until a month is chosen.
+Future<DateTime?> chooseYearAndMonth(
+  BuildContext context,
+  DateTime selected,
+) async {
+  var firstYear = selected.year;
+  while (context.mounted) {
+    final y = await chooseAgendaYear(context, firstYear);
+    if (y == null || !context.mounted) return null;
+    final m = await showDialog<int>(
+      context: context,
+      builder: (c) {
+        final colors = Theme.of(c).colorScheme;
+        return Dialog(
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: 14,
+            vertical: 10,
+          ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 390),
+            child: SingleChildScrollView(
+              primary: false,
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      IconButton(
+                        tooltip: 'Volver al año',
+                        onPressed: () => Navigator.pop(c, 0),
+                        icon: const Icon(Icons.arrow_back_rounded),
+                      ),
+                      Expanded(
+                        child: Text(
+                          'Elige el mes de $y',
+                          style: Theme.of(c).textTheme.titleMedium,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  for (int row = 0; row < 4; row++)
+                    Row(
+                      children: [
+                        for (int i = row * 3 + 1; i <= row * 3 + 3; i++)
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.all(2),
+                              child: TextButton(
+                                key: ValueKey('month-$i'),
+                                onPressed: () => Navigator.pop(c, i),
+                                style: TextButton.styleFrom(
+                                  minimumSize: const Size(0, 48),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 4,
+                                  ),
+                                  backgroundColor: i == selected.month
+                                      ? colors.primaryContainer
+                                      : null,
+                                  foregroundColor: i == selected.month
+                                      ? colors.onPrimaryContainer
+                                      : null,
+                                ),
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    const [
+                                      'Enero',
+                                      'Febrero',
+                                      'Marzo',
+                                      'Abril',
+                                      'Mayo',
+                                      'Junio',
+                                      'Julio',
+                                      'Agosto',
+                                      'Septiembre',
+                                      'Octubre',
+                                      'Noviembre',
+                                      'Diciembre',
+                                    ][i - 1],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  TextButton(
+                    onPressed: () => Navigator.pop(c),
+                    child: const Text('Cancelar'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+    if (m == null) return null;
+    if (m > 0) return calendarMove(selected, y, m);
+    firstYear = y;
+  }
+  return null;
+}
+
 class AgendaPicker extends StatelessWidget {
   final DateTime selected;
   final ValueChanged<DateTime> onDay;
@@ -156,11 +263,16 @@ class AgendaPicker extends StatelessWidget {
             customBorder: const CircleBorder(),
             onTap: () => onDay(d),
             child: ExcludeSemantics(
-              child: Container(
+              child: AnimatedContainer(
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 170),
                 alignment: Alignment.center,
                 height: MediaQuery.sizeOf(context).height < 460 ? 38 : 44,
                 decoration: BoxDecoration(
-                  color: active ? scheme.primary : null,
+                  color: active
+                      ? scheme.primary
+                      : scheme.primary.withValues(alpha: 0),
                   shape: BoxShape.circle,
                   border: !active && k == today
                       ? Border.all(color: scheme.primary, width: 1.6)
@@ -227,9 +339,11 @@ class AgendaPicker extends StatelessWidget {
                   child: TextButton(
                     key: const ValueKey('change-year'),
                     onPressed: () async {
-                      final choice = await chooseAgendaYear(context, y);
-                      if (context.mounted && choice != null)
-                        onDay(calendarMove(selected, choice, m));
+                      final choice = await chooseYearAndMonth(
+                        context,
+                        selected,
+                      );
+                      if (context.mounted && choice != null) onDay(choice);
                     },
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
@@ -280,13 +394,21 @@ class AgendaPicker extends StatelessWidget {
                 ],
               ),
             ),
-            for (int row = 0; row * 7 < start + days; row++)
-              Row(
+            MonthMotion(
+              month: y * 12 + m,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  for (int col = 0; col < 7; col++)
-                    cell(row * 7 + col - start + 1),
+                  for (int row = 0; row * 7 < start + days; row++)
+                    Row(
+                      children: [
+                        for (int col = 0; col < 7; col++)
+                          cell(row * 7 + col - start + 1),
+                      ],
+                    ),
                 ],
               ),
+            ),
             if (eventDays.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 6),

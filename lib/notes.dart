@@ -1,3 +1,4 @@
+import 'motion.dart';
 import 'dart:async';
 import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
@@ -103,7 +104,11 @@ class NotesBoard extends StatelessWidget {
         ? 1
         : 0;
     final color = _noteColors(context)[type];
-    return Container(
+    return AnimatedContainer(
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
       margin: const EdgeInsets.only(bottom: 12),
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
@@ -134,10 +139,15 @@ class NotesBoard extends StatelessWidget {
                         m.pinned = !m.pinned;
                         update(index, m);
                       },
-                      icon: Icon(
-                        m.pinned ? Icons.push_pin : Icons.push_pin_outlined,
-                        color: m.pinned ? context.lq.gold : context.lq.subtle,
-                        size: 18,
+                      icon: Pulse(
+                        value: m.pinned,
+                        highlight: m.pinned,
+                        burst: true,
+                        child: Icon(
+                          m.pinned ? Icons.push_pin : Icons.push_pin_outlined,
+                          color: m.pinned ? context.lq.gold : context.lq.subtle,
+                          size: 18,
+                        ),
                       ),
                     ),
                     IconButton(
@@ -668,16 +678,21 @@ class _EditorState extends State<MemoPage> with WidgetsBindingObserver {
       key: ObjectKey(line),
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        Checkbox(
+        Pulse(
           value: line.done,
-          onChanged: (_) {
-            if (line.text.trim().isEmpty) return;
-            FocusScope.of(context).unfocus();
-            edit(() {
-              line.done = !line.done;
-              focused = null;
-            });
-          },
+          burst: line.done,
+          highlight: line.done,
+          child: Checkbox(
+            value: line.done,
+            onChanged: (_) {
+              if (line.text.trim().isEmpty) return;
+              FocusScope.of(context).unfocus();
+              edit(() {
+                line.done = !line.done;
+                focused = null;
+              });
+            },
+          ),
         ),
         Expanded(
           child: TextFormField(
@@ -734,9 +749,13 @@ class _EditorState extends State<MemoPage> with WidgetsBindingObserver {
             IconButton(
               tooltip: note.pinned ? 'Desfijar' : 'Fijar',
               onPressed: () => edit(() => note.pinned = !note.pinned),
-              icon: Icon(
-                note.pinned ? Icons.push_pin : Icons.push_pin_outlined,
-                color: note.pinned ? context.lq.gold : null,
+              icon: Pulse(
+                value: note.pinned,
+                burst: note.pinned,
+                child: Icon(
+                  note.pinned ? Icons.push_pin : Icons.push_pin_outlined,
+                  color: note.pinned ? context.lq.gold : null,
+                ),
               ),
             ),
             if (_failed)
