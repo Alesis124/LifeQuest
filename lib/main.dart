@@ -1,3 +1,5 @@
+import 'session.dart';
+import 'device_access.dart';
 import 'reward.dart';
 import 'motion.dart';
 import 'task_sync.dart';
@@ -42,23 +44,20 @@ export 'editor.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  var local = const bool.fromEnvironment('LOCAL_MODE');
+  const local = bool.fromEnvironment('LOCAL_MODE');
   try {
     if (!local) {
-      FirebaseOptions? options;
-      if (androidPhone) {
-        options = androidFirebase;
+      if (portableAuth) {
+        await LifeSession.desktop.restore();
       } else {
-        try {
-          options = DefaultFirebaseOptions.currentPlatform;
-        } on UnsupportedError {
-          local = true;
-        }
-      }
-      if (!local) {
-        final app = await Firebase.initializeApp(options: options);
-        if (androidPhone && app.options.projectId != androidFirebase.projectId)
+        final app = await Firebase.initializeApp(
+          options: androidPhone
+              ? androidFirebase
+              : DefaultFirebaseOptions.currentPlatform,
+        );
+        if (app.options.projectId != androidFirebase.projectId) {
           throw StateError('Proyecto de Firebase inesperado');
+        }
         try {
           await FirebaseAuth.instance.setLanguageCode('es');
         } catch (_) {}
@@ -126,7 +125,7 @@ class _LifeQuestState extends State<LifeQuest> {
   late bool guest =
       !widget.local &&
       (prefs.getBool('lq-guest') ?? false) &&
-      FirebaseAuth.instance.currentUser == null;
+      LifeSession.current == null;
   bool get local => widget.local || guest;
   Future<void> chooseLocal() async {
     if (await prefs.setBool('lq-guest', true)) {
@@ -1112,7 +1111,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
               if (mounted && tab == 1) eventDays.value = days;
             },
           )
-        else if (!local)
+        else if (!local && !portableAuth)
           GoogleAgenda(day: selected),
         const SizedBox(height: 8),
         QuestEntrance(key: ValueKey(dayKey(selected)), child: quests(selected)),
@@ -1614,7 +1613,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           widget.onExit?.call();
         }
       } else {
-        await FirebaseAuth.instance.signOut();
+        await LifeSession.signOut();
         if (androidPhone) {
           try {
             await googleClient().signOut();
@@ -1737,6 +1736,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(syncStatus, style: Theme.of(ctx).textTheme.titleMedium),
+              if (portableAuth && !LifeSession.desktop.persistent)
+                const Text(
+                  'El almacén seguro del sistema no está disponible. Tu sesión se cerrará al salir de la aplicación.',
+                ),
               const SizedBox(height: 8),
               Text(
                 '${g.quests.length} tareas · ${g.completions.length} registros · ${g.notes.length} notas',
@@ -1906,17 +1909,30 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                   'acceso bloqueo clave',
                   () => openPassword(ctx, local),
                 ),
-                OptionRow(
-                  'Tu cuenta',
-                  Icons.link_rounded,
-                  googleTitle,
-                  googleHint,
-                  'google calendar vincular conexión',
-                  () async {
-                    await connectGoogle(ctx);
-                    if (ctx.mounted) reload();
-                  },
-                ),
+                if (!local)
+                  OptionRow(
+                    'Tu cuenta',
+                    Icons.devices_rounded,
+                    'Acceso en otros dispositivos',
+                    'Usar la misma cuenta en móvil, tablet, ordenador y web',
+                    'google contraseña sincronización windows linux apple',
+                    () async {
+                      await push(const DeviceAccess());
+                      if (mounted) setState(() {});
+                    },
+                  ),
+                if (!portableAuth)
+                  OptionRow(
+                    'Tu cuenta',
+                    Icons.link_rounded,
+                    googleTitle,
+                    googleHint,
+                    'google calendar vincular conexión',
+                    () async {
+                      await connectGoogle(ctx);
+                      if (ctx.mounted) reload();
+                    },
+                  ),
               ],
               OptionRow(
                 'Personalización',

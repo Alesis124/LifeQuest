@@ -155,7 +155,7 @@ const _guides = [
     [
       'Pulsa el engranaje de la esquina superior derecha del perfil. En Editar perfil escribe tu nombre personal y un nombre de usuario para tus amigos. Para el usuario elige de 3 a 32 letras sin tildes, números o guiones bajos. Pulsa Guardar perfil.',
       'En Android puedes proteger la apertura con una contraseña si tienes un bloqueo de pantalla compatible. Si la olvidas, usa el bloqueo del dispositivo. Esta opción no cifra tus datos ni oculta avisos o widgets.',
-      'En la pantalla de inicio elige Iniciar sesión o Crear una cuenta. También puedes usar el perfil local y entrar en línea más tarde desde Ajustes. En una cuenta en línea, los cambios de correo o contraseña pueden requerir verificar tu identidad. Si entras con Google, gestiona la contraseña en Google.',
+      'En la pantalla de inicio elige Iniciar sesión o Crear una cuenta. También puedes usar el perfil local y entrar en línea más tarde desde Ajustes. En una cuenta en línea, los cambios de correo o contraseña pueden requerir verificar tu identidad. Si entras con Google, abre Acceso en otros dispositivos en Android o la web. Crea una contraseña de LifeQuest y confirma con Google. Usa el mismo correo y esta contraseña para entrar en Windows, Linux, macOS, iPhone o iPad.',
       'En el perfil local, Vincular con Google elige la cuenta preferida para Agenda. En una cuenta en línea puedes añadir Google como método de acceso, si está configurado.',
       'Si falla el acceso de Google en Android, abre ¿Problemas con Google? o Ver detalles de Google. Allí se muestra la huella de esta instalación. El administrador del proyecto puede comprobarla en Firebase.',
       'Pulsa Cerrar sesión y confirma. Para volver al perfil local desde la pantalla de acceso pulsa Usar solo este dispositivo e introduce la contraseña si la configuraste.',
@@ -218,6 +218,7 @@ const _guides = [
     'Perfil › Ajustes › Tus datos',
     'copia seguridad exportar importar portapapeles respaldo compartir progreso',
     [
+      'Con la misma cuenta, los cambios se envían tras editar y se comprueban al recuperar el foco y cada minuto. Para actualizar antes, pulsa Sincronizar ahora. No se mezclan las cuentas con el perfil local.',
       'Para pasar de la edición anterior a una cuenta nueva, pulsa Copiar datos en el perfil local. Entra en la cuenta vacía, abre Tus datos, elige Importar copia local y revisa el resumen antes de confirmar. La copia local se conserva. Para una copia de seguridad, pulsa Copiar datos y pega el contenido completo del portapapeles en un archivo privado. Compartir progreso es un resumen y no sirve para restaurar.',
       'La copia incluye tareas, progreso, texto, listas y dibujos. Guarda aparte los originales de fotos y audios. La foto de perfil, los amigos locales y los eventos locales tampoco se trasladan con esta copia.',
       'Antes de restaurar, guarda una copia de lo que ya tienes. Copia el texto del archivo, pulsa Restaurar desde el portapapeles y comprueba las cantidades antes de confirmar la sustitución.',

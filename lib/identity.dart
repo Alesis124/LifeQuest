@@ -1,3 +1,5 @@
+import 'session.dart';
+import 'device_access.dart';
 import 'dart:math';
 import 'google_access.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -29,7 +31,7 @@ Future<String> fallbackAlias(SharedPreferences prefs) async {
   SharedPreferences prefs,
 ) {
   if (!local) {
-    final user = FirebaseAuth.instance.currentUser;
+    final user = LifeSession.current;
     final value = user?.displayName?.trim() ?? '';
     return (
       name: value.isEmpty ? 'Mi perfil' : value,
@@ -196,9 +198,7 @@ class _AccountEditState extends State<AccountEdit> {
   bool busy = false;
   bool get passwordProvider =>
       widget.local ||
-      FirebaseAuth.instance.currentUser!.providerData.any(
-        (x) => x.providerId == 'password',
-      );
+      LifeSession.current?.providers.contains('password') == true;
   @override
   void initState() {
     super.initState();
@@ -259,9 +259,14 @@ class _AccountEditState extends State<AccountEdit> {
         ))
           throw StateError('storage');
       } else {
-        final user = FirebaseAuth.instance.currentUser!;
+        final user = LifeSession.current!;
         if (oldHandle != null && h != oldHandle) {
-          await api('/profile', method: 'PUT', body: {'name': h});
+          await api(
+            '/profile',
+            method: 'PUT',
+            body: {'name': h},
+            expectedUser: user.uid,
+          );
           oldHandle = h;
         }
         if (oldHandle != null)
@@ -399,7 +404,7 @@ class _AccountEditState extends State<AccountEdit> {
                   const ListTile(
                     title: Text('Inicio de sesión con Google'),
                     subtitle: Text(
-                      'Gestiona el correo y la contraseña en tu cuenta de Google.',
+                      'Para entrar en otros equipos, abre Ajustes › Acceso en otros dispositivos.',
                     ),
                   ),
                 if (widget.local)
@@ -471,15 +476,12 @@ class _CredentialFormState extends State<CredentialForm> {
         });
         if (ok != true) return fail('Revisa la contraseña actual.');
       } else {
-        final u = FirebaseAuth.instance.currentUser!;
-        await u.reauthenticateWithCredential(
-          EmailAuthProvider.credential(email: u.email!, password: current.text),
+        final u = LifeSession.current!;
+        await u.changePasswordOrEmail(
+          current.text,
+          widget.email ? next.text.trim() : next.text,
+          emailChange: widget.email,
         );
-        if (widget.email) {
-          await u.verifyBeforeUpdateEmail(next.text.trim());
-        } else {
-          await u.updatePassword(next.text);
-        }
       }
       if (mounted)
         Navigator.pop(
@@ -592,9 +594,7 @@ class _CredentialFormState extends State<CredentialForm> {
 
 bool googleLinked(bool local, SharedPreferences prefs) => local
     ? prefs.containsKey(localGoogleKey)
-    : FirebaseAuth.instance.currentUser!.providerData.any(
-        (x) => x.providerId == 'google.com',
-      );
+    : LifeSession.current?.providers.contains('google.com') == true;
 
 Future<String?> manageGoogle(
   BuildContext context,
@@ -643,6 +643,7 @@ Future<String?> manageGoogle(
         throw StateError('storage');
       return 'Cuenta preferida guardada. Elige sus calendarios en Agenda.';
     }
+    if (portableAuth) return 'Vincula Google desde Android o la web.';
     final u = FirebaseAuth.instance.currentUser!;
     if (googleLinked(false, prefs)) return 'Ya puedes entrar con Google.';
     if (kIsWeb) {
@@ -686,15 +687,10 @@ Future<String?> manageGoogle(
 }
 
 Future<void> openPassword(BuildContext context, bool local) async {
-  if (!local &&
-      !FirebaseAuth.instance.currentUser!.providerData.any(
-        (u) => u.providerId == 'password',
-      )) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Gestiona la contraseña en tu cuenta de Google.'),
-      ),
-    );
+  if (!local && LifeSession.current?.providers.contains('password') != true) {
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => const DeviceAccess()));
     return;
   }
   try {

@@ -1,3 +1,5 @@
+import 'session.dart';
+import 'device_access.dart';
 import 'api.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'avatar.dart';
@@ -17,7 +19,7 @@ const lifeQuestLogoSvg =
     '''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><path d="M32 3L58 17V46L32 61L6 46V17Z" fill="#9580ed" fill-opacity="0.13333" stroke="#9580ed" stroke-width="2"/><path d="M35 10L17 35H31L28 54L48 26H34Z" fill="#9580ed"/></svg>''';
 
 class AccountGate extends StatefulWidget {
-  final Widget Function(User) home;
+  final Widget Function(LifeUser) home;
   final VoidCallback? guest;
   final bool Function(String)? hasCache;
   const AccountGate({super.key, required this.home, this.guest, this.hasCache});
@@ -27,14 +29,29 @@ class AccountGate extends StatefulWidget {
 
 class _AccountGateState extends State<AccountGate> {
   // A theme update must not re-subscribe, drop the profile and restart sync.
-  late final Stream<User?> session = FirebaseAuth.instance.authStateChanges();
+  late final Stream<LifeUser?> session = LifeSession.changes();
+  String? _visibleUid;
+  void _updateAccount(String? next) {
+    final prior = _visibleUid;
+    _visibleUid = next;
+    if (prior == null || prior == next) return;
+    // A revoked refresh token can end the session while a note, profile
+    // or settings route is still covering the home screen.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _visibleUid != prior) {
+        Navigator.of(context).popUntil((route) => route.isFirst);
+      }
+    });
+  }
+
   @override
-  Widget build(BuildContext context) => StreamBuilder<User?>(
+  Widget build(BuildContext context) => StreamBuilder<LifeUser?>(
     stream: session,
     builder: (context, s) {
       if (s.connectionState == ConnectionState.waiting)
         return const Scaffold(body: Center(child: CircularProgressIndicator()));
       final u = s.data;
+      _updateAccount(u?.uid);
       return u == null
           ? LoginPage(guest: widget.guest)
           : KeyedSubtree(
@@ -61,8 +78,8 @@ String? usernameError(String name) {
 }
 
 class ProfileGate extends StatefulWidget {
-  final User user;
-  final Widget Function(User) home;
+  final LifeUser user;
+  final Widget Function(LifeUser) home;
   final bool allowCached;
   const ProfileGate({
     super.key,
@@ -120,7 +137,7 @@ class _ProfileGateState extends State<ProfileGate> {
                   ),
                   const SizedBox(height: 12),
                   TextButton(
-                    onPressed: () => FirebaseAuth.instance.signOut(),
+                    onPressed: () => LifeSession.signOut(),
                     child: const Text('Cerrar sesión'),
                   ),
                 ],
@@ -142,7 +159,7 @@ class _ProfileGateState extends State<ProfileGate> {
 }
 
 class WelcomeProfile extends StatefulWidget {
-  final User user;
+  final LifeUser user;
   final VoidCallback onDone;
   const WelcomeProfile({super.key, required this.user, required this.onDone});
   @override
@@ -185,7 +202,12 @@ class _WelcomeProfileState extends State<WelcomeProfile> {
         await widget.user.updateDisplayName(display.text.trim());
       }
       stage = 'PUT /profile';
-      await api('/profile', method: 'PUT', body: {'name': name});
+      await api(
+        '/profile',
+        method: 'PUT',
+        body: {'name': name},
+        expectedUser: widget.user.uid,
+      );
       if (mounted) widget.onDone();
     } catch (e) {
       debugPrint('LifeQuest onboarding failed at $stage: ${apiDiagnostic(e)}');
@@ -269,9 +291,7 @@ class _WelcomeProfileState extends State<WelcomeProfile> {
                 ),
                 const SizedBox(height: 12),
                 TextButton(
-                  onPressed: busy
-                      ? null
-                      : () => FirebaseAuth.instance.signOut(),
+                  onPressed: busy ? null : () => LifeSession.signOut(),
                   child: const Text('Cerrar sesión'),
                 ),
                 if (busy) const LinearProgressIndicator(),
@@ -330,9 +350,7 @@ class _LoginPageState extends State<LoginPage> {
   Future<void> google() async {
     if (kIsWeb) {
       await FirebaseAuth.instance.signInWithPopup(GoogleAuthProvider());
-    } else if (defaultTargetPlatform == TargetPlatform.android ||
-        defaultTargetPlatform == TargetPlatform.iOS ||
-        defaultTargetPlatform == TargetPlatform.macOS) {
+    } else if (androidPhone) {
       final credential = await googleCredential();
       if (credential == null || !mounted) return;
       await FirebaseAuth.instance.signInWithCredential(credential);
@@ -360,6 +378,19 @@ class _LoginPageState extends State<LoginPage> {
     }
     FocusScope.of(context).unfocus();
     await run(() async {
+      if (portableAuth) {
+        if (reset) {
+          await LifeSession.desktop.send('PASSWORD_RESET', {'email': address});
+          if (mounted)
+            setState(
+              () => error =
+                  'Si hay una cuenta disponible, recibirás un enlace de recuperación.',
+            );
+        } else {
+          await LifeSession.desktop.login(address, secret, register: register);
+        }
+        return;
+      }
       final auth = FirebaseAuth.instance;
       if (reset) {
         await auth.sendPasswordResetEmail(email: address);
@@ -525,13 +556,22 @@ class _LoginPageState extends State<LoginPage> {
                         ),
                       ),
                       const SizedBox(height: 12),
-                      OutlinedButton.icon(
-                        onPressed: busy
-                            ? null
-                            : () => run(google, withGoogle: true),
-                        icon: const Icon(Icons.account_circle_outlined),
-                        label: const Text('Continuar con Google'),
-                      ),
+                      if (portableAuth)
+                        OutlinedButton.icon(
+                          onPressed: busy
+                              ? null
+                              : () => showAccessHelp(context),
+                          icon: const Icon(Icons.devices_rounded),
+                          label: const Text('Ya entro con Google'),
+                        )
+                      else
+                        OutlinedButton.icon(
+                          onPressed: busy
+                              ? null
+                              : () => run(google, withGoogle: true),
+                          icon: const Icon(Icons.account_circle_outlined),
+                          label: const Text('Continuar con Google'),
+                        ),
                       if (androidPhone && issue?.configuration == true)
                         TextButton.icon(
                           onPressed: busy
@@ -563,7 +603,7 @@ class _LoginPageState extends State<LoginPage> {
                           label: const Text('Usar solo este dispositivo'),
                         ),
                         Text(
-                          'El perfil local se guarda en este móvil y se mantiene separado de tu cuenta.',
+                          'El perfil local se guarda en este dispositivo y se mantiene separado de tu cuenta.',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 13,
@@ -617,6 +657,10 @@ String loginError(Object e) {
         'Comprueba tu conexión y vuelve a intentarlo.',
       'operation-not-allowed' =>
         'Ese método de acceso no está habilitado en Firebase.',
+      'app-not-authorized' =>
+        'El proyecto de Firebase no permite este cliente. Revisa la clave pública de autenticación.',
+      'multi-factor-auth-required' =>
+        'Esta cuenta requiere un segundo factor. Entra desde un cliente compatible.',
       'account-exists-with-different-credential' =>
         'Usa tu método habitual y vincula Google en Ajustes.',
       _ => 'No se pudo acceder a tu cuenta (${e.code}).',

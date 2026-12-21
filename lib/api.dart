@@ -1,3 +1,4 @@
+import 'session.dart';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -13,28 +14,47 @@ Future<dynamic> api(
   Object? body,
   String? expectedUser,
 }) async {
-  final user = FirebaseAuth.instance.currentUser;
-  if (user == null || expectedUser != null && expectedUser != user.uid)
+  final user = LifeSession.current;
+  if (user == null || expectedUser != null && expectedUser != user.uid) {
     throw Exception('Inicia sesión');
-  final token = await user.getIdToken();
-  if (token == null ||
-      token.isEmpty ||
-      FirebaseAuth.instance.currentUser?.uid != user.uid)
-    throw Exception('Inicia sesión');
-  final req = http.Request(method, Uri.parse('$apiBase$path'));
-  req.followRedirects = false;
-  req.headers.addAll({
-    'Authorization': 'Bearer $token',
-    'Content-Type': 'application/json',
-  });
-  if (body != null) req.bodyBytes = utf8.encode(jsonEncode(body));
-  final res = await http.Response.fromStream(
-    await req.send().timeout(const Duration(seconds: 15)),
-  ).timeout(const Duration(seconds: 15));
+  }
+  Future<http.Response> request(bool force) async {
+    final token = await user.token(force: force);
+    if (token == null ||
+        token.isEmpty ||
+        LifeSession.current?.uid != user.uid) {
+      throw Exception('La sesión ha cambiado');
+    }
+    final target = Uri.parse('$apiBase$path');
+    if (!target.isScheme('https') &&
+        !(kDebugMode &&
+            target.isScheme('http') &&
+            const {'127.0.0.1', 'localhost', '::1'}.contains(target.host))) {
+      throw StateError('LifeQuest requiere una conexión HTTPS');
+    }
+    final req = http.Request(method, target)..followRedirects = false;
+    req.headers.addAll({
+      'Authorization': 'Bearer $token',
+      'Content-Type': 'application/json',
+    });
+    if (body != null) req.bodyBytes = utf8.encode(jsonEncode(body));
+    const timeout = Duration(seconds: 15);
+    final res = await http.Response.fromStream(
+      await req.send().timeout(timeout),
+    ).timeout(timeout);
+    if (LifeSession.current?.uid != user.uid)
+      throw Exception('La sesión ha cambiado');
+    return res;
+  }
+
+  var res = await request(false);
+  // A 401 from the authentication dependency occurs before a state write.
+  // Never replay requests on network errors, conflicts or other statuses.
+  if (res.statusCode == 401) res = await request(true);
   debugPrint(
     'LifeQuest API $method ${Uri.parse(path).path}: HTTP ${res.statusCode}',
   );
-  if (FirebaseAuth.instance.currentUser?.uid != user.uid)
+  if (LifeSession.current?.uid != user.uid)
     throw Exception('La sesión ha cambiado');
   if (res.statusCode >= 300)
     throw Exception('Servidor ${res.statusCode}: ${res.body}');

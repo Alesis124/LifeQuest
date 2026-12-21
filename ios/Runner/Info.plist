@@ -66,5 +66,9 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>LifeQuest usa la cámara cuando eliges hacer una foto para tu perfil.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>LifeQuest usa la imagen que elijas para tu perfil.</string>
 </dict>
 </plist>
