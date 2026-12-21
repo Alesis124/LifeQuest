@@ -50,7 +50,7 @@ Future<bool> authorizePhoto(
             'Android te permitirá elegir una imagen. LifeQuest solo recibirá esa foto. ' +
                 (avatar
                     ? (online
-                          ? 'Se enviará a tu perfil en línea.'
+                          ? 'Se enviará el recorte a tu perfil. La copia para editar se queda en este dispositivo.'
                           : 'Se guardará en tu perfil del teléfono.')
                     : 'Se adjuntará a esta nota.'),
           ),

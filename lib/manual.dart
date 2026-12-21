@@ -112,7 +112,10 @@ const _guides = [
     [
       'En Cambiar foto elige la cámara o una imagen de tu galería. En Android se solicita acceso a la cámara cuando vas a usarla.',
       'Al abrir la galería confirma el aviso y elige una foto en el selector del sistema. Solo se necesita la imagen que selecciones. Si cancelas, conservas tu foto.',
-      'Al elegir la imagen puedes ampliar, girar y ajustar el recorte. Para cambiar el borde, abre Ajustes › Marco de la foto. Elige un color, Del tema o Sin marco. La foto original se conserva.',
+      'Arrastra la imagen para encuadrar, amplía con dos dedos o la barra y usa Girar si lo necesitas. Pulsa Usar esta foto.',
+      'Toca tu foto en Perfil o entra en Ajustes › Editar perfil › Editar foto de perfil. Se recupera el encuadre de la última edición en este dispositivo. Restablecer centra la imagen completa. Cancelar mantiene el recorte anterior.',
+      'Tu cuenta sincroniza el recorte visible. Si en este dispositivo solo queda el recorte, pulsa Elegir original una vez. Al eliminar la foto también se borra la copia de edición de este dispositivo.',
+      'Para cambiar el borde, abre Ajustes › Marco de la foto. Elige un color, Del tema o Sin marco.',
       'Para crear una nota de audio permite el uso del micrófono y detén la grabación cuando termines.',
       'Si rechazaste un permiso y ya no aparece el aviso, revisa Ajustes de Android › Aplicaciones › LifeQuest › Permisos.',
     ],

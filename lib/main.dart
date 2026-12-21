@@ -1471,6 +1471,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       children: [
         ProfileSummary(
           key: ValueKey(profileVersion),
+          editPhoto: true,
           name: who.name,
           bio: storedBio(widget.prefs, uid: local ? null : widget.uid),
           handle: who.handle,

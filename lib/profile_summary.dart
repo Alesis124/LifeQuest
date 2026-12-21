@@ -16,6 +16,7 @@ class ProfileSummary extends StatelessWidget {
   final int streak, completed;
   final bool lit;
   final VoidCallback onPass;
+  final bool editPhoto;
   const ProfileSummary({
     super.key,
     required this.name,
@@ -30,6 +31,7 @@ class ProfileSummary extends StatelessWidget {
     this.lit = true,
     required this.completed,
     required this.onPass,
+    this.editPhoto = false,
   });
   @override
   Widget build(BuildContext context) {
@@ -120,6 +122,7 @@ class ProfileSummary extends StatelessWidget {
                 children: [
                   ProfilePhoto(
                     localStore: localStore,
+                    quickEdit: editPhoto,
                     radius: 34,
                     frameColor: frame,
                   ),

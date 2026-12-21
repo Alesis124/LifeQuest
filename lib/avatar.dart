@@ -1,20 +1,30 @@
 import 'dart:convert';
 import 'dart:math' as math;
+
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:image/image.dart' as img;
+
 import 'api.dart';
+import 'session.dart';
+import 'avatar_edit.dart';
+export 'avatar_edit.dart'
+    show PreparedAvatar, AvatarFraming, AvatarEdit, AvatarArchive;
 import 'photo_colors.dart';
 import 'phone.dart';
+
 import 'package:shared_preferences/shared_preferences.dart';
+
+enum _PhotoAction { pick, edit, remove }
 
 class ProfilePhoto extends StatefulWidget {
   final double radius;
   final String? name;
   final bool editable;
+  final bool quickEdit;
   final SharedPreferences? localStore;
   final Color? frameColor;
   const ProfilePhoto({
@@ -22,6 +32,7 @@ class ProfilePhoto extends StatefulWidget {
     this.radius = 44,
     this.name,
     this.editable = false,
+    this.quickEdit = false,
     this.localStore,
     this.frameColor,
   });
@@ -71,8 +82,8 @@ class _ProfilePhotoState extends State<ProfilePhoto> {
               const SizedBox(height: 8),
               Text(
                 widget.localStore != null
-                    ? 'La foto se guarda en este dispositivo. Elige una foto de perfil.'
-                    : 'Elige una foto. Solo se subirá la imagen seleccionada.',
+                    ? 'La foto y el encuadre se guardan en este dispositivo.'
+                    : 'Solo se sube el recorte. La copia para editar se guarda en este dispositivo.',
               ),
               const SizedBox(height: 12),
               if (cameraAvailable)
@@ -109,71 +120,201 @@ class _ProfilePhotoState extends State<ProfilePhoto> {
       )?.showSnackBar(SnackBar(content: Text(text)));
   }
 
-  Future<void> change(bool remove) async {
+  Future<AvatarEdit?> _pick() async {
+    final source = await chooseSource();
+    if (source == null || !mounted) return null;
+    final allowed = await authorizePhoto(
+      context,
+      source,
+      avatar: true,
+      online: widget.localStore == null,
+    );
+    if (!allowed || !mounted) return null;
+    final file = await ImagePicker().pickImage(
+      source: source,
+      maxWidth: 2048,
+      maxHeight: 2048,
+      imageQuality: 90,
+      requestFullMetadata: false,
+    );
+    if (file == null || !mounted) return null;
+    if (await file.length() > 12000000) {
+      notify('La foto supera los 12 MB. Elige otra imagen.');
+      return null;
+    }
+    return AvatarEdit(
+      await compute(prepareAvatarImage, await file.readAsBytes()),
+    );
+  }
+
+  Future<bool> _confirmRemoval() async =>
+      (await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('¿Eliminar la foto de perfil?'),
+          content: const Text(
+            'También se borrará la copia para editar en este dispositivo. La foto de tu galería se conserva.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Eliminar'),
+            ),
+          ],
+        ),
+      )) ==
+      true;
+
+  Future<AvatarEdit> _restore(AvatarArchive archive, Map current) async {
+    final published = current['avatar_base64'] as String;
+    try {
+      final saved = await archive.load(
+        published,
+        updated: current['updated_at'] as String?,
+      );
+      if (saved != null) return saved;
+    } catch (e) {
+      debugPrint('LifeQuest photo archive: ${e.runtimeType}');
+    }
+    // Old versions and other devices only supply the published square.
+    final previous = await compute(prepareAvatarImage, base64Decode(published));
+    return AvatarEdit(previous, fromCrop: true);
+  }
+
+  Future<void> change(_PhotoAction action) async {
+    if (busy || widget.name != null) return;
+    final store = widget.localStore;
+    final uid = store == null ? LifeSession.current?.uid : null;
+    if (store == null && uid == null) {
+      notify('Vuelve a iniciar sesión para editar la foto.');
+      return;
+    }
+    final archive = AvatarArchive.forProfile(uid);
+    bool active() =>
+        mounted &&
+        widget.localStore == store &&
+        widget.name == null &&
+        (store != null || LifeSession.current?.uid == uid);
     setState(() => busy = true);
     try {
+      AvatarEdit? pending;
       String? value;
-      if (!remove) {
-        final source = await chooseSource();
-        if (source == null || !mounted) return;
-        if (!await authorizePhoto(
-              context,
-              source,
-              avatar: true,
-              online: widget.localStore == null,
-            ) ||
-            !mounted)
-          return;
-        final file = await ImagePicker().pickImage(
-          source: source,
-          maxWidth: 2048,
-          maxHeight: 2048,
-          imageQuality: 90,
-          requestFullMetadata: false,
-        );
-        if (file == null) return;
-        if (await file.length() > 12000000)
-          throw Exception('Imagen demasiado grande');
-        final rawBytes = await file.readAsBytes();
-        final prepared = await compute(prepareAvatarImage, rawBytes);
-        if (!mounted) return;
-        final cropped = await Navigator.of(context).push<String?>(
-          MaterialPageRoute(
-            fullscreenDialog: true,
-            builder: (_) => AvatarCropPage(prepared: prepared),
-          ),
-        );
-        if (cropped == null || !mounted) return;
-        value = cropped;
+      if (action == _PhotoAction.remove) {
+        if (!await _confirmRemoval() || !active()) return;
+      } else {
+        AvatarEdit? candidate;
+        if (action == _PhotoAction.edit) {
+          final current = await photo as Map;
+          if (!active()) return;
+          candidate = await _restore(archive, current);
+        } else {
+          candidate = await _pick();
+        }
+        while (candidate != null && active()) {
+          final selected = candidate;
+          var framing = selected.framing;
+          var replace = false;
+          value = await Navigator.of(context).push<String?>(
+            MaterialPageRoute(
+              fullscreenDialog: true,
+              builder: (_) => AvatarCropPage(
+                prepared: selected.image,
+                initial: selected.framing,
+                editing: action == _PhotoAction.edit,
+                limited: selected.fromCrop,
+                onReplace: () => replace = true,
+                onConfirmed: (view) => framing = view,
+              ),
+            ),
+          );
+          if (!active()) return;
+          if (replace) {
+            action = _PhotoAction.pick;
+            candidate = await _pick();
+            continue;
+          }
+          if (value == null) return;
+          if (action == _PhotoAction.edit &&
+              framing.turns == selected.framing.turns &&
+              framing.scale == selected.framing.scale &&
+              framing.offset == selected.framing.offset)
+            return;
+          pending = AvatarEdit(
+            selected.image,
+            framing: framing,
+            fromCrop: selected.fromCrop,
+          );
+          break;
+        }
+        if (pending == null || value == null) return;
       }
-      if (!mounted) return;
-      final store = widget.localStore;
+      if (!active()) return;
+
+      // Preserve the last confirmed edit if the picker is cancelled, the
+      // account changes or the API refuses to publish the new crop.
       if (store == null) {
-        await api('/avatar', method: 'PUT', body: {'avatar_base64': value});
+        await api(
+          '/avatar',
+          method: 'PUT',
+          body: {'avatar_base64': value},
+          expectedUser: uid,
+        );
       } else {
         final ok = value == null
             ? await store.remove(localKey)
             : await store.setString(localKey, value);
         if (!ok) throw StateError('Storage');
       }
-      if (mounted) {
-        final updated = fetch();
-        setState(() {
-          photo = updated;
-        });
-        notify(remove ? 'Foto eliminada' : 'Foto de perfil guardada');
+
+      Map updated = {'avatar_base64': value};
+      String? warning;
+      try {
+        if (pending == null) {
+          await archive.clear();
+        } else {
+          if (store == null) {
+            updated = await api('/avatar', expectedUser: uid) as Map;
+          }
+          final published = updated['avatar_base64'];
+          if (published is! String || published.isEmpty)
+            throw StateError('Photo unavailable');
+          await archive.save(
+            pending,
+            published,
+            updated: updated['updated_at'] as String?,
+          );
+        }
+      } catch (e) {
+        debugPrint('LifeQuest photo storage: ${e.runtimeType}');
+        warning = pending == null
+            ? 'Foto eliminada del perfil. No se pudo borrar la copia de este dispositivo.'
+            : 'Foto guardada. No se pudo guardar la copia para volver a editarla en este dispositivo.';
+      }
+      if (active()) {
+        setState(() => photo = Future.value(updated));
+        notify(
+          warning ??
+              (value == null ? 'Foto eliminada' : 'Foto de perfil guardada'),
+        );
       }
     } on PlatformException catch (e) {
-      debugPrint('LifeQuest photo picker: ${e.code}');
       notify(
         e.code.contains('access') || e.code.contains('permission')
             ? 'No se ha autorizado el acceso. Revisa los permisos en Ajustes.'
             : 'No se pudo abrir la cámara o el selector de fotos.',
       );
-    } catch (e, stack) {
-      debugPrint('LifeQuest avatar: ${e.runtimeType}');
-      debugPrintStack(stackTrace: stack);
-      notify(apiErrorMessage(e));
+    } on FormatException {
+      notify('No se pudo leer la imagen. Prueba a elegir otra foto.');
+    } catch (e) {
+      notify(
+        isConnectionError(e)
+            ? 'No se pudo confirmar la foto. Comprueba tu conexión y vuelve a abrir el perfil.'
+            : apiErrorMessage(e),
+      );
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -200,20 +341,81 @@ class _ProfilePhotoState extends State<ProfilePhoto> {
             ? Icon(Icons.person_outline, size: widget.radius)
             : null,
       );
-      if (!widget.editable)
-        return Container(
+      final canEdit =
+          widget.name == null &&
+          !busy &&
+          s.connectionState == ConnectionState.done;
+      final hasPhoto = value is String && value.isNotEmpty;
+      if (!widget.editable) {
+        final framed = Container(
           padding: const EdgeInsets.all(3),
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             border: Border.all(
               width: 2.5,
               color:
-                  widget.frameColor ?? shared ??
+                  widget.frameColor ??
+                  shared ??
                   Theme.of(context).colorScheme.outlineVariant,
             ),
           ),
           child: avatar,
         );
+        if (!widget.quickEdit || widget.name != null) return framed;
+        final cs = Theme.of(context).colorScheme;
+        final label = s.hasError
+            ? 'Recargar foto'
+            : hasPhoto
+            ? 'Editar foto de perfil'
+            : 'Cambiar foto';
+        return Tooltip(
+          message: label,
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: !canEdit
+                ? null
+                : () {
+                    if (s.hasError) {
+                      setState(() => photo = fetch());
+                      return;
+                    }
+                    change(hasPhoto ? _PhotoAction.edit : _PhotoAction.pick);
+                  },
+            child: Stack(
+              children: [
+                framed,
+                Positioned(
+                  right: 0,
+                  bottom: 0,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: cs.primary,
+                      border: Border.all(color: cs.surface, width: 2),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(6),
+                      child: busy
+                          ? SizedBox.square(
+                              dimension: 14,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: cs.onPrimary,
+                              ),
+                            )
+                          : Icon(
+                              s.hasError ? Icons.refresh : Icons.edit_outlined,
+                              color: cs.onPrimary,
+                              size: 14,
+                            ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      }
       return Column(
         children: [
           Container(
@@ -242,18 +444,26 @@ class _ProfilePhotoState extends State<ProfilePhoto> {
               icon: const Icon(Icons.refresh),
               label: const Text('Recargar foto'),
             ),
+          if (hasPhoto)
+            FilledButton.tonalIcon(
+              onPressed: canEdit && !s.hasError
+                  ? () => change(_PhotoAction.edit)
+                  : null,
+              icon: const Icon(Icons.crop_rotate_outlined),
+              label: const Text('Editar foto de perfil'),
+            ),
           Wrap(
             spacing: 12,
             runSpacing: 8,
             alignment: WrapAlignment.center,
             children: [
               TextButton(
-                onPressed: busy ? null : () => change(false),
+                onPressed: busy ? null : () => change(_PhotoAction.pick),
                 child: const Text('Cambiar foto'),
               ),
-              if (value != null)
+              if (hasPhoto)
                 TextButton(
-                  onPressed: busy ? null : () => change(true),
+                  onPressed: busy ? null : () => change(_PhotoAction.remove),
                   child: const Text('Eliminar foto'),
                 ),
             ],
@@ -262,17 +472,6 @@ class _ProfilePhotoState extends State<ProfilePhoto> {
       );
     },
   );
-}
-
-class PreparedAvatar {
-  final Uint8List bytes;
-  final int width;
-  final int height;
-  const PreparedAvatar({
-    required this.bytes,
-    required this.width,
-    required this.height,
-  });
 }
 
 class AvatarCropRequest {
@@ -292,8 +491,19 @@ class AvatarCropRequest {
 
 PreparedAvatar prepareAvatarImage(Uint8List rawBytes) {
   final decoded = img.decodeImage(rawBytes, frame: 0);
-  if (decoded == null) throw Exception('Imagen no admitida');
-  final baked = img.bakeOrientation(decoded);
+  if (decoded == null) throw const FormatException('Imagen no admitida');
+  if (decoded.width * decoded.height > 16000000)
+    throw const FormatException('Foto demasiado grande');
+  var baked = img.bakeOrientation(decoded);
+  baked.exif = img.ExifData();
+  if (math.max(baked.width, baked.height) > 2048) {
+    baked = img.copyResize(
+      baked,
+      width: baked.width >= baked.height ? 2048 : null,
+      height: baked.width < baked.height ? 2048 : null,
+      interpolation: img.Interpolation.average,
+    );
+  }
   final jpg = Uint8List.fromList(img.encodeJpg(baked, quality: 92));
   return PreparedAvatar(bytes: jpg, width: baked.width, height: baked.height);
 }
@@ -315,7 +525,7 @@ Rect computeAvatarCropRect({
 
 String cropAvatarBytes(AvatarCropRequest req) {
   var decoded = img.decodeImage(req.bytes, frame: 0);
-  if (decoded == null) throw Exception('Imagen no admitida');
+  if (decoded == null) throw const FormatException('Imagen no admitida');
   final turns = req.quarterTurns % 4;
   if (turns != 0) {
     decoded = img.copyRotate(decoded, angle: turns * 90);
@@ -340,112 +550,96 @@ String cropAvatarBytes(AvatarCropRequest req) {
 
 class AvatarCropPage extends StatefulWidget {
   final PreparedAvatar prepared;
-  const AvatarCropPage({super.key, required this.prepared});
+  final AvatarFraming initial;
+  final ValueChanged<AvatarFraming>? onConfirmed;
+  final bool editing, limited;
+  final VoidCallback? onReplace;
+  const AvatarCropPage({
+    super.key,
+    required this.prepared,
+    this.initial = const AvatarFraming(),
+    this.onConfirmed,
+    this.onReplace,
+    this.editing = false,
+    this.limited = false,
+  });
 
   @override
   State<AvatarCropPage> createState() => _AvatarCropPageState();
 }
 
 class _AvatarCropPageState extends State<AvatarCropPage> {
-  static const double _maxScale = 4.0;
-
-  double _scale = 1.0;
-  double _startScale = 1.0;
-  Offset _offset = Offset.zero;
-  int _quarterTurns = 0;
+  late final ValueNotifier<AvatarFraming> _frame;
+  late final Widget _image;
+  double _startScale = 1;
   bool _saving = false;
+  Offset _tap = Offset.zero;
 
-  Offset? _lastFocalPoint;
-  double _lastCropSize = 280.0;
-  Size _lastViewportSize = const Size(360, 360);
-
-  int get _imageWidth =>
-      _quarterTurns.isOdd ? widget.prepared.height : widget.prepared.width;
-  int get _imageHeight =>
-      _quarterTurns.isOdd ? widget.prepared.width : widget.prepared.height;
-
-  bool get _modified =>
-      _scale > 1.001 || _offset != Offset.zero || _quarterTurns != 0;
-
-  Offset _clampOffset(Offset candidate, double scale, double cropSize) {
-    final baseScale = math.max(
-      cropSize / _imageWidth,
-      cropSize / _imageHeight,
-    );
-    final totalScale = baseScale * scale;
-    final displayW = _imageWidth * totalScale;
-    final displayH = _imageHeight * totalScale;
-    final maxDx = math.max(0.0, (displayW - cropSize) / 2.0);
-    final maxDy = math.max(0.0, (displayH - cropSize) / 2.0);
-    return Offset(
-      candidate.dx.clamp(-maxDx, maxDx),
-      candidate.dy.clamp(-maxDy, maxDy),
+  @override
+  void initState() {
+    super.initState();
+    _frame = ValueNotifier(widget.initial.bounded(widget.prepared));
+    _image = Image.memory(
+      widget.prepared.bytes,
+      fit: BoxFit.fill,
+      filterQuality: FilterQuality.low,
+      gaplessPlayback: true,
+      excludeFromSemantics: true,
     );
   }
 
-  void _setScaleAroundCenter(double nextScale) {
-    final clampedScale = nextScale.clamp(1.0, _maxScale);
-    final ratio = clampedScale / _scale;
-    setState(() {
-      _offset = _clampOffset(_offset * ratio, clampedScale, _lastCropSize);
-      _scale = clampedScale;
-    });
+  @override
+  void dispose() {
+    _frame.dispose();
+    super.dispose();
   }
 
-  void _rotate90() {
-    setState(() {
-      _quarterTurns = (_quarterTurns + 1) % 4;
-      _offset = _clampOffset(
-        Offset(-_offset.dy, _offset.dx),
-        _scale,
-        _lastCropSize,
-      );
-    });
-  }
-
-  void _reset() {
-    setState(() {
-      _scale = 1.0;
-      _offset = Offset.zero;
-      _quarterTurns = 0;
-    });
-  }
-
-  void _toggleDoubleTapZoom() {
-    if (_scale > 1.05) {
-      setState(() {
-        _scale = 1.0;
-        _offset = Offset.zero;
-      });
-    } else {
-      _setScaleAroundCenter(2.0);
+  void _update(AvatarFraming next) {
+    final last = _frame.value;
+    if (_saving ||
+        last.scale == next.scale &&
+            last.offset == next.offset &&
+            last.turns == next.turns)
+      return;
+    _frame.value = next;
+    // The image listens to _frame at paint time. Only update the widgets
+    // when the zoom control or visibility of Reset has actually changed.
+    if (last.scale != next.scale || last.modified != next.modified) {
+      setState(() {});
     }
+  }
+
+  void _zoom(double value, [Offset focal = Offset.zero]) {
+    _update(_frame.value.move(widget.prepared, zoom: value, focal: focal));
   }
 
   Future<void> _confirm() async {
     if (_saving) return;
+    final view = _frame.value;
+    final src = widget.prepared;
     setState(() => _saving = true);
     try {
-      final clamped = _clampOffset(_offset, _scale, _lastCropSize);
       final rect = computeAvatarCropRect(
-        imageWidth: _imageWidth,
-        imageHeight: _imageHeight,
-        cropSize: _lastCropSize,
-        scale: _scale,
-        offset: clamped,
+        imageWidth: view.turns.isOdd ? src.height : src.width,
+        imageHeight: view.turns.isOdd ? src.width : src.height,
+        cropSize: 1,
+        scale: view.scale,
+        offset: view.offset,
       );
       final encoded = await compute(
         cropAvatarBytes,
         AvatarCropRequest(
-          bytes: widget.prepared.bytes,
-          quarterTurns: _quarterTurns,
+          bytes: src.bytes,
+          quarterTurns: view.turns,
           left: rect.left,
           top: rect.top,
           side: rect.width,
         ),
       );
-      if (mounted) Navigator.of(context).pop(encoded);
-    } catch (e) {
+      if (!mounted) return;
+      widget.onConfirmed?.call(view);
+      Navigator.of(context).pop(encoded);
+    } catch (_) {
       if (!mounted) return;
       setState(() => _saving = false);
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(
@@ -454,225 +648,268 @@ class _AvatarCropPageState extends State<AvatarCropPage> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return Scaffold(
-      backgroundColor: const Color(0xff0b0d12),
-      appBar: AppBar(
-        backgroundColor: const Color(0xff13151a),
-        foregroundColor: Colors.white,
-        leading: IconButton(
-          tooltip: 'Cancelar',
-          onPressed: _saving ? null : () => Navigator.of(context).pop(),
-          icon: const Icon(Icons.close),
-        ),
-        title: const Text('Ajustar foto'),
-        actions: [
-          if (_modified)
-            TextButton(
-              onPressed: _saving ? null : _reset,
-              child: const Text('Restablecer'),
-            ),
-        ],
-      ),
-      body: Column(
-        children: [
-          Expanded(
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final viewport = Size(
-                  constraints.maxWidth,
-                  constraints.maxHeight,
-                );
-                final cropSize = (math.min(viewport.width, viewport.height) * 0.82)
-                    .clamp(120.0, 380.0);
-                _lastCropSize = cropSize;
-                _lastViewportSize = viewport;
-
-                final baseScale = math.max(
-                  cropSize / _imageWidth,
-                  cropSize / _imageHeight,
-                );
-                final totalScale = baseScale * _scale;
-                final displayW = _imageWidth * totalScale;
-                final displayH = _imageHeight * totalScale;
-                final clampedOffset = _clampOffset(_offset, _scale, cropSize);
-                final cropCenter = Offset(
-                  viewport.width / 2.0,
-                  viewport.height / 2.0,
-                );
-
-                return Listener(
-                  onPointerSignal: (event) {
-                    if (event is PointerScrollEvent && !_saving) {
-                      final delta = -event.scrollDelta.dy * 0.002;
-                      if (delta != 0) {
-                        _setScaleAroundCenter(_scale + delta);
-                      }
-                    }
-                  },
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onDoubleTap: _saving ? null : _toggleDoubleTapZoom,
-                    onScaleStart: _saving
-                        ? null
-                        : (details) {
-                            _startScale = _scale;
-                            _lastFocalPoint = details.localFocalPoint;
-                          },
-                    onScaleUpdate: _saving
-                        ? null
-                        : (details) {
-                            final prevFocal =
-                                _lastFocalPoint ?? details.localFocalPoint;
-                            final currFocal = details.localFocalPoint;
-                            _lastFocalPoint = currFocal;
-
-                            final nextScale = (_startScale * details.scale)
-                                .clamp(1.0, _maxScale);
-                            final prevP = prevFocal - cropCenter;
-                            final currP = currFocal - cropCenter;
-                            final k = nextScale / _scale;
-                            final nextOffset =
-                                currP - (prevP - clampedOffset) * k;
-
-                            setState(() {
-                              _scale = nextScale;
-                              _offset = _clampOffset(
-                                nextOffset,
-                                nextScale,
-                                cropSize,
-                              );
-                            });
-                          },
-                    onScaleEnd: (_) {
-                      _lastFocalPoint = null;
-                    },
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        ClipRect(
-                          child: Center(
-                            child: Transform.translate(
-                              offset: clampedOffset,
-                              child: OverflowBox(
-                                minWidth: displayW,
-                                maxWidth: displayW,
-                                minHeight: displayH,
-                                maxHeight: displayH,
-                                child: RotatedBox(
-                                  quarterTurns: _quarterTurns,
-                                  child: Image.memory(
-                                    widget.prepared.bytes,
-                                    fit: BoxFit.fill,
-                                    gaplessPlayback: true,
-                                    filterQuality: FilterQuality.medium,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                        IgnorePointer(
-                          child: CustomPaint(
-                            size: _lastViewportSize,
-                            painter: _AvatarMaskPainter(
-                              cropSize: cropSize,
-                              ringColor: cs.primary,
-                            ),
-                          ),
-                        ),
-                      ],
+  Widget _canvas(Color color) => LayoutBuilder(
+    builder: (context, constraints) {
+      final size = constraints.biggest;
+      if (size.isEmpty) return const SizedBox.shrink();
+      final diameter = math.min(size.shortestSide * .82, 380.0);
+      Offset relative(Offset p) => (p - size.center(Offset.zero)) / diameter;
+      return Listener(
+        onPointerSignal: (event) {
+          if (event is PointerScrollEvent && !_saving) {
+            _zoom(
+              _frame.value.scale * math.exp(-event.scrollDelta.dy * .002),
+              relative(event.localPosition),
+            );
+          }
+        },
+        child: MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            gestureSettings: const DeviceGestureSettings(touchSlop: 2),
+          ),
+          child: GestureDetector(
+            key: const ValueKey('avatar-viewport'),
+            behavior: HitTestBehavior.opaque,
+            dragStartBehavior: DragStartBehavior.down,
+            onDoubleTapDown: (d) => _tap = relative(d.localPosition),
+            onDoubleTap: () => _zoom(_frame.value.scale > 1.05 ? 1 : 2, _tap),
+            onScaleStart: (_) => _startScale = _frame.value.scale,
+            onScaleUpdate: (details) {
+              if (_saving || !details.scale.isFinite || details.scale <= 0)
+                return;
+              final next = _frame.value.move(
+                widget.prepared,
+                zoom: _startScale * details.scale,
+                focal: relative(details.localFocalPoint),
+                delta: details.focalPointDelta / diameter,
+              );
+              _update(next);
+            },
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Flow(
+                  delegate: _AvatarFlow(widget.prepared, _frame, diameter),
+                  children: [_image],
+                ),
+                IgnorePointer(
+                  child: RepaintBoundary(
+                    child: CustomPaint(
+                      painter: _AvatarMaskPainter(
+                        cropSize: diameter,
+                        ringColor: color,
+                      ),
                     ),
                   ),
-                );
-              },
+                ),
+              ],
             ),
           ),
-          Container(
-            color: const Color(0xff13151a),
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-            child: SafeArea(
-              top: false,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
+        ),
+      );
+    },
+  );
+
+  Widget _controls(BuildContext context) {
+    final scale = _frame.value.scale;
+    final canZoomIn = scale < AvatarFraming.maxScale;
+    final info = widget.limited
+        ? 'Solo queda el recorte en este dispositivo. Elige la original para recuperar los bordes.'
+        : 'Arrastra para encuadrar. Pellizca o usa la barra para ampliar.';
+    return ColoredBox(
+      color: const Color(0xff13151a),
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 14),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                info,
+                textAlign: TextAlign.center,
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: Colors.white70),
+              ),
+              if (widget.limited && widget.onReplace != null)
+                TextButton.icon(
+                  onPressed: _saving
+                      ? null
+                      : () {
+                          widget.onReplace!.call();
+                          Navigator.pop(context);
+                        },
+                  icon: const Icon(Icons.image_outlined),
+                  label: const Text('Elegir original'),
+                ),
+              const SizedBox(height: 6),
+              Row(
                 children: [
-                  Text(
-                    'Arrastra y haz zoom para encuadrar tu foto',
-                    style: Theme.of(
-                      context,
-                    ).textTheme.bodySmall?.copyWith(color: Colors.white70),
+                  IconButton(
+                    tooltip: 'Alejar',
+                    color: Colors.white70,
+                    onPressed: _saving || scale <= 1
+                        ? null
+                        : () => _zoom(scale - .35),
+                    icon: const Icon(Icons.zoom_out),
                   ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      IconButton(
-                        tooltip: 'Alejar',
-                        color: Colors.white70,
-                        onPressed: _saving || _scale <= 1.001
-                            ? null
-                            : () => _setScaleAroundCenter(_scale - 0.35),
-                        icon: const Icon(Icons.zoom_out),
-                      ),
-                      Expanded(
-                        child: Slider(
-                          value: _scale,
-                          min: 1.0,
-                          max: _maxScale,
-                          onChanged: _saving ? null : _setScaleAroundCenter,
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: 'Acercar',
-                        color: Colors.white70,
-                        onPressed: _saving || _scale >= _maxScale - 0.001
-                            ? null
-                            : () => _setScaleAroundCenter(_scale + 0.35),
-                        icon: const Icon(Icons.zoom_in),
-                      ),
-                    ],
+                  Expanded(
+                    child: Slider(
+                      value: scale,
+                      min: 1,
+                      max: AvatarFraming.maxScale,
+                      semanticFormatterCallback: (v) =>
+                          '${(v * 100).round()} %',
+                      onChanged: _saving ? null : _zoom,
+                    ),
                   ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: Colors.white,
-                          side: const BorderSide(color: Colors.white24),
-                        ),
-                        onPressed: _saving ? null : _rotate90,
-                        icon: const Icon(Icons.rotate_right),
-                        label: const Text('Girar'),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: FilledButton.icon(
-                          onPressed: _saving ? null : _confirm,
-                          icon: _saving
-                              ? const SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : const Icon(Icons.check),
-                          label: Text(
-                            _saving ? 'Guardando...' : 'Usar esta foto',
-                          ),
-                        ),
-                      ),
-                    ],
+                  IconButton(
+                    tooltip: 'Acercar',
+                    color: Colors.white70,
+                    onPressed: _saving || !canZoomIn
+                        ? null
+                        : () => _zoom(scale + .35),
+                    icon: const Icon(Icons.zoom_in),
                   ),
                 ],
               ),
-            ),
+              const SizedBox(height: 6),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 10,
+                runSpacing: 8,
+                children: [
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.white,
+                      side: const BorderSide(color: Colors.white24),
+                    ),
+                    onPressed: _saving
+                        ? null
+                        : () => _update(_frame.value.rotate(widget.prepared)),
+                    icon: const Icon(Icons.rotate_right),
+                    label: const Text('Girar'),
+                  ),
+                  FilledButton.icon(
+                    onPressed: _saving ? null : _confirm,
+                    icon: _saving
+                        ? const SizedBox.square(
+                            dimension: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.check),
+                    label: Text(
+                      _saving
+                          ? 'Guardando…'
+                          : widget.editing
+                          ? 'Guardar cambios'
+                          : 'Usar esta foto',
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: const Color(0xff0b0d12),
+    appBar: AppBar(
+      backgroundColor: const Color(0xff13151a),
+      foregroundColor: Colors.white,
+      leading: IconButton(
+        tooltip: 'Cancelar',
+        onPressed: _saving ? null : () => Navigator.of(context).pop(),
+        icon: const Icon(Icons.close),
+      ),
+      title: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(widget.editing ? 'Editar foto de perfil' : 'Ajustar foto'),
+      ),
+      actions: [
+        if (_frame.value.modified)
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: Colors.white),
+            onPressed: _saving ? null : () => _update(const AvatarFraming()),
+            child: const Text('Restablecer'),
+          ),
+      ],
+    ),
+    body: LayoutBuilder(
+      builder: (context, constraints) {
+        final side =
+            constraints.maxWidth >= 600 &&
+            constraints.maxWidth > constraints.maxHeight * 1.32;
+        final photo = Expanded(
+          child: _canvas(Theme.of(context).colorScheme.primary),
+        );
+        final controls = _controls(context);
+        if (side) {
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              photo,
+              SizedBox(
+                width: math.min(354, constraints.maxWidth * .42),
+                child: Center(child: controls),
+              ),
+            ],
+          );
+        }
+        return Column(
+          children: [
+            photo,
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: constraints.maxHeight * .52,
+              ),
+              child: controls,
+            ),
+          ],
+        );
+      },
+    ),
+  );
+}
+
+/// The image always has the same layout. Panning only changes the matrix
+/// used to paint it, leaving the clip, mask and buttons untouched.
+class _AvatarFlow extends FlowDelegate {
+  final PreparedAvatar source;
+  final ValueNotifier<AvatarFraming> view;
+  final double diameter;
+  _AvatarFlow(this.source, this.view, this.diameter) : super(repaint: view);
+
+  @override
+  BoxConstraints getConstraintsForChild(int i, BoxConstraints constraints) =>
+      BoxConstraints.tightFor(
+        width: source.width.toDouble(),
+        height: source.height.toDouble(),
+      );
+
+  @override
+  void paintChildren(FlowPaintingContext context) {
+    final frame = view.value;
+    final center = context.size.center(Offset.zero) + frame.offset * diameter;
+    final s = diameter / math.min(source.width, source.height) * frame.scale;
+    final matrix = Matrix4.identity()
+      ..translateByDouble(center.dx, center.dy, 0, 1)
+      ..rotateZ(frame.turns * math.pi / 2)
+      ..scaleByDouble(s, s, 1, 1)
+      ..translateByDouble(-source.width / 2, -source.height / 2, 0, 1);
+    context.paintChild(0, transform: matrix);
+  }
+
+  @override
+  bool shouldRelayout(_AvatarFlow old) => source != old.source;
+  @override
+  bool shouldRepaint(_AvatarFlow old) =>
+      source != old.source || view != old.view || diameter != old.diameter;
 }
 
 class _AvatarMaskPainter extends CustomPainter {
