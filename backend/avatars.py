@@ -27,3 +27,22 @@ def read(c,uid,other):
     if uid!=other and not c.execute('SELECT 1 FROM links WHERE accepted=1 AND ((sender=? AND receiver=?) OR (sender=? AND receiver=?))',(uid,other,other,uid)).fetchone(): return None
     r=c.execute('SELECT avatar_base64,updated_at FROM avatars WHERE uid=?',(other,)).fetchone()
     return {'avatar_base64':r[0],'updated_at':r[1],'mime_type':'image/webp'} if r else {'avatar_base64':None}
+
+
+def shared_avatar(c, uid, other):
+    """Only accepted friends may see a selected, public colour."""
+    import json
+    result = read(c, uid, other)
+    if result is None:
+        return None
+    row = c.execute("SELECT state FROM profiles WHERE uid=?", (other,)).fetchone()
+    if row and row[0]:
+        try:
+            state = json.loads(row[0])
+        except (ValueError, TypeError):
+            return result
+        tone = state.get('avatarRing') if isinstance(state, dict) else None
+        if tone in ('none', 'iris', 'blue', 'mint', 'green', 'amber', 'coral',
+                    'rose', 'silver', 'white', 'black'):
+            result['avatarRing'] = tone
+    return result

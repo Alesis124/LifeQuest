@@ -34,6 +34,7 @@ def db():
         with schema_lock:
             schema(c)
             avatars.schema(c)
+            c.execute('CREATE TABLE IF NOT EXISTS profile_bios(uid TEXT PRIMARY KEY REFERENCES profiles(uid) ON DELETE CASCADE, bio TEXT NOT NULL)')
         yield c
 
 def bridged_code(old):
@@ -66,6 +67,10 @@ def identity(authorization:str=Header(default='')):
             c.execute('INSERT OR IGNORE INTO profiles(uid,name,code) VALUES(?,?,?)',(uid,'user_'+secrets.token_hex(6),friend_code(c)))
     return uid
 class Name(BaseModel):name:str=Field(min_length=3,max_length=64)
+class ProfileChange(Name):
+    # Missing means "do not change". The empty string clears the bio.
+    bio: str | None = Field(default=None, max_length=160)
+
 class Visibility(BaseModel):visible:bool
 class Snapshot(BaseModel):
     only_empty:bool=False
@@ -93,16 +98,35 @@ def profile(uid=Depends(identity)):
                     public=friend_code(c)
                 c.execute('UPDATE profiles SET code=? WHERE uid=?',(public,uid))
                 row=c.execute(get,(uid,)).fetchone()
-        return dict(row)
+        about=c.execute('SELECT bio FROM profile_bios WHERE uid=?',(uid,)).fetchone()
+        return {**dict(row), 'bio':about[0] if about else ''}
 @app.put('/profile')
-def rename(v:Name,uid=Depends(identity)):
-    if not re.fullmatch(r'[A-Za-z0-9_]{3,32}',v.name) or re.fullmatch(r'user_[0-9a-f]{12}',v.name,re.I):raise HTTPException(422,'Invalid username')
-    if re.fullmatch(r'L0[0-9a-f]{10}',v.name,re.I):raise HTTPException(409,'Name taken')
+def rename(v:ProfileChange, uid=Depends(identity)):
+    bio = getattr(v, 'bio', None)
+    if bio is not None:
+        bio = bio.replace('\r\n','\n').replace('\r','\n').strip()
+        if re.search(r'[\x00-\x09\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]',bio):
+            raise HTTPException(422,'Invalid biography')
     with db() as c:
         c.execute('BEGIN IMMEDIATE')
-        if c.execute('SELECT 1 FROM profiles WHERE code=? COLLATE NOCASE AND uid<>? UNION ALL SELECT 1 FROM friend_aliases WHERE code=? AND uid<>?',(v.name,uid,v.name,uid)).fetchone():raise HTTPException(409,'Name taken')
-        try:c.execute('UPDATE profiles SET name=? WHERE uid=?',(v.name,uid))
-        except sqlite3.IntegrityError:raise HTTPException(409,'Name taken')
+        current = c.execute('SELECT name FROM profiles WHERE uid=?',(uid,)).fetchone()
+        if not current:
+            raise HTTPException(404,'Profile unavailable')
+        if current[0] != v.name:
+            if not re.fullmatch(r'[A-Za-z0-9_]{3,32}',v.name) or re.fullmatch(r'user_[0-9a-f]{12}',v.name,re.I):
+                raise HTTPException(422,'Invalid username')
+            if re.fullmatch(r'L0[0-9a-f]{10}',v.name,re.I):
+                raise HTTPException(409,'Name taken')
+            if c.execute('SELECT 1 FROM profiles WHERE code=? COLLATE NOCASE AND uid<>? UNION ALL SELECT 1 FROM friend_aliases WHERE code=? AND uid<>?',(v.name,uid,v.name,uid)).fetchone():
+                raise HTTPException(409,'Name taken')
+            try:
+                c.execute('UPDATE profiles SET name=? WHERE uid=?',(v.name,uid))
+            except sqlite3.IntegrityError:
+                raise HTTPException(409,'Name taken')
+        if bio:
+            c.execute('INSERT INTO profile_bios(uid,bio) VALUES(?,?) ON CONFLICT(uid) DO UPDATE SET bio=excluded.bio',(uid,bio))
+        elif bio == '':
+            c.execute('DELETE FROM profile_bios WHERE uid=?',(uid,))
     return {'ok':True}
 @app.put('/visibility')
 def visibility(v:Visibility,uid=Depends(identity)):
@@ -169,7 +193,12 @@ def remove(v:Name,uid=Depends(identity)):
     return {'ok':True}
 @app.get('/friends')
 def friends(uid=Depends(identity)):
-    with db() as c:return [dict(r) for r in c.execute('SELECT p.name,l.accepted,l.sender=? AS outgoing FROM links l JOIN profiles p ON p.uid=CASE WHEN l.sender=? THEN l.receiver ELSE l.sender END WHERE l.sender=? OR l.receiver=?',(uid,uid,uid,uid))]
+    with db() as c:
+        rows = c.execute('''SELECT p.name,l.accepted,l.sender=? AS outgoing,b.bio
+            FROM links l JOIN profiles p ON p.uid=CASE WHEN l.sender=? THEN l.receiver ELSE l.sender END
+            LEFT JOIN profile_bios b ON l.accepted=1 AND b.uid=p.uid
+            WHERE l.sender=? OR l.receiver=?''',(uid,uid,uid,uid))
+        return [{k:v for k,v in dict(r).items() if v is not None} for r in rows]
 def season_start(d):
     return date(d.year-1,12,1) if d.month<3 else date(d.year,12 if d.month==12 else 3 if d.month<6 else 6 if d.month<9 else 9,1)
 def scores(raw,today,period):
@@ -240,7 +269,7 @@ def friend_avatar(name:str,uid=Depends(identity)):
     with db() as c:
         r=c.execute('SELECT uid FROM profiles WHERE name=? COLLATE NOCASE',(name,)).fetchone()
         if not r: raise HTTPException(404,'Avatar unavailable')
-        result=avatars.read(c,uid,r['uid'])
+        result=avatars.shared_avatar(c,uid,r['uid'])
         if result is None: raise HTTPException(404,'Avatar unavailable')
         return result
 

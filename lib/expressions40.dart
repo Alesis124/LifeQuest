@@ -146,10 +146,10 @@ class _Expressions40State extends State<Expressions40> {
 Future<void> about40(BuildContext context) => showDialog<void>(
   context: context,
   builder: (c) => AlertDialog(
-    title: const Text('LifeQuest IA 40'),
+    title: const Text('LifeQuest IA 41'),
     scrollable: true,
     content: const SelectableText(
-      'Pega o dicta hasta 16.000 caracteres. La conversación se procesa en el dispositivo. Para dictar sin red, tu teclado también debe admitir dictado sin conexión.\n\nPrueba «¿Qué significa escampar?» o «Busca en mi borrador algo sobre ejercicio». En Mis expresiones puedes enseñar al asistente cómo hablas.\n\nLas condiciones quedan pendientes. Una tarea solo se guarda al confirmar en el editor. Los intervalos y las duraciones se conservan en el título.\n\nEl diccionario es una selección de Wikcionario en español, de sus colaboradores. Extracción de Kaikki mediante Wiktextract, con selección, normalización e índice local bajo CC BY-SA 4.0.\nhttps://es.wiktionary.org\nhttps://kaikki.org\nhttps://creativecommons.org/licenses/by-sa/4.0/\n\nModelo semántico de sentence-transformers, paraphrase-multilingual-MiniLM-L12-v2, Apache 2.0.',
+      'Pega o dicta hasta 16.000 caracteres. La conversación se procesa en el dispositivo. Para dictar sin red, tu teclado también debe admitir dictado sin conexión.\n\nPrueba «¿Qué significa escampar?» o «Busca en mi borrador algo sobre ejercicio». En Mis expresiones puedes enseñar al asistente cómo hablas. Para mover el horario de una propuesta, prueba «Mejor media hora después». Si hay dos actividades, puedes decir «La segunda media hora más tarde».\n\nLas condiciones quedan pendientes. Una tarea solo se guarda al confirmar en el editor. Los intervalos y las duraciones se conservan en el título.\n\nEl diccionario es una selección de Wikcionario en español, de sus colaboradores. Extracción de Kaikki mediante Wiktextract, con selección, normalización e índice local bajo CC BY-SA 4.0.\nhttps://es.wiktionary.org\nhttps://kaikki.org\nhttps://creativecommons.org/licenses/by-sa/4.0/\n\nModelo semántico de sentence-transformers, paraphrase-multilingual-MiniLM-L12-v2, Apache 2.0.',
       style: TextStyle(fontSize: 14, height: 1.45),
     ),
     actions: [

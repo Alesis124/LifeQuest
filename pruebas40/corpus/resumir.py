@@ -7,11 +7,12 @@ from evaluar import calificar, leer
 
 root = Path(__file__).resolve().parent
 directory = Path(sys.argv[1]) if len(sys.argv) > 1 else root.parent / "resultados"
+version = 41 if (directory / "v41-ajuste.jsonl").exists() else 40
 total = Counter()
 for g in ["ajuste", "reserva", "control", "libres"]:
     data = leer(root / (g + ".jsonl" if g in ("libres", "control") else "casos.jsonl"))
     data = {i: r for i, r in data.items() if r["grupo"] == g}
-    rs = leer(directory / f"v40-{g}.jsonl")
+    rs = leer(directory / f"v{version}-{g}.jsonl")
     if set(data) != set(rs):
         raise ValueError("Resultados incompletos para " + g)
     scores = {i: calificar(data[i], r) for i, r in rs.items()}

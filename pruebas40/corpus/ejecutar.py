@@ -66,7 +66,7 @@ def run(row):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("version", type=int, choices=[40])
+    parser.add_argument("version", type=int, choices=[40, 41])
     parser.add_argument("grupo", choices=["ajuste", "reserva", "control", "libres"])
     parser.add_argument("--motor", type=Path)
     parser.add_argument("--procesos", type=int, default=2)

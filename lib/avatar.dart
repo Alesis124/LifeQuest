@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:image/image.dart' as img;
 import 'api.dart';
+import 'photo_colors.dart';
 import 'phone.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -183,6 +184,9 @@ class _ProfilePhotoState extends State<ProfilePhoto> {
     future: photo,
     builder: (context, s) {
       final value = s.data is Map ? s.data['avatar_base64'] : null;
+      final shared = widget.name != null && s.data is Map
+          ? ringColor(s.data['avatarRing'])
+          : null;
       ImageProvider? image;
       if (value is String) {
         try {
@@ -204,7 +208,7 @@ class _ProfilePhotoState extends State<ProfilePhoto> {
             border: Border.all(
               width: 2.5,
               color:
-                  widget.frameColor ??
+                  widget.frameColor ?? shared ??
                   Theme.of(context).colorScheme.outlineVariant,
             ),
           ),

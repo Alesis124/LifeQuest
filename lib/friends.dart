@@ -168,6 +168,7 @@ class FriendsPanel extends StatefulWidget {
   final String name;
   final Progress career, pass;
   final VoidCallback? openRanking;
+  final ValueChanged<String>? onBio;
   const FriendsPanel({
     super.key,
     required this.prefs,
@@ -176,6 +177,7 @@ class FriendsPanel extends StatefulWidget {
     required this.career,
     required this.pass,
     this.openRanking,
+    this.onBio,
   });
   @override
   State<FriendsPanel> createState() => FriendsPanelState();
@@ -245,6 +247,7 @@ class FriendsPanelState extends State<FriendsPanel> {
         final p = results.first;
         code = onlineCardCode(p['code'] as String?);
         handle = p['name'];
+        if (p['bio'] is String) widget.onBio?.call(p['bio']);
         contacts = List<Map>.from(results.last);
         scores = {};
         if (code == null)
@@ -420,18 +423,27 @@ class FriendsPanelState extends State<FriendsPanel> {
   Widget remoteRow(Map f) {
     final name = f['name'] as String;
     final score = scores[name];
+    final about = f['bio'] is String ? (f['bio'] as String).trim() : '';
     final accepted = f['accepted'] == 1,
         incoming = !accepted && f['outgoing'] != 1;
     return ListTile(
       contentPadding: EdgeInsets.zero,
       leading: accepted ? ProfilePhoto(name: name, radius: 16) : null,
       title: Text('@$name'),
-      subtitle: Text(
-        !accepted
-            ? (incoming ? 'Solicitud recibida' : 'Solicitud enviada')
-            : score == null
-            ? 'Niveles privados'
-            : 'Nivel total ${score['level']} · Pase ${score['season_level']}',
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            !accepted
+                ? (incoming ? 'Solicitud recibida' : 'Solicitud enviada')
+                : score == null
+                ? 'Niveles privados'
+                : 'Nivel total ${score['level']} · Pase ${score['season_level']}',
+          ),
+          if (accepted && about.isNotEmpty)
+            Padding(padding: const EdgeInsets.only(top: 4), child: Text(about)),
+        ],
       ),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,

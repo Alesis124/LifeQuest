@@ -155,7 +155,8 @@ class Game {
   // Only for lossless round trips through older clients and server snapshots.
   Set<String> _oldPasses = {};
   Set<String> claimed = {};
-  String frame = 'default';
+  String frame = 'default'; // Legacy season colour, retained for older clients.
+  String? avatarRing;
   int _oldSpent = 0;
   String key(Quest q, DateTime d) => '${q.id}@${dayKey(d)}';
   List<Quest> due(DateTime d) {
@@ -305,6 +306,7 @@ class Game {
     'claimed': claimed.toList(),
     'spent': _oldSpent,
     'frame': frame,
+    if (avatarRing != null) 'avatarRing': avatarRing,
   });
   factory Game.decode(String s) {
     final j = jsonDecode(s);
@@ -324,6 +326,8 @@ class Game {
     g.claimed = Set<String>.from(j['claimed'] ?? []);
     g._oldSpent = j['spent'] ?? 0;
     g.frame = j['frame'] ?? 'default';
+    final ring = j['avatarRing'];
+    if (ring is String && ring.length <= 16) g.avatarRing = ring;
     g.validate();
     return g;
   }

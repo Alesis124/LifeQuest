@@ -592,7 +592,7 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'LifeQuest IA 40',
+                          'LifeQuest IA 41',
                           style: TextStyle(
                             fontSize: 19,
                             fontWeight: FontWeight.w700,

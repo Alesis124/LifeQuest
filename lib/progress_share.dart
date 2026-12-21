@@ -1,10 +1,13 @@
 import 'spark.dart';
+
 import 'dart:ui' as ui;
 import 'dart:typed_data';
+
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:share_plus/share_plus.dart';
+
 import 'avatar.dart';
 import 'model.dart';
 import 'progress.dart';
@@ -45,6 +48,7 @@ Future<void> sendPng(BuildContext context, GlobalKey key, String name) async {
 
 class ProgressShare extends StatefulWidget {
   final SharedPreferences? store;
+  final Color? frameColor;
   final String handle;
   final Progress career, pass;
   final int streak, completed;
@@ -52,6 +56,7 @@ class ProgressShare extends StatefulWidget {
   const ProgressShare({
     super.key,
     required this.store,
+    this.frameColor,
     required this.handle,
     required this.career,
     required this.pass,
@@ -166,7 +171,7 @@ class _ProgressShareState extends State<ProgressShare> {
                   ProfilePhoto(
                     localStore: widget.store,
                     radius: 34,
-                    frameColor: accent,
+                    frameColor: widget.frameColor ?? accent,
                   )
                 else
                   CircleAvatar(

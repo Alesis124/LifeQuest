@@ -70,7 +70,7 @@ def main():
     backend = Embeddings() if "--semantica" in sys.argv else None
     with tempfile.TemporaryDirectory() as d:
         s = Session(d, backend)
-        print("LifeQuest IA 40 · /nuevo · /salir · sesión temporal de prueba")
+        print("LifeQuest IA 41 · /nuevo · /salir · sesión temporal de prueba")
         while True:
             try:
                 t = input("\nTú > ")

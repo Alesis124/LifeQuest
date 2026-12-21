@@ -8,7 +8,7 @@ import 'spark.dart';
 import 'vector.dart';
 
 class ProfileSummary extends StatelessWidget {
-  final String name, handle;
+  final String name, handle, bio;
   final Color frame;
   final SharedPreferences? localStore;
   final Progress career, pass;
@@ -20,6 +20,7 @@ class ProfileSummary extends StatelessWidget {
     super.key,
     required this.name,
     this.handle = '',
+    this.bio = '',
     required this.localStore,
     required this.career,
     required this.pass,
@@ -153,6 +154,14 @@ class ProfileSummary extends StatelessWidget {
                 ],
               ),
             ),
+            if (bio.trim().isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(17, 4, 17, 2),
+                child: Text(
+                  bio.trim(),
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+              ),
             Padding(
               padding: const EdgeInsets.fromLTRB(17, 6, 17, 14),
               child: Column(

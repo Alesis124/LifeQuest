@@ -12,6 +12,7 @@ from functools import lru_cache
 import re
 from integration14 import MobileService38, IntegrationError, encode
 from planning40 import Assistant40, runtime
+from assistant41 import Assistant41, human_reply
 from language40 import nearest, valid_alias
 from text_features import norm
 
@@ -75,9 +76,22 @@ class MobileService40(MobileService38):
         )
 
 
+class MobileService41(MobileService40):
+    assistant_class = Assistant41
+
+    def view(self, a, row, revision):
+        v = super().view(a, row, revision)
+        v["engine_version"] = 41
+        return v
+
+    def render_turn(self, result, text):
+        super().render_turn(result, text)
+        human_reply(result, text)
+
+
 @lru_cache(maxsize=1)
 def _open(directory):
-    svc = MobileService40(
+    svc = MobileService41(
         Path(directory) / "conversacion40.sqlite",
         lambda uid: (0, None),
         day=lambda: runtime.get()["day"],

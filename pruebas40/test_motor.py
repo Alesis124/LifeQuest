@@ -15,7 +15,7 @@ class TestAdapter(unittest.TestCase):
     def send(self, t, **kwargs):
         v = self.s.send(t, **kwargs)
         self.assertNotIn("error", v)
-        self.assertEqual(v["engine_version"], 40)
+        self.assertEqual(v["engine_version"], 41)
         self.assertTrue(v["simulation_only"])
         self.assertFalse(v["can_apply"] or v["result"]["can_apply"])
         self.assertFalse(v["simulated_journal"])

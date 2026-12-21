@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+
 import 'api.dart';
 import 'avatar.dart';
 import 'friends.dart';
@@ -61,7 +62,9 @@ class SocialPage extends StatefulWidget {
   final Future<void> Function(bool)? changeVisibility;
   final Future<String> Function(String)? sendInvite;
   final VoidCallback? openFriends;
+  final Color? frameColor;
   const SocialPage({
+    this.frameColor,
     super.key,
     required this.sync,
     this.read = api,
@@ -132,9 +135,8 @@ class _SocialPageState extends State<SocialPage> {
       if (mounted) setState(() => visible = value);
     } catch (e) {
       if (mounted)
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(apiErrorMessage(e))));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(apiErrorMessage(e))));
     } finally {
       if (mounted) setState(() => writing = false);
     }
@@ -165,9 +167,8 @@ class _SocialPageState extends State<SocialPage> {
         );
     } catch (e) {
       if (mounted)
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(friendIssue(e))));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(friendIssue(e))));
     } finally {
       if (mounted) setState(() => writing = false);
     }
@@ -331,6 +332,7 @@ class _SocialPageState extends State<SocialPage> {
                       key: ValueKey(rows[i].name),
                       person: rows[i],
                       isYou: rows[i] == lookup,
+                      frameColor: widget.frameColor,
                       revision: revision,
                       index: i,
                     ),
@@ -495,7 +497,9 @@ class _RankLine extends StatelessWidget {
   final Standing person;
   final int index, revision;
   final bool isYou;
+  final Color? frameColor;
   const _RankLine({
+    this.frameColor,
     super.key,
     required this.person,
     required this.index,
@@ -576,7 +580,7 @@ class _RankLine extends StatelessWidget {
                   ProfilePhoto(
                     name: person.name,
                     radius: 15,
-                    frameColor: isYou ? c.lilac : c.line,
+                    frameColor: isYou ? frameColor ?? c.lilac : null,
                   ),
                   const SizedBox(width: 10),
                 ],

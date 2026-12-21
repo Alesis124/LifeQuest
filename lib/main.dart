@@ -344,6 +344,15 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     } catch (_) {}
   }
 
+  Future<void> cacheBio(String value) async {
+    if (local ||
+        !mounted ||
+        widget.prefs.getString('lq-bio-${widget.uid}') == value)
+      return;
+    await widget.prefs.setString('lq-bio-${widget.uid}', value);
+    if (mounted) setState(() {});
+  }
+
   Future<void> readAlias() async {
     try {
       if (local) {
@@ -351,6 +360,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       } else {
         final p = await api('/profile', expectedUser: widget.uid);
         await widget.prefs.setString('lq-handle-${widget.uid}', p['name']);
+        if (p['bio'] is String) await cacheBio(p['bio']);
       }
       if (mounted) setState(() {});
     } catch (_) {}
@@ -1453,16 +1463,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   }
 
   int profileVersion = 0;
-  Color get frameColor => g.frame == 'default'
-      ? context.lq.lilac
-      : Color(
-          int.parse(
-            rankColors[int.parse(g.frame.split('|')[1])].replaceFirst(
-              '#',
-              '0xff',
-            ),
-          ),
-        );
+  Color get frameColor => profileRing(context, g);
   Widget profile() {
     final who = person(local, widget.prefs);
     return Column(
@@ -1471,6 +1472,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         ProfileSummary(
           key: ValueKey(profileVersion),
           name: who.name,
+          bio: storedBio(widget.prefs, uid: local ? null : widget.uid),
           handle: who.handle,
           localStore: local ? widget.prefs : null,
           career: career,
@@ -1492,6 +1494,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         if (!local || androidPhone)
           FriendsPanel(
             key: _friendsKey,
+            onBio: cacheBio,
             prefs: widget.prefs,
             local: local,
             name: '@${who.handle}',
@@ -1552,6 +1555,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     await Navigator.of(ctx).push(
       MaterialPageRoute(
         builder: (_) => ProgressShare(
+          frameColor: frameColor,
           store: local ? widget.prefs : null,
           handle: person(local, widget.prefs).handle,
           career: career,
@@ -1891,8 +1895,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                 'Tu cuenta',
                 Icons.badge_outlined,
                 'Editar perfil',
-                'Foto, nombre, usuario y correo',
-                'avatar datos personales',
+                'Foto, nombre, usuario, biografía y correo',
+                'avatar datos personales bio biografia presentación',
                 () async {
                   await editProfile(ctx);
                   if (ctx.mounted) reload();
@@ -1947,30 +1951,32 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                   }),
                 ),
               ),
-              if (g.claimed.isNotEmpty)
-                OptionRow(
-                  'Personalización',
-                  Icons.military_tech_outlined,
-                  'Marcos de colección',
-                  'Elige la insignia de tu foto',
-                  'temporada',
-                  () => push(
-                    StatefulBuilder(
-                      builder: (c, redraw) =>
-                          SettingsBody('Marcos de colección', [
-                            Panel(
-                              Cosmetics(
-                                game: g,
-                                select: (v) {
-                                  change(() => g.frame = v);
-                                  redraw(() {});
-                                },
-                              ),
-                            ),
-                          ]),
-                    ),
+              OptionRow(
+                'Personalización',
+                Icons.palette_outlined,
+                'Marco de la foto',
+                'Elige un color o deja la foto sin marco',
+                'perfil avatar borde transparente color',
+                () => push(
+                  StatefulBuilder(
+                    builder: (c, redraw) => SettingsBody('Marco de la foto', [
+                      Panel(
+                        Cosmetics(
+                          game: g,
+                          store: local ? widget.prefs : null,
+                          select: (v) {
+                            change(() {
+                              g.frame = 'default';
+                              g.avatarRing = v;
+                            });
+                            redraw(() {});
+                          },
+                        ),
+                      ),
+                    ]),
                   ),
                 ),
+              ),
               if (Reminders.supported)
                 OptionRow(
                   'Personalización',
@@ -2081,6 +2087,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     2 => notes(),
     3 => seasonPage(),
     4 => SocialPage(
+      frameColor: frameColor,
       sync: sync,
       openFriends: () async {
         go(5);

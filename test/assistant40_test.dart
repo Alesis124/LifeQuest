@@ -29,7 +29,7 @@ void main() {
       if (turn && fail) throw PlatformException(code: 'local_engine');
       return jsonEncode({
         'session_id': 'session40',
-        'engine_version': 40,
+        'engine_version': 41,
         'revision': turn ? 1 : 0,
         'can_apply': false,
         'simulation_only': true,
@@ -56,7 +56,7 @@ void main() {
       ),
     );
     await t.pumpAndSettle();
-    expect(find.text('LifeQuest IA 40'), findsOneWidget);
+    expect(find.text('LifeQuest IA 41'), findsOneWidget);
     expect(find.textContaining('PC'), findsNothing);
     expect(calls.single['op'], 'new');
   }

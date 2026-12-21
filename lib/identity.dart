@@ -53,6 +53,16 @@ Future<String> fallbackAlias(SharedPreferences prefs) async {
   }
 }
 
+String storedBio(SharedPreferences prefs, {String? uid}) {
+  if (uid != null) return prefs.getString('lq-bio-$uid') ?? '';
+  try {
+    final data = jsonDecode(prefs.getString(localProfileKey) ?? '{}');
+    return (data['bio'] as String? ?? '').trim();
+  } catch (_) {
+    return '';
+  }
+}
+
 class StartupLock extends StatefulWidget {
   final Widget child;
   const StartupLock({super.key, required this.child});
@@ -194,6 +204,13 @@ class _AccountEditState extends State<AccountEdit> {
   );
   late final mail = TextEditingController(text: initial.email);
   final handle = TextEditingController();
+  late final accountUid = widget.local ? null : LifeSession.current?.uid;
+  late final bio = TextEditingController(
+    text: !widget.local && accountUid == null
+        ? ''
+        : storedBio(widget.prefs, uid: accountUid),
+  );
+  String? oldBio;
   String? oldHandle, error;
   bool busy = false;
   bool get passwordProvider =>
@@ -211,11 +228,15 @@ class _AccountEditState extends State<AccountEdit> {
 
   Future<void> loadHandle() async {
     try {
-      final p = await api('/profile');
+      final p = await api('/profile', expectedUser: accountUid);
       if (mounted)
         setState(() {
           oldHandle = p['name'];
           handle.text = oldHandle!;
+          if (p['bio'] is String) {
+            oldBio = p['bio'];
+            bio.text = oldBio!;
+          }
         });
     } catch (e) {
       if (mounted) setState(() => error = apiErrorMessage(e));
@@ -227,12 +248,24 @@ class _AccountEditState extends State<AccountEdit> {
     name.dispose();
     mail.dispose();
     handle.dispose();
+    bio.dispose();
     super.dispose();
   }
 
   Future<void> save() async {
     final n = name.text.trim(), e = mail.text.trim(), h = handle.text.trim();
     if (busy) return;
+    final about = bio.text.trim().replaceAll(RegExp(r'\r\n?'), '\n');
+    if (about.runes.length > 160 ||
+        about.contains(
+          RegExp(r'[\x00-\x09\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]'),
+        )) {
+      setState(
+        () =>
+            error = 'Revisa los caracteres de la biografía. Admite hasta 160.',
+      );
+      return;
+    }
     if (n.contains(RegExp(r'[\x00-\x1f\u202a-\u202e\u2066-\u2069]'))) {
       setState(() => error = 'Revisa el nombre del perfil.');
       return;
@@ -243,7 +276,8 @@ class _AccountEditState extends State<AccountEdit> {
       setState(() => error = 'Revisa el correo electrónico.');
       return;
     }
-    if ((widget.local || oldHandle != null) && usernameError(h) != null) {
+    if ((widget.local || (oldHandle != null && h != oldHandle)) &&
+        usernameError(h) != null) {
       setState(() => error = usernameError(h));
       return;
     }
@@ -255,20 +289,30 @@ class _AccountEditState extends State<AccountEdit> {
       if (widget.local) {
         if (!await widget.prefs.setString(
           localProfileKey,
-          jsonEncode({'name': n, 'email': e, 'handle': h}),
+          jsonEncode({
+            'name': n,
+            'email': e,
+            'handle': h,
+            if (about.isNotEmpty) 'bio': about,
+          }),
         ))
           throw StateError('storage');
       } else {
         final user = LifeSession.current!;
-        if (oldHandle != null && h != oldHandle) {
+        if (accountUid != user.uid) throw StateError('La cuenta ha cambiado.');
+        final editBio = oldBio != null && oldBio != about;
+        if (oldHandle != null && (h != oldHandle || editBio)) {
           await api(
             '/profile',
             method: 'PUT',
-            body: {'name': h},
+            body: {'name': h, if (editBio) 'bio': about},
             expectedUser: user.uid,
           );
           oldHandle = h;
+          if (editBio) oldBio = about;
         }
+        if (oldBio != null)
+          await widget.prefs.setString('lq-bio-${user.uid}', oldBio!);
         if (oldHandle != null)
           await widget.prefs.setString('lq-handle-${user.uid}', oldHandle!);
         if (n != user.displayName)
@@ -349,6 +393,27 @@ class _AccountEditState extends State<AccountEdit> {
                       prefixText: '@',
                     ),
                   ),
+                TextField(
+                  key: const ValueKey('edit-bio'),
+                  controller: bio,
+                  enabled: !busy && (widget.local || oldBio != null),
+                  minLines: 2,
+                  maxLines: 4,
+                  maxLength: 160,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: InputDecoration(
+                    labelText: 'Biografía (opcional)',
+                    hintText: 'Algo sobre ti',
+                    helperText: widget.local
+                        ? 'Solo en este dispositivo.'
+                        : oldBio != null
+                        ? 'Solo la verán tus amigos aceptados.'
+                        : oldHandle == null
+                        ? 'Esperando al servidor…'
+                        : 'Actualiza la API de LifeQuest para editar tu biografía.',
+                    helperMaxLines: 3,
+                  ),
+                ),
                 if (widget.local)
                   TextField(
                     controller: mail,

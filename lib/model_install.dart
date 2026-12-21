@@ -308,7 +308,7 @@ class _InstallState extends State<ModelInstall> {
                                 const SizedBox(width: 10),
                                 const Expanded(
                                   child: Text(
-                                    'LifeQuest IA 40',
+                                    'LifeQuest IA 41',
                                     style: TextStyle(
                                       fontSize: 18,
                                       fontWeight: FontWeight.w700,
