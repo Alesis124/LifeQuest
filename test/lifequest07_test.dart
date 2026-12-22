@@ -194,6 +194,11 @@ void main() {
       messenger.setMockMethodCallHandler(channel, (c) async {
         calls.add(c.method);
         return {
+          if (c.method == 'checkModel') ...{
+            'available': true,
+            'hash': 'firstPackage',
+            'revision': 1,
+          },
           'installed': false,
           'size': 98442271,
           'disk': 155894140,
@@ -212,7 +217,7 @@ void main() {
       expect(calls, isEmpty);
       await t.tap(find.byTooltip('Asistente de LifeQuest'));
       await t.pumpAndSettle();
-      expect(calls, ['model']);
+      expect(calls, ['model', 'checkModel']);
       expect(find.text('Descargar IA'), findsOneWidget);
       expect(find.textContaining('98,44 MB'), findsOneWidget);
       expect(find.text('Instalar desde un ZIP'), findsOneWidget);

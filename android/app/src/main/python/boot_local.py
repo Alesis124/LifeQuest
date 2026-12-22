@@ -3,3 +3,18 @@ import os
 
 def configure(directory):
     os.environ["LIFEQUEST_DATA"] = directory
+
+
+def release_data():
+    """Called on the sole inference worker before switching or removing packs."""
+    import sys
+
+    for module, attribute in (
+        ("language40", "vocabulary"),
+        ("intent13", "model"),
+        ("neural", "load"),
+        ("mobile40", "_open"),
+    ):
+        cached = getattr(sys.modules.get(module), attribute, None)
+        if cached is not None:
+            cached.cache_clear()

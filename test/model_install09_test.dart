@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,8 +13,13 @@ void main() {
   const engine = MethodChannel('es.alesis.lifequest/assistant40');
   TestWidgetsFlutterBinding.ensureInitialized();
   final bridge = TestDefaultBinaryMessengerBinding.instance;
-  Map pack({bool ready = false, int partial = 0}) => {
+  Map pack({bool ready = false, int partial = 0, int version = 1}) => {
     'installed': ready,
+    'installedRevision': ready ? version : 0,
+    'available': true,
+    'revision': version,
+    'hash': 'pin$version',
+    'partialHash': 'pin$version',
     'size': 98442271,
     'disk': 155894140,
     'partial': partial,
@@ -53,28 +59,157 @@ void main() {
     }
   }
 
-  testWidgets('GitHub privado pide elegir acceso antes de enviar nada', (
-    t,
-  ) async {
+  Future<String> reply(MethodCall c) async => jsonEncode({
+    'session_id': 's',
+    'revision': 0,
+    'simulation_only': true,
+    'can_apply': false,
+    'drafts': [],
+    'engine_version': 41,
+  });
+  testWidgets('Consulta automática y descarga pública en un toque', (t) async {
     final calls = <MethodCall>[];
     await start(t, (c) async {
       calls.add(c);
       if (c.method == 'download') throw PlatformException(code: 'access');
       return pack();
     });
+    expect(calls.map((e) => e.method), ['model', 'checkModel']);
     await tap(t, 'Descargar IA');
-    expect(calls.map((e) => e.method), ['model']);
-    await tap(t, 'Tengo acceso privado');
-    await t.enterText(find.byType(TextField), 'token-ficticio-de-prueba');
-    await tap(t, 'Descargar');
     final args =
         calls.singleWhere((c) => c.method == 'download').arguments as Map;
     expect(args['repo'], 'Alesis124/LifeQuest');
-    expect(args['token'], 'token-ficticio-de-prueba');
+    expect(args['hash'], 'pin1');
+    expect(args.containsKey('token'), isFalse);
     expect(find.textContaining('GitHub no da acceso'), findsOneWidget);
-    final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getKeys(), isEmpty);
   });
+  testWidgets(
+    'Solo se pide acceso privado como alternativa y nunca se guarda',
+    (t) async {
+      final calls = <MethodCall>[];
+      await start(t, (c) async {
+        calls.add(c);
+        if (c.method == 'checkModel' && c.arguments['token'] == null)
+          throw PlatformException(code: 'access');
+        if (c.method == 'download') throw PlatformException(code: 'access');
+        return pack();
+      });
+      await tap(t, 'Acceso privado');
+      await t.enterText(find.byType(TextField), 'token-ficticio-de-prueba');
+      await tap(t, 'Consultar');
+      await tap(t, 'Descargar IA');
+      expect(
+        calls.singleWhere((c) => c.method == 'download').arguments['token'],
+        'token-ficticio-de-prueba',
+      );
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getKeys(), isEmpty);
+    },
+  );
+  testWidgets(
+    'Un error local como el de la captura no bloquea la instalación',
+    (t) async {
+      await start(t, (c) async {
+        if (c.method == 'model') throw PlatformException(code: 'operation');
+        return pack(ready: c.method == 'import');
+      });
+      expect(find.textContaining('estado local'), findsOneWidget);
+      expect(find.text('Descargar IA'), findsOneWidget);
+      bridge.defaultBinaryMessenger.setMockMethodCallHandler(engine, reply);
+      await tap(t, 'Instalar desde un ZIP');
+      expect(find.text('En este dispositivo'), findsOneWidget);
+    },
+  );
+  testWidgets('Sin publicaciones ofrece el ZIP y se puede volver a buscar', (
+    t,
+  ) async {
+    int checks = 0;
+    await start(t, (c) async {
+      if (c.method == 'checkModel' && checks++ == 0)
+        return {'available': false};
+      return pack();
+    });
+    expect(find.textContaining('Aún no hay'), findsOneWidget);
+    expect(find.text('Instalar desde un ZIP'), findsOneWidget);
+    expect(find.text('Descargar IA'), findsNothing);
+    await tap(t, 'Buscar actualizaciones');
+    expect(find.text('Descargar IA'), findsOneWidget);
+  });
+  testWidgets(
+    'Abre sin esperar a GitHub, ofrece la actualización y mantiene el borrador',
+    (t) async {
+      final check = Completer<Map>();
+      int attempts = 0;
+      bridge.defaultBinaryMessenger.setMockMethodCallHandler(engine, reply);
+      await start(t, (c) async {
+        if (c.method == 'checkModel') return check.future;
+        if (c.method == 'download') {
+          expect(c.arguments['hash'], 'pin2');
+          if (++attempts == 1) throw PlatformException(code: 'integrity');
+          return pack(ready: true, version: 2);
+        }
+        return pack(ready: true);
+      });
+      expect(find.text('En este dispositivo'), findsOneWidget);
+      await t.enterText(find.byType(TextField).first, 'Texto pendiente');
+      check.complete(pack(version: 2));
+      await t.pumpAndSettle();
+      await tap(t, 'Actualizar IA · Datos v2');
+      expect(find.text('Datos instalados · v1'), findsOneWidget);
+      await tap(t, 'Actualizar IA');
+      expect(find.textContaining('dañado'), findsOneWidget);
+      expect(find.text('Datos instalados · v1'), findsOneWidget);
+      await tap(t, 'Abrir asistente');
+      expect(find.text('Texto pendiente'), findsOneWidget);
+      await tap(t, 'Actualizar IA · Datos v2');
+      await tap(t, 'Actualizar IA');
+      expect(find.text('Actualizar IA · Datos v2'), findsNothing);
+      expect(find.text('Texto pendiente'), findsOneWidget);
+      await t.tap(find.byType(PopupMenuButton<String>));
+      await t.pumpAndSettle();
+      await tap(t, 'Gestionar modelo');
+      expect(find.text('Datos instalados · v2'), findsOneWidget);
+      expect(find.textContaining('última versión'), findsOneWidget);
+    },
+  );
+  testWidgets('Un motor posterior requiere actualizar la aplicación', (
+    t,
+  ) async {
+    await start(
+      t,
+      (c) async => c.method == 'checkModel'
+          ? {'available': false, 'requiresEngine': 42}
+          : pack(),
+    );
+    expect(find.textContaining('Para usar la IA 42'), findsOneWidget);
+    expect(find.text('Descargar IA'), findsNothing);
+    expect(find.text('Acceso privado'), findsNothing);
+    expect(find.text('Instalar desde un ZIP'), findsOneWidget);
+  });
+  for (final state in ['offline', 'same', 'older']) {
+    testWidgets('IA instalada sigue disponible si el catálogo indica $state', (
+      t,
+    ) async {
+      bridge.defaultBinaryMessenger.setMockMethodCallHandler(engine, reply);
+      await start(t, (c) async {
+        if (c.method == 'checkModel') {
+          if (state == 'offline') throw PlatformException(code: 'io');
+          return pack(version: state == 'older' ? 1 : 2);
+        }
+        return pack(ready: true, version: 2);
+      });
+      expect(find.text('En este dispositivo'), findsOneWidget);
+      await t.tap(find.byType(PopupMenuButton<String>));
+      await t.pumpAndSettle();
+      await tap(t, 'Gestionar modelo');
+      expect(find.text('Actualizar IA'), findsNothing);
+      expect(find.text('Abrir asistente'), findsOneWidget);
+      expect(
+        find.textContaining('última versión'),
+        state == 'same' ? findsOneWidget : findsNothing,
+      );
+    });
+  }
   testWidgets('Interrumpir descarga y ofrecer reanudar sin abrir el motor', (
     t,
   ) async {
@@ -89,8 +224,7 @@ void main() {
       }
       return pack(partial: n);
     });
-    await tap(t, 'Descargar IA');
-    await tap(t, 'Descargar de la publicación pública', wait: false);
+    await tap(t, 'Descargar IA', wait: false);
     await t.pump(const Duration(milliseconds: 600));
     await bridge.defaultBinaryMessenger.handlePlatformMessage(
       phone.name,

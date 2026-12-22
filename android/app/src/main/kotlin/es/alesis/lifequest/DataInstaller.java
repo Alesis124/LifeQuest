@@ -5,7 +5,7 @@ import java.util.*;
 import java.util.zip.*;
 import java.security.*;
 
-/** Trusted metadata comes from the signed app, never from the archive. */
+/** Use only metadata from the app or the configured release feed, never the ZIP. */
 public final class DataInstaller {
     public static final class Spec {
         final long size;

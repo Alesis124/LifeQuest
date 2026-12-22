@@ -24,10 +24,14 @@ class MainActivity : FlutterActivity() {
         const val PLATFORM = "es.alesis.lifequest/phone"
         private val worker = Executors.newSingleThreadExecutor()
         private val io = Executors.newSingleThreadExecutor()
+        private val catalogs = Executors.newSingleThreadExecutor()
         private val ui = Handler(Looper.getMainLooper())
         private var embedding: Embedding40? = null
     }
-    private val pack by lazy { ModelPack(applicationContext) }
+    private val pack by lazy { ModelPack(applicationContext.noBackupFilesDir) }
+    private val catalog = ModelHttp()
+    @Volatile private var offer: Offer? = null
+    private var selectedPack: Offer? = null
     private val media by lazy { NoteMedia(applicationContext) }
     private val exchange=FriendExchange()
     @Volatile private var offerToken=0L
@@ -98,10 +102,10 @@ class MainActivity : FlutterActivity() {
                 ui.post{result.success(value)}
             }catch(e:Exception){
                 val code=when{
-                    ai && pack.cancel -> "cancel"
+                    ai && e is java.io.InterruptedIOException && e.message == "cancel" -> "cancel"
                     e is ZipException -> "integrity"
                     e is SecurityException -> "permission"
-                    e.message in setOf("access","storage","missing","lockscreen") -> e.message!!
+                    e.message in setOf("rate","access","storage","missing","lockscreen","older","recover","unpublished","changed") -> e.message!!
                     e is java.io.IOException -> "io"
                     else -> "operation"
                 }
@@ -109,13 +113,45 @@ class MainActivity : FlutterActivity() {
             }catch(e:LinkageError){ ui.post { result.error("runtime",null,null) } }
         }
     }
-    private fun install(result:MethodChannel.Result,repo:String="",token:String="",uri:Uri?=null){
-        pack.cancel=false
-        async(result,true){
-            pack.install(repo,token, if(uri!=null) ({ contentResolver.openInputStream(uri) }) else null){stage,done,total->
-                ui.post{phone?.invokeMethod("progress",mapOf("stage" to stage,"done" to done,"total" to total))}
+    private fun checkModel(call: MethodCall, result: MethodChannel.Result) {
+        val repo = call.argument<String>("repo") ?: MODEL_REPO
+        val token = call.argument<String>("token") ?: ""
+        catalogs.execute {
+            try {
+                var requiredEngine = 0
+                val found = catalog.latest(repo, token) { requiredEngine = maxOf(it, requiredEngine) }
+                offer = found
+                val info = if (found == null) mapOf("available" to false)
+                    else found.pack.summary() + mapOf("available" to true, "skipped" to found.skipped)
+                ui.post { result.success(info + mapOf("requiresEngine" to requiredEngine)) }
+            } catch (e: Exception) {
+                val code = when {
+                    e is ZipException || e is org.json.JSONException -> "integrity"
+                    e.message == "access" -> "access"
+                    e.message == "rate" -> "rate"
+                    else -> "io"
+                }
+                ui.post { result.error(code, null, null) }
             }
-            pack.status()
+        }
+    }
+
+    private fun resetEngine() {
+        embedding?.release()
+        embedding = null
+        if (Python.isStarted()) Python.getInstance().getModule("boot_local").callAttr("release_data")
+    }
+
+    private fun install(result: MethodChannel.Result, target: Offer?, token: String = "", uri: Uri? = null) {
+        pack.cancel = false
+        async(result, true) {
+            try {
+                pack.install(target, token, if (uri != null) ({ contentResolver.openInputStream(uri) }) else null,
+                    ::resetEngine) { stage, done, total ->
+                    ui.post { phone?.invokeMethod("progress",mapOf("stage" to stage,"done" to done,"total" to total)) }
+                }
+                pack.status()
+            } finally { pack.cancel = false }
         }
     }
     @Suppress("DEPRECATION")
@@ -125,14 +161,29 @@ class MainActivity : FlutterActivity() {
                 "googleSignature" -> async(result){SignInSupport.signature(applicationContext)}
                 "googleSettings" -> result.success(SignInSupport.openSettings(this,call.arguments as? String))
                 "model" -> async(result,true){pack.status()}
-                "download" -> install(result, call.argument<String>("repo")!!,call.argument<String>("token") ?: "")
+                "checkModel" -> checkModel(call, result)
+                "download" -> {
+                    val current = offer
+                    val token = call.argument<String>("token") ?: ""
+                    if (current == null || current.pack.hash != call.argument<String>("hash") ||
+                        current.repo != call.argument<String>("repo") || (token.isNotEmpty() && current.repo != MODEL_REPO))
+                        result.error("changed", null, null)
+                    else install(result, current, token)
+                }
+                "discardDownload" -> async(result, true) { pack.discard(); pack.status() }
                 "cancelDownload" -> { pack.cancel=true;result.success(null) }
                 "remove" -> async(result,true) {
-                    embedding?.release();embedding=null
+                    resetEngine()
                     pack.remove();pack.status()
                 }
                 "import" -> {
                     check(selector==null)
+                    val hash = call.argument<String>("hash")
+                    selectedPack = offer?.takeIf { it.pack.hash == hash }
+                    if (hash != null && hash != initialPack.hash && selectedPack == null) {
+                        result.error("changed", null, null)
+                        return
+                    }
                     selector=result
                     try { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply{
                         addCategory(Intent.CATEGORY_OPENABLE)
@@ -210,7 +261,10 @@ class MainActivity : FlutterActivity() {
                 "image" -> async(result){media.image(call.arguments as String)}
                 "record","endRecord","play","stopPlay","dropMedia" -> result.success(media.command(call))
                 "openRelease" -> {
-                    startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/Alesis124/LifeQuest/releases/tag/ia40-datos-v1")))
+                    val repo = call.argument<String>("repo") ?: MODEL_REPO
+                    require(validRepo(repo))
+                    val tag = offer?.takeIf { it.repo == repo }?.let { "/tag/" + it.pack.tag } ?: ""
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/$repo/releases$tag")))
                     result.success(null)
                 }
                 "settings" -> {
@@ -237,7 +291,9 @@ class MainActivity : FlutterActivity() {
             val result=selector ?:return
             selector=null
             val uri=data?.data
-            if(resultCode!=RESULT_OK || uri==null) result.success(null) else install(result,uri=uri)
+            val target = selectedPack
+            selectedPack = null
+            if (resultCode != RESULT_OK || uri == null) result.success(null) else install(result, target, uri=uri)
         }else super.onActivityResult(requestCode,resultCode,data)
     }
     override fun onRequestPermissionsResult(code:Int,permissions:Array<out String>,results:IntArray) {

@@ -17,12 +17,14 @@ import 'quick_phrase.dart';
 class LifeQuestAiPage extends StatefulWidget {
   final bool local;
   final VoidCallback? manageModel;
+  final int? updateRevision;
   final String uid;
   final SharedPreferences prefs;
   const LifeQuestAiPage({
     super.key,
     required this.uid,
     this.manageModel,
+    this.updateRevision,
     this.local = false,
     required this.prefs,
   });
@@ -711,6 +713,17 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
                           fontSize: 14,
                         ),
                       ),
+                      if (device && widget.updateRevision != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 12),
+                          child: FilledButton.tonalIcon(
+                            icon: const Icon(Icons.system_update_alt),
+                            onPressed: busy ? null : widget.manageModel,
+                            label: Text(
+                              'Actualizar IA · Datos v${widget.updateRevision}',
+                            ),
+                          ),
+                        ),
                       if (data != null &&
                           messages.isEmpty &&
                           rows.isEmpty &&
