@@ -1,15 +1,21 @@
 import 'dart:convert';
 import 'dart:math';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
 import 'api.dart';
+
 import 'package:flutter/foundation.dart'
     show kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/services.dart'
     show MethodChannel, MissingPluginException, MaxLengthEnforcement;
+
 import 'model.dart' show dayKey;
 import 'expressions40.dart';
+
 import 'package:http/http.dart' as http;
+
 import 'style.dart';
 import 'quick_phrase.dart';
 
@@ -49,6 +55,8 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
   static const limit = 16000;
   String get wordsKey => 'lifequest40-expressions-${widget.uid}';
   Map<String, String> aliases = {};
+  String? expressionsTag;
+  Map<String, String>? legacyExpressions;
   String get prefKey => device
       ? 'lifequest40-session-${widget.uid}'
       : 'lifequest-ai-preview-session-${widget.uid}';
@@ -64,6 +72,7 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
       if (stored != null) {
         try {
           aliases = Map<String, String>.from(jsonDecode(stored) as Map);
+          legacyExpressions = Map.of(aliases);
         } on FormatException {
           aliases = {};
         }
@@ -126,12 +135,111 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
     }
   }
 
+  Map? get expressionPrompt =>
+      device ? (data?['expression_prompt'] as Map?) : null;
+
+  Future<bool> saveExpressions(Map<String, String> words) async {
+    if (!device || busy || data == null) return false;
+    if (data?['expressions'] is Map) {
+      final reply = await engine.invokeMethod<String>(
+        'local',
+        jsonEncode({
+          'op': 'expressions',
+          'uid': widget.uid,
+          'day': dayKey(DateTime.now()),
+          'before': expressionsTag ?? aliases,
+          'entries': words,
+        }),
+      );
+      final result = jsonDecode(reply!) as Map;
+      if (result['status'] == 409) {
+        throw const FormatException(
+          'Las expresiones han cambiado. Cierra este panel y pulsa Actualizar.',
+        );
+      }
+      if (result['status'] == 422) {
+        throw const FormatException(
+          'Comprueba que no tengas la misma expresión con otra tilde.',
+        );
+      }
+      if (result['expressions'] is! Map) return false;
+      aliases = Map<String, String>.from(result['expressions'] as Map);
+      expressionsTag = result['expressions_tag'] as String?;
+    } else {
+      if (!await widget.prefs.setString(wordsKey, jsonEncode(words)))
+        return false;
+      aliases = Map.of(words);
+    }
+    return true;
+  }
+
+  Widget expressionActions(Map prompt) {
+    final confirm = prompt['phase'] == 'confirm';
+    final applies = prompt['can_reuse'] == true;
+    return Padding(
+      padding: const EdgeInsets.only(top: 8, bottom: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (confirm)
+            Text(
+              'Podrás editarla o borrarla en Mis expresiones. El significado se guarda solo en tu perfil de este móvil.',
+              style: TextStyle(color: context.lq.subtle),
+            ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              if (confirm)
+                FilledButton.icon(
+                  onPressed: busy ? null : () => send('Recordar'),
+                  icon: const Icon(Icons.bookmark_add_outlined),
+                  label: const Text('Recordar'),
+                ),
+              if (applies)
+                OutlinedButton(
+                  onPressed: busy
+                      ? null
+                      : () => send(confirm ? 'Solo esta vez' : 'Tal cual'),
+                  child: Text(confirm ? 'Solo esta vez' : 'Tal cual'),
+                ),
+              TextButton(
+                onPressed: busy ? null : () => send('Cancelar'),
+                child: const Text('Cancelar'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> update(dynamic raw, {String? sent}) async {
     final v = Map<String, dynamic>.from(raw as Map);
     if (v['simulation_only'] != true || v['can_apply'] != false)
       throw StateError('Contrato de preview inválido');
     if (!mounted) return;
     await widget.prefs.setString(prefKey, v['session_id'] as String);
+    if (device && v['expressions'] is Map) {
+      final current = identical(v['expressions'], aliases)
+          ? aliases
+          : Map<String, String>.from(v['expressions'] as Map);
+      expressionsTag = v['expressions_tag'] as String?;
+      final imported = legacyExpressions;
+      if (imported != null && imported.isNotEmpty) {
+        if (imported.entries.every((e) => current[e.key] == e.value)) {
+          await widget.prefs.remove(wordsKey);
+        } else {
+          v['notice'] = [
+            if (v['notice'] != null) v['notice'].toString(),
+            'Algunas expresiones antiguas no se han importado. Las originales siguen en el móvil. Revisa Mis expresiones.',
+          ].join('\n');
+        }
+        legacyExpressions = null;
+      }
+      aliases = current;
+    }
     if (!mounted) return;
     setState(() {
       data = v;
@@ -253,7 +361,7 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
       builder: (c) => AlertDialog(
         title: const Text('Borrar conversación'),
         content: const Text(
-          'Elimina la sesión de IA y sus borradores, no tus misiones reales.',
+          'Se borrarán los mensajes y borradores. Tus tareas y las entradas de Mis expresiones se conservarán.',
         ),
         actions: [
           TextButton(
@@ -308,7 +416,11 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
           'op': op,
           'uid': widget.uid,
           'day': dayKey(DateTime.now()),
-          if (op == 'turn') 'aliases': aliases,
+          if ((op == 'new' || op == 'get') && legacyExpressions != null)
+            'legacy': legacyExpressions,
+          if (op == 'turn' && expressionsTag != null)
+            'expressions_tag': expressionsTag,
+          if (op == 'turn' && data?['expressions'] is! Map) 'aliases': aliases,
           if (op != 'new')
             'sid':
                 uri.pathSegments[op == 'turn'
@@ -322,6 +434,11 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
       final response = jsonDecode(reply!) as Map;
       if (response.containsKey('error'))
         throw StateError('Local ${response["status"]}');
+      if (op == 'turn' &&
+          expressionsTag != null &&
+          response['expressions_tag'] == expressionsTag) {
+        response['expressions'] ??= aliases;
+      }
       return response;
     }
     if (!widget.local)
@@ -594,7 +711,7 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'LifeQuest IA 41',
+                          'LifeQuest IA ${data?['language_version'] ?? data?['engine_version'] ?? 43}',
                           style: TextStyle(
                             fontSize: 19,
                             fontWeight: FontWeight.w700,
@@ -641,15 +758,7 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
                         context: context,
                         builder: (_) => Expressions40(
                           initial: aliases,
-                          save: (a) async {
-                            if (!await widget.prefs.setString(
-                              wordsKey,
-                              jsonEncode(a),
-                            ))
-                              return false;
-                            aliases = a;
-                            return true;
-                          },
+                          save: saveExpressions,
                           engine: engine,
                         ),
                       );
@@ -760,6 +869,10 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
                         example(
                           'Tengo que estudiar de 9:00 a 12:30 y llamar a Ana a las 17:00.',
                         ),
+                        if (device && data?['expressions'] is Map)
+                          example(
+                            'Cuando digo modo cueva quiero decir estudiar matemáticas.',
+                          ),
                       ],
                       if (device && messages.length > 2)
                         ExpansionTile(
@@ -820,6 +933,8 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
                                   ),
                           ),
                         ),
+                      if (expressionPrompt != null)
+                        expressionActions(expressionPrompt!),
                       if (pending != null)
                         Panel(
                           Column(
@@ -974,7 +1089,9 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
                                     vertical: 6,
                                   )
                                 : null,
-                            hintText: 'Dime qué tienes en mente…',
+                            hintText: expressionPrompt?['phase'] == 'ask'
+                                ? '¿Qué significa para ti?'
+                                : 'Dime qué tienes en mente…',
                           ),
                         ),
                       ),

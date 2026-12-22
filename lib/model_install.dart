@@ -431,7 +431,7 @@ class _InstallState extends State<ModelInstall> {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             Text(
-                              'LifeQuest IA ${spec['engine'] ?? 41}',
+                              'Datos de IA · motor ${spec['engine'] ?? 41}',
                               style: const TextStyle(
                                 fontSize: 18,
                                 fontWeight: FontWeight.w700,

@@ -11,6 +11,7 @@ def release_data():
 
     for module, attribute in (
         ("language40", "vocabulary"),
+        ("expressions42", "known"),
         ("intent13", "model"),
         ("neural", "load"),
         ("mobile40", "_open"),

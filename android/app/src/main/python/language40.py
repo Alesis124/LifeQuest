@@ -203,17 +203,13 @@ def valid_alias(a, b):
 
 def definition(word, aliases):
     w = key(word)
-    for k, v in {**GLOSS, **PHRASES, **aliases}.items():
-        if key(k) == w:
-            return (
-                "«"
-                + word
-                + "» en "
-                + ("tus expresiones" if k in aliases else "el glosario local")
-                + " significa «"
-                + v.rstrip(".")
-                + "»."
-            )
+    from spanish42 import DEFINITIONS
+    from expressions42 import meaning_for
+    own = meaning_for(aliases, word)
+    if own:
+        return f"En tus expresiones, «{word}» significa «{own}»."
+    if w in DEFINITIONS:
+        return f"«{word}» en el glosario local significa «{DEFINITIONS[w].rstrip('.')}»."
     row = lookup(word)
     if not row:
         return f"No encuentro «{word}» en el diccionario local. Si es una forma tuya de nombrar una tarea, puedes añadirla en Mis expresiones."

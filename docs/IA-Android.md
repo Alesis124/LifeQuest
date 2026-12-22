@@ -11,7 +11,7 @@ El botón de destellos consulta el móvil y las publicaciones estables del repos
 - Si se corta una descarga, vuelve al gestor y pulsa **Reanudar descarga**. Si GitHub devuelve el contenido completo, se reinicia la transferencia. La instalación anterior sigue disponible si la descarga falla.
 - **Quitar modelo** elimina los datos del asistente de este dispositivo. Las tareas, las notas y el historial de la conversación se conservan.
 
-El motor de la IA 41 está dentro de la aplicación. La primera revisión de datos conserva el nombre histórico **LifeQuest-IA40-datos.zip**. Pesa 98.442.271 bytes y tras instalarse ocupa 155.894.140 bytes. Reserva 263 MB libres para hacer la instalación, aparte del archivo que hayas guardado manualmente en Descargas. Las revisiones siguientes pueden tener otros tamaños.
+El asistente IA 43 se actualiza junto con la aplicación. Mantiene el formato de datos del motor 41 y aprovecha la descarga anterior. Consulta [Mis expresiones](IA-Expresiones.md) para enseñarle tu vocabulario. La primera revisión de datos conserva el nombre histórico **LifeQuest-IA40-datos.zip**. Pesa 98.442.271 bytes y tras instalarse ocupa 155.894.140 bytes. Reserva 263 MB libres para hacer la instalación, aparte del archivo que hayas guardado manualmente en Descargas. Las revisiones siguientes pueden tener otros tamaños.
 
 ## Publicar una vez el paquete inicial
 
@@ -33,7 +33,7 @@ El origen predeterminado es `Alesis124/LifeQuest`. Si el proyecto es privado, un
 
 ## Publicar una actualización de datos
 
-La IA 41 puede recibir pesos, vocabulario, diccionario e índices compatibles mediante GitHub Releases. Los cambios en el código Python, Kotlin o Dart y los cambios de formato requieren una nueva aplicación. Los archivos automáticos de código fuente de GitHub no contienen el modelo.
+La IA 43 puede recibir pesos, vocabulario, diccionario e índices compatibles mediante GitHub Releases. Los cambios en el código Python, Kotlin o Dart y los cambios de formato requieren una nueva aplicación. Los archivos automáticos de código fuente de GitHub no contienen el modelo.
 
 Para la primera actualización real prepara en una carpeta los 20 archivos de datos con los mismos nombres que la v1, las dimensiones y los formatos compatibles y las licencias correspondientes. Prueba los nuevos datos con el motor 41 antes de publicarlos. Desde la raíz del proyecto, con Python 3 y GitHub CLI, puedes usar lo siguiente. Elige otra carpeta de salida y sustituye el 2 por el número siguiente en cada nueva revisión.
 

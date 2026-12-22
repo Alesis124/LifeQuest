@@ -247,7 +247,7 @@ class _OptionsPageState extends State<OptionsPage> {
                     Padding(
                       padding: const EdgeInsets.only(top: 24),
                       child: Text(
-                        'Versión 0.9.14',
+                        'Versión 0.9.16',
                         textAlign: TextAlign.center,
                         style: TextStyle(color: p.subtle, fontSize: 13),
                       ),

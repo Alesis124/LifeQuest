@@ -15,7 +15,7 @@ class SessionConflict(ValueError):pass
 def digest(x):return hashlib.sha256(json.dumps(x,ensure_ascii=False,sort_keys=True,separators=(',',':'),allow_nan=False).encode()).hexdigest()
 def payload(a):
  d=a.dialogue
- return {'format':FORMAT,'support_active':bool(getattr(a,'_support28',False)),'task_view':bool(getattr(d,'task_view',False)),'base_hash':digest(a.base),'today':a.today.isoformat(),'journal':a.journal,'pending':a.pending,'wait':a.wait,'focus':a.focus,'route':a.route,'dialogue':{'snapshot':d.snapshot(),'turn':d.turn,'turns':d.turns,'history':d.history,'waiting':d.waiting},'turn_days':a.turn_days}
+ return {'format':FORMAT,'expression_prompt':getattr(a,'expression_prompt',None),'support_active':bool(getattr(a,'_support28',False)),'task_view':bool(getattr(d,'task_view',False)),'base_hash':digest(a.base),'today':a.today.isoformat(),'journal':a.journal,'pending':a.pending,'wait':a.wait,'focus':a.focus,'route':a.route,'dialogue':{'snapshot':d.snapshot(),'turn':d.turn,'turns':d.turns,'history':d.history,'waiting':d.waiting},'turn_days':a.turn_days}
 
 def check_event(e,base):
  if not isinstance(e,dict) or e.get('id') not in {q['id'] for q in base['quests']} or e.get('scope') not in ('future','occurrence') or not valid_day(e.get('effective')):raise ValueError('Evento inválido')
@@ -44,6 +44,10 @@ def restore(raw,base,today,analyze,assistant_cls=Assistant11):
  # Preserve the safety gate across HTTP requests without storing the sensitive message.
  for flag in ('support_active','task_view'):
   if type(raw.get(flag,False)) is not bool:raise ValueError('Indicador de sesión inválido')
+ if hasattr(a,'expression_prompt') and old==today and not raw.get('support_active'):
+  prompt=raw.get('expression_prompt')
+  if prompt is not None and (not isinstance(prompt,dict) or prompt.get('phase') not in ('ask','confirm') or not isinstance(prompt.get('alias'),str)):raise ValueError('Expresión inválida')
+  a.expression_prompt=deepcopy(prompt)
  a._support28=raw.get('support_active',False)
  a.dialogue.task_view=raw.get('task_view',False)
  d=raw['dialogue'];s=_snapshot(d['snapshot']);turn=d['turn'];turns=_index(d['turns']);hist=[_snapshot(x) for x in d['history']];days=_index(raw['turn_days']);waiting=d['waiting']

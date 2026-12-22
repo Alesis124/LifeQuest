@@ -103,6 +103,9 @@ class Service:
      # an empty one. Return only the visible rows for this refresh.
      answer['drafts']=[q for q in answer['drafts'] if q['status'] in ('draft','confirmed')]
    return answer
+ def finish_turn(self,c,uid,response):
+  # Device-only changes share the turn transaction and retry ID.
+  pass
  def turn(self,uid,sid,revision,rid,text):
   ensure_uid(uid)
   if type(revision)!=int or revision<0 or not isinstance(rid,str) or not re.fullmatch(r'[A-Za-z0-9_-]{8,80}',rid):raise IntegrationError(422,'invalid_request')
@@ -133,6 +136,7 @@ class Service:
    self.render_turn(result,text)
    if result['kind']=='support' and not getattr(a,'_resumed38',False):
     response.update(drafts=[],resolved_dates=[],pending_change=None,simulated_journal=[])
+   self.finish_turn(c,uid,response)
    serialized=encode(response)
    if len(serialized.encode())>MAX_BYTES:raise IntegrationError(413,'response_too_large')
    c.execute('UPDATE sessions SET revision=?,content=?,checksum=? WHERE uid=? AND sid=?',(revision+1,s,checksum(s),uid,sid))

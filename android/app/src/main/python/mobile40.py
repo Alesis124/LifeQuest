@@ -10,10 +10,20 @@ from datetime import date
 from pathlib import Path
 from functools import lru_cache
 import re
-from integration14 import MobileService38, IntegrationError, encode
+from integration14 import (
+    MobileService38,
+    IntegrationError,
+    encode,
+    ensure_uid,
+    checksum,
+)
 from planning40 import Assistant40, runtime
 from assistant41 import Assistant41, human_reply
-from language40 import nearest, valid_alias
+from language40 import nearest
+from expressions42 import normalized_map, valid, canonical
+from assistant42 import Assistant42, summarize
+from frases43 import SECCIONES
+from giros43 import GIROS
 from text_features import norm
 
 
@@ -50,7 +60,8 @@ class MobileService40(MobileService38):
                 "\n\nHe interpretado " + ", ".join(dict.fromkeys(notes[:3])) + "."
             )
         if (
-            not notes
+            self.assistant_class is not Assistant42
+            and not notes
             and result["kind"] in ("add", "no_tasks")
             and len(text.split()) <= 40
             and not re.search(
@@ -89,14 +100,80 @@ class MobileService41(MobileService40):
         human_reply(result, text)
 
 
+class MobileService42(MobileService41):
+    assistant_class = Assistant42
+
+    def view(self, a, row, revision):
+        v = super().view(a, row, revision)
+        # 41 identifies the installed data pack, 43 the dialogue code in the APK.
+        v["language_version"] = 43
+        prompt = a.expression_prompt
+        if prompt:
+            v["expression_prompt"] = {
+                "phase": prompt["phase"],
+                "alias": prompt["alias"],
+                "can_reuse": bool(prompt.get("original")),
+                "meaning": prompt.get("meaning"),
+            }
+            v["awaiting_clarification"] = True
+        return v
+
+    def render_turn(self, result, text):
+        if result["kind"] == "expression":
+            result["answer"] = result["message"]
+            return
+        super().render_turn(result, text)
+        summarize(result, text)
+
+    def read_words(self, c, uid):
+        row = c.execute(
+            "SELECT entries FROM expressions WHERE uid=?", (uid,)
+        ).fetchone()
+        return json.loads(row[0]) if row else {}
+
+    def words(self, uid, legacy=None):
+        with self.connection() as c:
+            if legacy is not None:
+                c.execute(
+                    "INSERT OR IGNORE INTO expressions VALUES (?,?)",
+                    (uid, encode(normalized_map(legacy, strict=False))),
+                )
+            return self.read_words(c, uid)
+
+    def store_words(self, c, uid, expected, updated):
+        stored = self.read_words(c, uid)
+        seen = checksum(encode(stored)) if isinstance(expected, str) else stored
+        if seen != expected:
+            raise IntegrationError(409, "expressions_changed")
+        entries = normalized_map(updated, stored=stored)
+        if entries is None:
+            raise IntegrationError(422, "invalid_expression")
+        payload = encode(entries)
+        c.execute("INSERT OR REPLACE INTO expressions VALUES (?,?)", (uid, payload))
+        return {"expressions": entries, "expressions_tag": checksum(payload)}
+
+    def update_words(self, uid, expected, updated):
+        with self.connection() as c:
+            c.execute("BEGIN IMMEDIATE")
+            return self.store_words(c, uid, expected, updated)
+
+    def finish_turn(self, c, uid, response):
+        cfg = runtime.get()
+        if cfg.get("save_words"):
+            self.store_words(c, uid, cfg["old_words"], cfg["aliases"])
+
+
 @lru_cache(maxsize=1)
 def _open(directory):
-    svc = MobileService41(
+    svc = MobileService42(
         Path(directory) / "conversacion40.sqlite",
         lambda uid: (0, None),
         day=lambda: runtime.get()["day"],
     )
     with svc.connection() as c:
+        c.execute(
+            "CREATE TABLE IF NOT EXISTS expressions(uid TEXT PRIMARY KEY,entries TEXT NOT NULL)"
+        )
         c.execute(
             "CREATE TABLE IF NOT EXISTS messages(uid TEXT NOT NULL,sid TEXT NOT NULL,revision INTEGER NOT NULL,user_text TEXT,reply TEXT,PRIMARY KEY(uid,sid,revision),FOREIGN KEY(uid,sid) REFERENCES sessions(uid,sid) ON DELETE CASCADE)"
         )
@@ -106,8 +183,13 @@ def _open(directory):
 def dispatch(raw, directory, semantic=None):
     req = json.loads(raw)
     op = req["op"]
+    if op == "catalog":
+        # These are built-in phrases only. Never return another profile's data.
+        return encode({"groups": {**SECCIONES, "Giros y contexto": GIROS}})
     if op == "validate":
-        return encode({"valid": valid_alias(req["alias"], req["meaning"])})
+        return encode(
+            {"valid": valid(canonical(req["alias"]), canonical(req["meaning"]))}
+        )
     cfg = runtime.set(
         {
             "day": date.fromisoformat(req["day"]).isoformat(),
@@ -117,7 +199,14 @@ def dispatch(raw, directory, semantic=None):
     )
     try:
         s = _open(directory)
-        uid = req["uid"]
+        uid = ensure_uid(req["uid"])
+        if op == "expressions":
+            return encode(s.update_words(uid, req.get("before"), req.get("entries")))
+        old = s.words(uid, req.get("legacy") if op in ("new", "get") else None)
+        aliases = (
+            normalized_map(req.get("aliases", {}), strict=False) if op == "turn" else {}
+        )
+        runtime.get().update(aliases={**aliases, **old}, old_words=old)
         sid = req.get("sid")
         if op == "new":
             v = s.create(uid)
@@ -154,6 +243,13 @@ def dispatch(raw, directory, semantic=None):
             }
         else:
             raise IntegrationError(422, "invalid_operation")
+        if op != "delete":
+            # Flutter holds the previous mapping. Sync only when it changed.
+            current = s.words(uid) if op == "turn" else old
+            tag = checksum(encode(current))
+            v["expressions_tag"] = tag
+            if op != "turn" or req.get("expressions_tag") != tag:
+                v["expressions"] = current
         return encode(v)
     except IntegrationError as e:
         return encode({"error": e.code, "status": e.status})
