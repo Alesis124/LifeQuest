@@ -9,8 +9,11 @@ import sys
 import tempfile
 import zipfile
 
+from check_installer_dex import verify_installer
+
 root = Path(__file__).resolve().parents[1]
 apk, pack = [Path(p).resolve() for p in sys.argv[1:]]
+verify_installer(apk)
 assert sys.version_info[:2] == (3, 13)
 with tempfile.TemporaryDirectory() as td:
     dest = Path(td)

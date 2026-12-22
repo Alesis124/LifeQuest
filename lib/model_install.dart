@@ -18,6 +18,8 @@ class ModelInstall extends StatefulWidget {
 }
 
 class _InstallState extends State<ModelInstall> {
+  static const runtimeHint =
+      'Android no pudo cargar el instalador de la IA. Actualiza LifeQuest sin borrar los datos de la aplicación.';
   static const repository = String.fromEnvironment(
     'MODEL_REPO',
     defaultValue: 'Alesis124/LifeQuest',
@@ -92,8 +94,10 @@ class _InstallState extends State<ModelInstall> {
     } catch (e) {
       if (mounted)
         setState(
-          () => localIssue = e is MissingPluginException
-              ? 'Falta el instalador de Android. Cierra la app y ejecuta la versión actualizada.'
+          () => localIssue =
+              e is MissingPluginException ||
+                  (e is PlatformException && e.code == 'runtime')
+              ? runtimeHint
               : e is PlatformException && e.code == 'recover'
               ? 'No se pudo restaurar la instalación anterior. Revisa el espacio libre y reintenta.'
               : 'No se pudo leer el estado local (${e is PlatformException ? e.code : e.runtimeType}). Puedes volver a consultarlo o instalar desde un ZIP.',
@@ -151,7 +155,8 @@ class _InstallState extends State<ModelInstall> {
       if (mounted)
         setState(
           () => catalogIssue = switch (e) {
-            MissingPluginException() => 'Esta instalación necesita la nueva versión de LifeQuest para buscar actualizaciones.',
+            MissingPluginException() ||
+            PlatformException(code: 'runtime') => runtimeHint,
             PlatformException(code: 'access') =>
               'GitHub no da acceso a las publicaciones del repositorio.',
             PlatformException(code: 'rate') => 'GitHub ha limitado las consultas. Vuelve a buscar en unos minutos.',
@@ -213,7 +218,8 @@ class _InstallState extends State<ModelInstall> {
           PlatformException(
             code: 'changed',
           ) => 'La publicación ha cambiado. Vuelve a buscar actualizaciones.',
-          MissingPluginException() => 'El instalador de Android no está disponible. Ejecuta la versión actualizada de la app.',
+          MissingPluginException() ||
+          PlatformException(code: 'runtime') => runtimeHint,
           _ => switch (op) {
             'import' => 'No se pudo leer el paquete. Selecciona el ZIP original sin extraerlo.',
             'download' => 'No se pudo descargar el paquete. Comprueba la conexión y vuelve a intentarlo.',
@@ -331,6 +337,40 @@ class _InstallState extends State<ModelInstall> {
     final size = spec?['size'] as num?;
     final disk = spec?['disk'] as num?;
     final danger = Theme.of(context).colorScheme.error;
+    // Both calls use the same Android installer. A missing class cannot
+    // be repaired by importing a model or providing a GitHub token.
+    if (localIssue == runtimeHint ||
+        error == runtimeHint ||
+        (catalogIssue == runtimeHint && !installed)) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Asistente IA')),
+        body: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.all(24),
+            children: [
+              Icon(Icons.info_outline, color: colors.lilac, size: 44),
+              const SizedBox(height: 16),
+              const Text(runtimeHint, textAlign: TextAlign.center),
+              const SizedBox(height: 16),
+              OutlinedButton(
+                onPressed: busy || reading || checking
+                    ? null
+                    : () {
+                        unawaited(read(auto: true));
+                        unawaited(check());
+                      },
+                child: const Text('Reintentar'),
+              ),
+              if (installed)
+                TextButton(
+                  onPressed: () => setState(() => chat = true),
+                  child: const Text('Abrir asistente'),
+                ),
+            ],
+          ),
+        ),
+      );
+    }
     final start = installed ? 'Actualizar IA' : 'Descargar IA';
     return PopScope(
       canPop: !busy,

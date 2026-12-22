@@ -95,6 +95,13 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    // A missing class or native dependency is a LinkageError, not an Exception.
+    // Always return the failure to Flutter, including on the catalog executor.
+    private fun reportLinkage(result: MethodChannel.Result, failure: LinkageError) {
+        android.util.Log.e("LifeQuest", "No se pudo cargar un componente de Android", failure)
+        ui.post { result.error("runtime", failure.javaClass.simpleName, null) }
+    }
+
     private fun async(result:MethodChannel.Result, ai:Boolean=false, task:()->Any?){
         (if(ai)worker else io).execute {
             try {
@@ -110,7 +117,7 @@ class MainActivity : FlutterActivity() {
                     else -> "operation"
                 }
                 ui.post{result.error(code,null,null)}
-            }catch(e:LinkageError){ ui.post { result.error("runtime",null,null) } }
+            }catch(e:LinkageError){ reportLinkage(result, e) }
         }
     }
     private fun checkModel(call: MethodCall, result: MethodChannel.Result) {
@@ -124,6 +131,9 @@ class MainActivity : FlutterActivity() {
                 val info = if (found == null) mapOf("available" to false)
                     else found.pack.summary() + mapOf("available" to true, "skipped" to found.skipped)
                 ui.post { result.success(info + mapOf("requiresEngine" to requiredEngine)) }
+            } catch (e: LinkageError) {
+                offer = null
+                reportLinkage(result, e)
             } catch (e: Exception) {
                 val code = when {
                     e is ZipException || e is org.json.JSONException -> "integrity"
@@ -143,7 +153,12 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun install(result: MethodChannel.Result, target: Offer?, token: String = "", uri: Uri? = null) {
-        pack.cancel = false
+        try {
+            pack.cancel = false
+        } catch (e: LinkageError) {
+            reportLinkage(result, e)
+            return
+        }
         async(result, true) {
             try {
                 pack.install(target, token, if (uri != null) ({ contentResolver.openInputStream(uri) }) else null,
@@ -273,6 +288,8 @@ class MainActivity : FlutterActivity() {
                 }
                 else ->result.notImplemented()
             }
+        } catch (e: LinkageError) {
+            reportLinkage(result, e)
         } catch(e:Exception){result.error("operation",null,null)}
     }
     @Deprecated("Flutter activity result bridge")

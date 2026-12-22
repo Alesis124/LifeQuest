@@ -120,6 +120,45 @@ void main() {
       expect(find.text('En este dispositivo'), findsOneWidget);
     },
   );
+  for (final broken in ['model', 'checkModel', 'ambos']) {
+    testWidgets('Fallo nativo de $broken con reintento sin avisos duplicados', (
+      t,
+    ) async {
+      bool fails = true;
+      final calls = <String>[];
+      await start(t, (c) async {
+        calls.add(c.method);
+        if (fails && (broken == 'ambos' || broken == c.method)) {
+          throw PlatformException(
+            code: 'runtime',
+            message: 'NoClassDefFoundError',
+          );
+        }
+        return pack();
+      });
+      expect(find.textContaining('Android no pudo cargar'), findsOneWidget);
+      expect(find.text('Instalar desde un ZIP'), findsNothing);
+      expect(find.text('Descargar IA'), findsNothing);
+      expect(find.text('Acceso privado'), findsNothing);
+      expect(find.textContaining('No se pudo consultar GitHub'), findsNothing);
+      expect(find.byType(LinearProgressIndicator), findsNothing);
+      fails = false;
+      await tap(t, 'Reintentar');
+      expect(calls, ['model', 'checkModel', 'model', 'checkModel']);
+      expect(find.text('Descargar IA'), findsOneWidget);
+      expect(find.textContaining('Android no pudo cargar'), findsNothing);
+    });
+  }
+  testWidgets('Un fallo del catálogo conserva el acceso a la IA instalada', (
+    t,
+  ) async {
+    bridge.defaultBinaryMessenger.setMockMethodCallHandler(engine, reply);
+    await start(t, (c) async {
+      if (c.method == 'checkModel') throw PlatformException(code: 'runtime');
+      return pack(ready: true);
+    });
+    expect(find.text('En este dispositivo'), findsOneWidget);
+  });
   testWidgets('Sin publicaciones ofrece el ZIP y se puede volver a buscar', (
     t,
   ) async {

@@ -48,3 +48,15 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\publicar
 Esto crea la publicación `ia41-datos-v2` con dos adjuntos, **LifeQuest-IA41-datos-v2.zip** y **paquete.json**. El ZIP debe ocupar menos de 100.000.000 bytes. El índice contiene el número de revisión, el motor, el formato, los tamaños y las huellas SHA-256. Conserva el paquete base y su índice originales sin modificarlos.
 
 LifeQuest confía en las publicaciones del repositorio seleccionado a través de HTTPS. Restringe los permisos para publicar a quienes mantengan el modelo. La app solo acepta los 20 nombres de datos permitidos. Valida el ZIP y cada archivo antes de intercambiar las carpetas. El mecanismo comprueba la integridad de los datos. La calidad y la compatibilidad de los pesos con el motor deben probarse antes de publicar.
+
+## Comprobar el instalador de Android
+
+Desde LifeQuest 0.9.14 el archivo `DataInstaller.java` se compila desde `android/app/src/main/java/es/alesis/lifequest/`. Si se coloca junto a los archivos Kotlin, la compilación puede terminar aunque falten las clases Java en el APK. El síntoma es un error al consultar el estado local y un cierre al buscar actualizaciones.
+
+Después de generar un APK puedes comprobarlo sin instalarlo. Desde la raíz del proyecto, ajusta la ruta al archivo que quieras revisar.
+
+~~~powershell
+py -3 .\scripts\check_installer_dex.py .\build\app\outputs\flutter-apk\app-debug.apk
+~~~
+
+El comprobador verifica las definiciones de clase del instalador en los DEX. También se ejecuta en `scripts/test_apk.py`. Si falta una clase, detén la ejecución y vuelve a generar la aplicación con el código corregido. Una recarga en caliente de Flutter conserva el código Android anterior.

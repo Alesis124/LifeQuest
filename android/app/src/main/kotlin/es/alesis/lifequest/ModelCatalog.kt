@@ -84,7 +84,7 @@ internal class ModelHttp(private val connect: (URI) -> HttpURLConnection = {
                 conn.readTimeout = if (binary) 25000 else 12000
                 conn.instanceFollowRedirects = false
                 conn.useCaches = false
-                conn.setRequestProperty("User-Agent","LifeQuest-Android/0.9.13")
+                conn.setRequestProperty("User-Agent","LifeQuest-Android/0.9.14")
                 conn.setRequestProperty("Accept-Encoding", "identity")
                 conn.setRequestProperty("Accept", if (binary) "application/octet-stream" else "application/vnd.github+json")
                 if (offset > 0) conn.setRequestProperty("Range", "bytes=$offset-")

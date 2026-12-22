@@ -48,6 +48,6 @@ public class Test {
 }
 ''' % ('\n'.join('allowed.put("%s",%s);' % (f['name'],spec(f)) for f in manifest['files']),
           spec(manifest),manifest['installed'],manifest['files'][0]['name']),encoding='utf-8')
-    subprocess.run(['javac','-d',tmp,str(src/'kotlin/es/alesis/lifequest/DataInstaller.java'),str(test)],check=True)
+    subprocess.run(['javac','-d',tmp,str(src/'java/es/alesis/lifequest/DataInstaller.java'),str(test)],check=True)
     subprocess.run(['java','-cp',tmp,'Test',str(archive)],cwd=tmp,check=True)
 
