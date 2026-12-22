@@ -119,6 +119,9 @@ def _emotional_reply(assistant, kind: str) -> str:
 
 
 def answer(assistant, text):
+    # A quoted expression of indecision may be a dictionary question.
+    if re.match(r"^\s*¿?(?:que significa|significado de|define|que quiere decir)\s", norm(text)):
+        return None
     k = query(text)
     if k:
         canonical = {
