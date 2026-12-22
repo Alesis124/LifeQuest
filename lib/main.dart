@@ -276,8 +276,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   DateTime selected = DateTime.now(), lastDay = DateTime.now();
   Timer? timer, soon;
   bool loadingAccount = false, importing = false;
+  Future<void>? _syncInFlight;
+  bool get syncing => _syncInFlight != null;
   bool dirty = false,
-      syncing = false,
       damaged = false,
       storageError = false,
       pendingOnly = false,
@@ -504,13 +505,22 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> sync() async {
-    if (local || syncing || !mounted || loggingOut || damaged || importing)
-      return;
+  Future<void> sync() {
+    if (local || !mounted || loggingOut || damaged || importing) {
+      return Future<void>.value();
+    }
+    // A caller such as Ranking must wait for an outstanding task upload.
+    // Always release the shared future, even if preparing the request fails.
+    return _syncInFlight ??= _syncOnce().whenComplete(() {
+      _syncInFlight = null;
+      if (mounted) setState(() {});
+    });
+  }
+
+  Future<void> _syncOnce() async {
     final stamp = edits;
     final sent = dirty ? g.encode() : null;
     setState(() {
-      syncing = true;
       syncStatus = 'Pendiente de sincronizar';
     });
     try {
@@ -562,8 +572,6 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         soon?.cancel();
         soon = Timer(const Duration(milliseconds: 300), sync);
       }
-      syncing = false;
-      if (mounted) setState(() {});
     }
   }
 

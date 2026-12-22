@@ -80,13 +80,29 @@ class _SocialPageState extends State<SocialPage> {
   String period = 'day', name = '', error = '';
   String? code;
   List<Standing> rows = [];
-  bool visible = false, busy = false, writing = false, ready = false;
+  bool visible = false, busy = true, writing = false, ready = false;
   int ticket = 0, revision = 0;
-  late Future<void> updating;
+  Future<void>? _profileRequest;
+
   @override
   void initState() {
     super.initState();
-    load(refresh: true);
+    // Sync changes Home's state. Its first build must finish before we ask
+    // it to rebuild. Keep the loading bar visible during that first frame.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && ticket == 0) load(refresh: true);
+    });
+  }
+
+  Future<void> _refreshProfile() async {
+    await widget.sync();
+    if (!mounted) return;
+    final p = await widget.read('/profile');
+    if (!mounted) return;
+    name = p['name'] as String;
+    code = onlineCardCode(p['code'] as String?);
+    visible = p['visible'] == 1 || p['visible'] == true;
+    ready = true;
   }
 
   Future<void> load({bool refresh = false, String? choose}) async {
@@ -101,16 +117,13 @@ class _SocialPageState extends State<SocialPage> {
       }
     });
     try {
-      if (refresh || !ready) {
-        if (refresh) updating = widget.sync();
-        await updating;
+      // A period change may arrive while the sync or profile read is still
+      // pending. Share that work and only fetch the latest selected period.
+      if (refresh || !ready || _profileRequest != null) {
+        await (_profileRequest ??= _refreshProfile().whenComplete(() {
+          _profileRequest = null;
+        }));
         if (!mounted || ticket != n) return;
-        final p = await widget.read('/profile');
-        if (!mounted || ticket != n) return;
-        name = p['name'] as String;
-        code = onlineCardCode(p['code'] as String?);
-        visible = p['visible'] == 1 || p['visible'] == true;
-        ready = true;
       }
       final data = await widget.read('/ranking?period=$next');
       if (!mounted || ticket != n) return;

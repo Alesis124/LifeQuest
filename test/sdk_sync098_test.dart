@@ -1,6 +1,7 @@
 // Use FlutterFire's platform interfaces to exercise the SDK branch of
 // the production app in Android widget tests and in an actual web browser.
 import 'dart:convert';
+
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_core_platform_interface/firebase_core_platform_interface.dart'
     as core;
@@ -18,6 +19,7 @@ import 'package:lifequest/model.dart';
 import 'package:lifequest/session.dart';
 import 'package:lifequest/lifequest_firebase.dart';
 import 'package:lifequest/firebase_options.dart';
+
 import 'update091_test.dart' show closeApp;
 
 class _Core extends core.FirebasePlatform {
@@ -109,6 +111,7 @@ void main() {
         );
       var state = jsonDecode(game.encode());
       int rev = 1;
+      final rankings = <String>[];
       await http.runWithClient(
         () async {
           await t.pumpWidget(const SizedBox.shrink());
@@ -123,6 +126,16 @@ void main() {
           expect(LifeSession.current?.uid, 'same-uid');
           expect(LifeSession.current?.providers, contains('google.com'));
           expect(find.text('Un paseo'), findsOneWidget);
+          // First visit after launch must load the ranking without a manual retry.
+          await t.tap(find.byIcon(Icons.leaderboard_outlined));
+          await t.pumpAndSettle();
+          expect(find.textContaining('FlutterError'), findsNothing);
+          expect(find.text('Reintentar'), findsNothing);
+          expect(find.text('Tu progreso'), findsOneWidget);
+          expect(rankings, ['day']);
+          await t.tap(find.byIcon(Icons.home_rounded));
+          await t.pumpAndSettle();
+          // A ranking request must not lock later task uploads.
           await t.tap(find.text('Un paseo'));
           await t.pump();
           await t.pump(const Duration(milliseconds: 600));
@@ -156,6 +169,12 @@ void main() {
           Object body = [];
           if (request.url.path == '/profile')
             body = {'name': 'test98', 'code': 'AB12CD34EF56', 'visible': false};
+          if (request.url.path == '/ranking') {
+            rankings.add(request.url.queryParameters['period']!);
+            body = [
+              {'name': 'test98', 'xp': 25},
+            ];
+          }
           if (request.url.path == '/state') {
             if (request.method == 'PUT') {
               final payload = jsonDecode(utf8.decode(request.bodyBytes));
