@@ -72,7 +72,8 @@ void main() {
       expect(find.text('Falta 1 tarea para la racha'), findsOneWidget);
       expect(find.text('+30 XP'), findsWidgets);
       expect(flame(t).lit, isFalse);
-      expect(flame(t).heat, greaterThan(0));
+      expect(flame(t).heat, 0);
+      expect(flame(t).phase, 0);
       await mark(t, 'Leer');
       expect(find.text('¡Racha encendida!'), findsOneWidget);
       expect(find.text('Falta 1 tarea para la racha'), findsNothing);
@@ -86,6 +87,9 @@ void main() {
       await mark(t, 'Leer');
       expect(flame(t).lit, isFalse);
       expect(flame(t).days, 0);
+      expect(flame(t).phase, inExclusiveRange(0, 1));
+      await t.pump(const Duration(seconds: 1));
+      expect(flame(t).phase, 0);
       expect(find.text('¡Racha encendida!'), findsNothing);
       expect(cache.read().game.xp, 30);
       await closeApp(t);
@@ -166,23 +170,28 @@ void main() {
     await closeApp(t);
   });
   testWidgets(
-    'La llama en reposo reanuda el parpadeo y lo suspende al ocultarla',
+    'La llama permanece quieta al montar, ocultar y volver',
     (t) async {
       Widget view(bool active) => MaterialApp(
         home: Scaffold(
           body: TickerMode(
             enabled: active,
-            child: const LiveFlame(days: 151, lit: true, event: 1),
+            child: const LiveFlame(days: 151, lit: true),
           ),
         ),
       );
       await t.pumpWidget(view(true));
+      await t.pump(const Duration(milliseconds: 230));
+      expect(flame(t).phase, 0);
       await t.pump(const Duration(milliseconds: 2300));
       await t.pump(const Duration(milliseconds: 950));
       await t.pump(const Duration(milliseconds: 300));
-      expect(flame(t).phase, inExclusiveRange(0, 1));
+      expect(flame(t).phase, 0);
       expect(flame(t).heat, 0);
       await t.pumpWidget(view(false));
+      await t.pumpWidget(view(true));
+      await t.pump(const Duration(milliseconds: 350));
+      expect(flame(t).phase, 0);
       await t.pump(const Duration(seconds: 5));
       expect(t.binding.hasScheduledFrame, isFalse);
       await closeApp(t);

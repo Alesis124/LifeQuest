@@ -1,8 +1,11 @@
 import 'motion.dart';
 import 'progress.dart';
+
 import 'dart:ui' show ImageFilter;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+
 import 'account.dart' show lifeQuestLogoSvg;
 
 const accentChoices = <(String, int, int)>[
@@ -17,7 +20,7 @@ const accentChoices = <(String, int, int)>[
 ];
 
 class QuestPalette extends ThemeExtension<QuestPalette> {
-  final bool light, glass, compact, shortNav;
+  final bool light, glass, compact, shortNav, contrast;
   final int tone;
   const QuestPalette(
     this.light, {
@@ -25,24 +28,42 @@ class QuestPalette extends ThemeExtension<QuestPalette> {
     this.glass = false,
     this.compact = false,
     this.shortNav = false,
+    this.contrast = false,
   });
-  Color get lilac =>
-      Color(light ? accentChoices[tone].$2 : accentChoices[tone].$3);
+  Color get foreground => light ? Colors.black : Colors.white;
+  Color get lilac {
+    final accent = Color(
+      light ? accentChoices[tone].$2 : accentChoices[tone].$3,
+    );
+    return contrast
+        ? Color.alphaBlend(foreground.withValues(alpha: .28), accent)
+        : accent;
+  }
+
   Color tint(Color c, double a) =>
       Color.alphaBlend(lilac.withValues(alpha: a), c);
-  Color get bg => tint(
-    light ? const Color(0xfffafbfc) : const Color(0xff0b0d12),
-    glass ? 0.065 : .026,
-  );
-  Color get panelColor =>
-      tint(light ? Colors.white : const Color(0xff191b21), .018);
-  Color get line =>
-      tint(light ? const Color(0xffe6e8ed) : const Color(0xff353840), .07);
+  Color get bg => contrast
+      ? (light ? Colors.white : Colors.black)
+      : tint(
+          light ? const Color(0xfffafbfc) : const Color(0xff0b0d12),
+          glass ? 0.065 : .026,
+        );
+  Color get panelColor => contrast
+      ? bg
+      : tint(light ? Colors.white : const Color(0xff191b21), .018);
+  Color get line => contrast
+      ? (light ? const Color(0xff515151) : const Color(0xffbababa))
+      : tint(light ? const Color(0xffe6e8ed) : const Color(0xff353840), .07);
   Color get ink => light ? Colors.white : const Color(0xff10151c);
-  Color get subtle => light ? const Color(0xff505765) : const Color(0xffc2c7d0);
+  Color get subtle => contrast
+      ? foreground
+      : light
+      ? const Color(0xff505765)
+      : const Color(0xffc2c7d0);
   Color get mint => light ? const Color(0xff00695e) : const Color(0xff79e4cd);
   Color get gold => light ? const Color(0xff875100) : const Color(0xffffca75);
-  Color get rail => tint(light ? Colors.white : const Color(0xff13151a), .04);
+  Color get rail =>
+      contrast ? bg : tint(light ? Colors.white : const Color(0xff13151a), .04);
   Color get selected => tint(panelColor, light ? 0.14 : .23);
   Color get surface =>
       glass ? panelColor.withValues(alpha: light ? 0.69 : .58) : panelColor;
@@ -53,12 +74,14 @@ class QuestPalette extends ThemeExtension<QuestPalette> {
     bool? glass,
     bool? compact,
     bool? shortNav,
+    bool? contrast,
   }) => QuestPalette(
     light ?? this.light,
     tone: tone ?? this.tone,
     glass: glass ?? this.glass,
     compact: compact ?? this.compact,
     shortNav: shortNav ?? this.shortNav,
+    contrast: contrast ?? this.contrast,
   );
   @override
   QuestPalette lerp(ThemeExtension<QuestPalette>? other, double t) =>
@@ -171,13 +194,21 @@ String pretty(DateTime d) =>
     '${capitalize(weekdays[d.weekday - 1])}, ${d.day} de ${const ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"][d.month - 1]}';
 ThemeData lifeTheme([Brightness mode = Brightness.dark, QuestPalette? custom]) {
   final p = custom ?? QuestPalette(mode == Brightness.light);
-  final scheme = ColorScheme.fromSeed(seedColor: p.lilac, brightness: mode)
-      .copyWith(
+  final scheme =
+      ColorScheme.fromSeed(
+        seedColor: p.lilac,
+        brightness: mode,
+        contrastLevel: p.contrast ? 1 : 0,
+      ).copyWith(
         primary: p.lilac,
         onPrimary: p.ink,
         surface: p.bg,
         tertiary: p.mint,
-        onSurface: p.light ? const Color(0xff211e30) : const Color(0xfff3f2fc),
+        onSurface: p.contrast
+            ? p.foreground
+            : p.light
+            ? const Color(0xff211e30)
+            : const Color(0xfff3f2fc),
         onSurfaceVariant: p.subtle,
         outlineVariant: p.line,
       );
@@ -221,11 +252,11 @@ ThemeData lifeTheme([Brightness mode = Brightness.dark, QuestPalette? custom]) {
       ),
     ),
     filledButtonTheme: FilledButtonThemeData(
-      style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
+      style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        minimumSize: const Size(0, 44),
+        minimumSize: const Size(0, 48),
         side: BorderSide(color: p.tint(p.line, .32)),
       ),
     ),

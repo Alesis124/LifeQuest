@@ -2,22 +2,78 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
+
 import 'model.dart';
 import 'phone.dart' show androidPhone, phone;
+
 import 'package:flutter/services.dart' show PlatformException;
 
 typedef Alert = ({tz.TZDateTime when, String title, String body});
+
+/// Same criterion as Game.completeDay. An optional quest cannot put a
+/// streak at risk, even if it is the only item left on the list.
+Alert _eveningReview(
+  List<Quest> left,
+  int requiredCount,
+  tz.TZDateTime when, {
+  required bool showTitle,
+}) {
+  final q = left.first;
+  final title = q.title.trim().replaceAll(RegExp(r'\s+'), ' ');
+  final visible = showTitle && !q.medication && title.isNotEmpty;
+  final short = title.runes.length > 64
+      ? '${String.fromCharCodes(title.runes.take(63))}…'
+      : title;
+  final message = left.length == 1
+      ? visible
+            ? 'Te queda «$short» para completar la racha de hoy.'
+            : 'Te queda una tarea para completar la racha de hoy.'
+      : left.length == requiredCount
+      ? 'Aún no has completado ninguna de las ${left.length} tareas que cuentan para tu racha.'
+      : 'Te faltan ${left.length} tareas para completar la racha de hoy.';
+  return (
+    when: when,
+    title: left.length == 1 ? '¡Solo queda una!' : 'Tu racha de hoy',
+    body: message,
+  );
+}
+
 List<Alert> reminderPlan(
   Game game,
   tz.TZDateTime now, {
   bool review = true,
+  int reviewMinute = 22 * 60 + 30,
+  bool showTitle = true,
   int limit = 60,
 }) {
   final items = <Alert>[];
   if (game.quests.isEmpty) return items;
+  final minute = reviewMinute >= 0 && reviewMinute < 1440 ? reviewMinute : 1350;
   for (var i = 0; i < 366 && items.length < limit; i++) {
     final day = DateTime(now.year, now.month, now.day + i);
-    final open = game.due(day).where((q) => !game.done(q, day)).toList();
+    final due = game.due(day);
+    final open = due.where((q) => !game.done(q, day)).toList();
+    if (open.isEmpty) continue;
+    final evening = tz.TZDateTime(
+      now.location,
+      day.year,
+      day.month,
+      day.day,
+      minute ~/ 60,
+      minute % 60,
+    );
+    final left = open.where((q) => q.required).toList();
+    final notify = review && left.isNotEmpty && evening.isAfter(now);
+    if (notify) {
+      items.add(
+        _eveningReview(
+          left,
+          due.where((q) => q.required).length,
+          evening,
+          showTitle: showTitle,
+        ),
+      );
+    }
     for (final q in open) {
       final time = q.time.split(':');
       if (time.length != 2) continue;
@@ -32,6 +88,15 @@ List<Alert> reminderPlan(
         h,
         m,
       );
+      // Merge the two reminders only if the summary names this exact task.
+      if (notify &&
+          at == evening &&
+          q.required &&
+          left.length == 1 &&
+          showTitle &&
+          !q.medication &&
+          q.title.trim().isNotEmpty)
+        continue;
       if (at.isAfter(now))
         items.add((
           when: at,
@@ -40,21 +105,6 @@ List<Alert> reminderPlan(
               ? 'Tienes un registro personal pendiente.'
               : q.title,
         ));
-    }
-    final evening = tz.TZDateTime(
-      now.location,
-      day.year,
-      day.month,
-      day.day,
-      22,
-      30,
-    );
-    if (review && open.isNotEmpty && evening.isAfter(now)) {
-      items.add((
-        when: evening,
-        title: 'Revisión diaria',
-        body: 'Consulta tus objetivos pendientes.',
-      ));
     }
   }
   items.sort((a, b) => a.when.compareTo(b.when));
@@ -155,6 +205,8 @@ class Reminders {
     Game g, {
     required bool enabled,
     bool review = true,
+    int reviewMinute = 1350,
+    bool showTitle = true,
   }) async {
     if (!supported) return;
     await init();
@@ -172,7 +224,13 @@ class Reminders {
     }
     final now = tz.TZDateTime.now(tz.local);
     final plan = enabled && await allowed()
-        ? reminderPlan(g, now, review: review)
+        ? reminderPlan(
+            g,
+            now,
+            review: review,
+            reviewMinute: reviewMinute,
+            showTitle: showTitle,
+          )
         : <Alert>[];
     var exact = plan.isNotEmpty && await precise();
     for (final id in old.keys.where((id) => id > plan.length)) {

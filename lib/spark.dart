@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
@@ -186,15 +185,14 @@ class QuestEntrance extends StatelessWidget {
 }
 
 /// Only the live streak uses a ticker. Exports and previews stay still.
-/// An event is a local completion today, never a rebuild or a tab change.
+/// Mounting a tab or updating progress never triggers the animation.
 class LiveFlame extends StatefulWidget {
-  final int days, event;
+  final int days;
   final bool lit;
   final double size;
   const LiveFlame({
     super.key,
     required this.days,
-    required this.event,
     required this.lit,
     this.size = 46,
   });
@@ -207,69 +205,27 @@ class _LiveFlameState extends State<LiveFlame>
   late final AnimationController flame = AnimationController(
     vsync: this,
     value: 1,
-  )..addStatusListener(_finished);
-  Timer? pause;
-  bool active = false, reaction = false;
-  void _finished(AnimationStatus s) {
-    if (s == AnimationStatus.completed) _rest();
-  }
-
-  void _rest() {
-    pause?.cancel();
-    if (active && widget.lit) {
-      pause = Timer(const Duration(milliseconds: 860), () {
-        if (mounted && active && widget.lit) _start(false);
-      });
-    }
-  }
-
-  void _start(bool burst) {
-    pause?.cancel();
-    reaction = burst;
-    flame.duration = Duration(milliseconds: burst ? 1280 : 2160);
-    flame.forward(from: 0);
-  }
-
-  void _stop() {
-    pause?.cancel();
-    reaction = false;
-    flame.stop();
-    flame.value = 1;
-  }
+  );
+  bool active = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final moving =
-        !MediaQuery.disableAnimationsOf(context) &&
+    active = !MediaQuery.disableAnimationsOf(context) &&
         TickerMode.valuesOf(context).enabled;
-    if (active == moving) return;
-    active = moving;
-    if (active && widget.lit) {
-      _start(false);
-    } else {
-      _stop();
-    }
+    if (!active && flame.value != 1) flame.value = 1;
   }
 
   @override
   void didUpdateWidget(LiveFlame old) {
     super.didUpdateWidget(old);
-    if (!active) return;
-    if (old.event != widget.event) {
-      _start(true);
-    } else if (old.lit != widget.lit) {
-      if (widget.lit) {
-        _start(false);
-      } else {
-        _stop();
-      }
-    }
+    if (!active || old.lit == widget.lit) return;
+    flame.duration = Duration(milliseconds: widget.lit ? 1100 : 680);
+    flame.forward(from: 0);
   }
 
   @override
   void dispose() {
-    pause?.cancel();
     flame.dispose();
     super.dispose();
   }
@@ -279,25 +235,17 @@ class _LiveFlameState extends State<LiveFlame>
     child: AnimatedBuilder(
       animation: flame,
       builder: (context, _) {
-        final t = flame.value;
-        final heat = reaction && active
-            ? (math.sin(math.pi * math.sqrt(t)) * (1 - t) * 1.25).clamp(
-                0.0,
-                1.0,
-              )
-            : 0.0;
-        final flutter = active && widget.lit
-            ? math.sin(6 * math.pi * t) * .035
-            : 0.0;
+        final t = active && flame.value < 1 ? flame.value : 0.0;
+        final pulse = math.sin(math.pi * math.sqrt(t)) * (1 - t);
         return Transform.scale(
-          scale: 1 + heat * (widget.lit ? .26 : .12) + flutter,
+          scale: 1 + pulse * (widget.lit ? .29 : -.24),
           alignment: Alignment.bottomCenter,
           child: StreakFlame(
             widget.days,
             lit: widget.lit,
             size: widget.size,
             phase: t,
-            heat: heat,
+            heat: widget.lit ? pulse : 0,
           ),
         );
       },

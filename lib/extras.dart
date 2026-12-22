@@ -1,6 +1,8 @@
 import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
 import 'style.dart';
 
 class FocusTimer extends StatefulWidget {
@@ -133,6 +135,8 @@ class _FocusTimerState extends State<FocusTimer> {
                 alignment: Alignment.centerLeft,
                 child: Text(
                   '${(remaining ~/ 60).toString().padLeft(2, "0")}:${(remaining % 60).toString().padLeft(2, "0")}',
+                  semanticsLabel:
+                      'Tiempo restante, ${remaining ~/ 60} minutos y ${remaining % 60} segundos',
                   style: const TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: 37,
@@ -162,9 +166,12 @@ class _FocusTimerState extends State<FocusTimer> {
         if (remaining == 0)
           Padding(
             padding: EdgeInsets.only(top: 10),
-            child: Text(
-              'Bloque completado',
-              style: TextStyle(color: context.lq.mint),
+            child: Semantics(
+              liveRegion: true,
+              child: Text(
+                'Bloque completado',
+                style: TextStyle(color: context.lq.mint),
+              ),
             ),
           ),
       ],

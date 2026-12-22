@@ -1,17 +1,25 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
 import 'manual.dart';
 import 'note_data.dart';
 import 'style.dart';
 
-QuestPalette readLook(SharedPreferences prefs, Brightness brightness) =>
-    QuestPalette(
-      brightness == Brightness.light,
-      tone: (prefs.getInt('look-tone') ?? 0).clamp(0, accentChoices.length - 1),
-      glass: prefs.getBool('look-glass') ?? false,
-      compact: prefs.getBool('look-compact') ?? false,
-      shortNav: prefs.getBool('look-nav') ?? false,
-    );
+QuestPalette readLook(
+  SharedPreferences prefs,
+  Brightness brightness, {
+  bool highContrast = false,
+}) {
+  final contrast = highContrast || (prefs.getBool('access-contrast') ?? false);
+  return QuestPalette(
+    brightness == Brightness.light,
+    tone: (prefs.getInt('look-tone') ?? 0).clamp(0, accentChoices.length - 1),
+    contrast: contrast,
+    glass: !contrast && (prefs.getBool('look-glass') ?? false),
+    compact: !contrast && (prefs.getBool('look-compact') ?? false),
+    shortNav: prefs.getBool('look-nav') ?? false,
+  );
+}
 
 class OptionRow {
   final String group, title, hint, tags;
@@ -239,7 +247,7 @@ class _OptionsPageState extends State<OptionsPage> {
                     Padding(
                       padding: const EdgeInsets.only(top: 24),
                       child: Text(
-                        'Versión 0.9.10',
+                        'Versión 0.9.11',
                         textAlign: TextAlign.center,
                         style: TextStyle(color: p.subtle, fontSize: 13),
                       ),
@@ -414,17 +422,23 @@ class _LookPageState extends State<LookPage> {
       OptionGroup([
         SwitchListTile(
           value: p.glass,
-          onChanged: (v) => put('look-glass', v),
+          onChanged: p.contrast ? null : (v) => put('look-glass', v),
           title: const Text('Efecto cristal'),
-          subtitle: const Text(
-            'Paneles translúcidos sobre un fondo de color difuminado.',
+          subtitle: Text(
+            p.contrast
+                ? 'En pausa por el contraste alto.'
+                : 'Paneles translúcidos sobre un fondo de color difuminado.',
           ),
         ),
         SwitchListTile(
           value: p.compact,
-          onChanged: (v) => put('look-compact', v),
+          onChanged: p.contrast ? null : (v) => put('look-compact', v),
           title: const Text('Diseño compacto'),
-          subtitle: const Text('Reduce los espacios entre controles.'),
+          subtitle: Text(
+            p.contrast
+                ? 'En pausa por el contraste alto.'
+                : 'Reduce los espacios entre controles.',
+          ),
         ),
       ]),
       label('Movimiento'),
@@ -434,7 +448,7 @@ class _LookPageState extends State<LookPage> {
           onChanged: (v) => put('look-still', v),
           title: const Text('Reducir movimiento'),
           subtitle: const Text(
-            'Limita las animaciones. Se respeta también el ajuste de Android.',
+            'Limita las animaciones. Se respeta también el ajuste del sistema.',
           ),
         ),
       ]),
@@ -493,6 +507,149 @@ class _LookPageState extends State<LookPage> {
           widget.changeLook();
           setState(() {});
         },
+      ),
+    ]);
+  }
+}
+
+const accessScales = [0.0, 1.2, 1.4];
+int accessSize(SharedPreferences prefs) =>
+    (prefs.getInt('access-size') ?? 0).clamp(0, accessScales.length - 1);
+
+MediaQueryData accessMedia(MediaQueryData source, SharedPreferences prefs) {
+  final size = accessSize(prefs);
+  return source.copyWith(
+    alwaysUse24HourFormat: true,
+    disableAnimations:
+        source.disableAnimations || (prefs.getBool('look-still') ?? false),
+    highContrast:
+        source.highContrast || (prefs.getBool('access-contrast') ?? false),
+    boldText: source.boldText || (prefs.getBool('access-bold') ?? false),
+    textScaler: size == 0
+        ? source.textScaler
+        : source.textScaler.clamp(minScaleFactor: accessScales[size]),
+  );
+}
+
+class AccessibilityPage extends StatefulWidget {
+  final SharedPreferences prefs;
+  final VoidCallback changeLook;
+  const AccessibilityPage(this.prefs, this.changeLook, {super.key});
+  @override
+  State<AccessibilityPage> createState() => _AccessibilityPageState();
+}
+
+class _AccessibilityPageState extends State<AccessibilityPage> {
+  Future<void> put(String key, Object value) async {
+    try {
+      final ok = value is int
+          ? await widget.prefs.setInt(key, value)
+          : await widget.prefs.setBool(key, value as bool);
+      if (!ok) throw StateError('storage');
+      widget.changeLook();
+      if (mounted) setState(() {});
+    } catch (_) {
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No se pudo guardar la preferencia.')),
+        );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final prefs = widget.prefs;
+    Widget heading(String title) => Padding(
+      padding: const EdgeInsets.fromLTRB(2, 14, 2, 10),
+      child: Semantics(
+        header: true,
+        child: Text(
+          title,
+          style: TextStyle(
+            fontWeight: FontWeight.w800,
+            fontSize: 18,
+            color: context.lq.lilac,
+          ),
+        ),
+      ),
+    );
+    Widget toggle(
+      String key,
+      String title,
+      String help, {
+      bool initial = false,
+    }) => SwitchListTile.adaptive(
+      title: Text(title),
+      subtitle: Text(help),
+      value: prefs.getBool(key) ?? initial,
+      onChanged: (v) => put(key, v),
+    );
+    return SettingsBody('Accesibilidad', [
+      heading('Lectura'),
+      OptionGroup([
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Tamaño del texto',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'Si la letra del sistema es mayor, se conserva su tamaño.',
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  for (final (i, name) in const [
+                    'Sistema',
+                    'Grande',
+                    'Muy grande',
+                  ].indexed)
+                    ChoiceChip(
+                      label: Text(name),
+                      selected: accessSize(prefs) == i,
+                      onSelected: (_) => put('access-size', i),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        toggle(
+          'access-bold',
+          'Texto en negrita',
+          'Destaca el texto en toda la aplicación.',
+        ),
+        toggle(
+          'access-contrast',
+          'Contraste alto',
+          'Refuerza el texto y los bordes. Suspende el cristal y el diseño compacto sin perder tus preferencias.',
+        ),
+      ]),
+      heading('Movimiento y navegación'),
+      OptionGroup([
+        toggle(
+          'look-still',
+          'Reducir movimiento',
+          'La llama y los cambios de sección quedan sin animación.',
+        ),
+        toggle(
+          'lq-swipe',
+          'Deslizar entre pestañas',
+          'Hacia la derecha para volver a la pestaña anterior y hacia la izquierda para avanzar.',
+          initial: true,
+        ),
+      ]),
+      heading('Lector de pantalla y teclado'),
+      const Panel(
+        Text(
+          'Con TalkBack o VoiceOver, recorre los controles y toca dos veces para activarlos. Puedes cambiar de sección con la barra de pestañas. Al detectar la navegación accesible del sistema, LifeQuest reserva los gestos para el lector.\n\nCon teclado, usa Tab para recorrer los controles y Entrar para activarlos. Ctrl + Re Pág vuelve a la pestaña anterior y Ctrl + Av Pág avanza.',
+        ),
       ),
     ]);
   }

@@ -25,13 +25,12 @@ class Preview extends StatefulWidget {
 }
 
 class _PreviewState extends State<Preview> {
-  int tab = 0, travel = 0, event = 0;
+  int tab = 0, travel = 0;
   final rewards = GlobalKey<RewardLayerState>();
   void toggle(int i) {
     rewards.currentState?.clear();
     setState(() {
       done[i] = !done[i];
-      if (done[i]) event++;
     });
     if (done[i])
       rewards.currentState?.show(
@@ -262,7 +261,6 @@ class _PreviewState extends State<Preview> {
                                   children: [
                                     LiveFlame(
                                       days: count == 3 ? 8 : 7,
-                                      event: event,
                                       lit: count == 3,
                                     ),
                                     const SizedBox(width: 10),

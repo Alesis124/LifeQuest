@@ -115,9 +115,8 @@ class _ProfilePhotoState extends State<ProfilePhoto> {
   );
   void notify(String text) {
     if (mounted)
-      ScaffoldMessenger.maybeOf(
-        context,
-      )?.showSnackBar(SnackBar(content: Text(text)));
+      ScaffoldMessenger.maybeOf(context)
+          ?.showSnackBar(SnackBar(content: Text(text)));
   }
 
   Future<AvatarEdit?> _pick() async {
@@ -572,7 +571,7 @@ class _AvatarCropPageState extends State<AvatarCropPage> {
   late final ValueNotifier<AvatarFraming> _frame;
   late final Widget _image;
   double _startScale = 1;
-  bool _saving = false;
+  bool _saving = false, _showArrows = false;
   Offset _tap = Offset.zero;
 
   @override
@@ -710,6 +709,83 @@ class _AvatarCropPageState extends State<AvatarCropPage> {
     },
   );
 
+  Widget _arrows() => ValueListenableBuilder<AvatarFraming>(
+    valueListenable: _frame,
+    builder: (context, view, _) {
+      Widget arrow(String label, IconData icon, Offset delta) {
+        final next = view.move(
+          widget.prepared,
+          zoom: view.scale,
+          focal: Offset.zero,
+          delta: delta * .04,
+        );
+        return IconButton(
+          tooltip: 'Mover foto $label',
+          color: Colors.white,
+          disabledColor: Colors.white38,
+          onPressed: _saving || next.offset == view.offset
+              ? null
+              : () => _update(
+                  _frame.value.move(
+                    widget.prepared,
+                    zoom: _frame.value.scale,
+                    focal: Offset.zero,
+                    delta: delta * .04,
+                  ),
+                ),
+          icon: Icon(icon),
+        );
+      }
+
+      final x = (view.offset.dx * 100).round();
+      final y = (view.offset.dy * 100).round();
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              x == 0 && y == 0
+                  ? 'Foto centrada'
+                  : [
+                      if (x != 0)
+                        '${x.abs()} % ${x < 0 ? "a la izquierda" : "a la derecha"}',
+                      if (y != 0) '${y.abs()} % ${y < 0 ? "arriba" : "abajo"}',
+                    ].join(', '),
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white),
+            ),
+          ),
+          Wrap(
+            alignment: WrapAlignment.center,
+            children: [
+              arrow(
+                'a la izquierda',
+                Icons.arrow_back_rounded,
+                const Offset(-1, 0),
+              ),
+              arrow(
+                'hacia arriba',
+                Icons.arrow_upward_rounded,
+                const Offset(0, -1),
+              ),
+              arrow(
+                'hacia abajo',
+                Icons.arrow_downward_rounded,
+                const Offset(0, 1),
+              ),
+              arrow(
+                'a la derecha',
+                Icons.arrow_forward_rounded,
+                const Offset(1, 0),
+              ),
+            ],
+          ),
+        ],
+      );
+    },
+  );
+
   Widget _controls(BuildContext context) {
     final scale = _frame.value.scale;
     final canZoomIn = scale < AvatarFraming.maxScale;
@@ -728,9 +804,8 @@ class _AvatarCropPageState extends State<AvatarCropPage> {
               Text(
                 info,
                 textAlign: TextAlign.center,
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: Colors.white70),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: Colors.white70),
               ),
               if (widget.limited && widget.onReplace != null)
                 TextButton.icon(
@@ -755,13 +830,16 @@ class _AvatarCropPageState extends State<AvatarCropPage> {
                     icon: const Icon(Icons.zoom_out),
                   ),
                   Expanded(
-                    child: Slider(
-                      value: scale,
-                      min: 1,
-                      max: AvatarFraming.maxScale,
-                      semanticFormatterCallback: (v) =>
-                          '${(v * 100).round()} %',
-                      onChanged: _saving ? null : _zoom,
+                    child: Semantics(
+                      label: 'Zoom de la foto',
+                      child: Slider(
+                        value: scale,
+                        min: 1,
+                        max: AvatarFraming.maxScale,
+                        semanticFormatterCallback: (v) =>
+                            '${(v * 100).round()} %',
+                        onChanged: _saving ? null : _zoom,
+                      ),
                     ),
                   ),
                   IconButton(
@@ -774,6 +852,7 @@ class _AvatarCropPageState extends State<AvatarCropPage> {
                   ),
                 ],
               ),
+              if (_showArrows) _arrows(),
               const SizedBox(height: 6),
               Wrap(
                 alignment: WrapAlignment.center,
@@ -832,6 +911,14 @@ class _AvatarCropPageState extends State<AvatarCropPage> {
         child: Text(widget.editing ? 'Editar foto de perfil' : 'Ajustar foto'),
       ),
       actions: [
+        IconButton(
+          tooltip: _showArrows ? 'Ocultar flechas' : 'Mover foto con flechas',
+          isSelected: _showArrows,
+          onPressed: _saving
+              ? null
+              : () => setState(() => _showArrows = !_showArrows),
+          icon: const Icon(Icons.open_with_rounded),
+        ),
         if (_frame.value.modified)
           TextButton(
             style: TextButton.styleFrom(foregroundColor: Colors.white),

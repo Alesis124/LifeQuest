@@ -1,5 +1,7 @@
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+
 import 'dart:convert';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -14,6 +16,7 @@ import 'package:lifequest/reminders.dart';
 import 'package:lifequest/style.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
+
 import 'update091_test.dart' show open, tap, back, closeApp;
 import 'update092_test.dart' show mockPhone, profile, settings, scope;
 
@@ -83,77 +86,66 @@ void main() {
       );
     },
   );
-  test(
-    'Salta tareas acabadas, oculta la medicación, programa más de 7 días y respeta el cambio de hora',
-    () {
-      final loc = tz.getLocation('Europe/Madrid');
-      final now = tz.TZDateTime(loc, 2026, 3, 23, 10, 30);
-      final g = Game()
-        ..quests.addAll([
-          Quest(
-            id: '1',
-            title: 'Privado',
-            start: dayKey(now),
-            frequency: 'repeat',
-            time: '09:45',
-            medication: true,
-          ),
-          Quest(id: '2', title: 'terminada', start: dayKey(now), time: '12:00'),
-          Quest(id: '3', title: 'sin hora', start: dayKey(now)),
-        ]);
-      g.toggle(g.quests[1], now);
-      final plan = reminderPlan(g, now, review: false);
-      expect(plan, hasLength(60));
-      expect(plan.first.when.day, 24);
-      expect(
-        plan.first.when.timeZoneOffset,
-        isNot(plan.last.when.timeZoneOffset),
-      );
-      for (final a in plan) {
-        expect(a.body, 'Tienes un registro personal pendiente.');
-        expect(a.when.hour, 9);
-        expect(a.when.minute, 45);
-      }
-      expect(reminderPlan(g, now).first.when.hour, 22);
-    },
-  );
-  test(
-    'El widget oculta títulos por defecto y nunca envía cuerpo, audio ni medicación',
-    () {
-      final day = DateTime(2026, 12, 20);
-      final game = Game()
-        ..quests.addAll([
-          Quest(
-            id: 'a',
-            title: 'Secreto',
-            medication: true,
-            start: dayKey(day),
-          ),
-          Quest(id: 'b', title: 'Comprar pan', start: dayKey(day)),
-        ]);
-      game.notes.addAll([
-        (Memo()
-              ..title = 'Prioridad'
-              ..pinned = true
-              ..body = 'Contenido privado')
-            .encode(),
-        (Memo()
-              ..title = 'Otra'
-              ..voice = 'fichero privado')
-            .encode(),
+  test('Salta tareas acabadas, oculta la medicación, programa más de 7 días y respeta el cambio de hora', () {
+    final loc = tz.getLocation('Europe/Madrid');
+    final now = tz.TZDateTime(loc, 2026, 3, 23, 10, 30);
+    final g = Game()
+      ..quests.addAll([
+        Quest(
+          id: '1',
+          title: 'Privado',
+          start: dayKey(now),
+          frequency: 'repeat',
+          time: '09:45',
+          medication: true,
+        ),
+        Quest(id: '2', title: 'terminada', start: dayKey(now), time: '12:00'),
+        Quest(id: '3', title: 'sin hora', start: dayKey(now)),
       ]);
-      final small = QuestWidget.snapshot(game, day);
-      expect(small['days'][dayKey(day)]['pending'], 2);
-      expect(small['days']['2026-12-21']['pending'], 0);
-      expect(small['notes'], '');
-      expect(jsonEncode(small), isNot(contains('Comprar pan')));
-      final rich = QuestWidget.snapshot(game, day, titles: true, notes: true);
-      expect(rich['notes'], 'Prioridad\nOtra');
-      expect(jsonEncode(rich), contains('Comprar pan'));
-      expect(jsonEncode(rich), isNot(contains('privado')));
-      expect(jsonEncode(rich), isNot(contains('Secreto')));
-    },
-  );
+    g.toggle(g.quests[1], now);
+    final plan = reminderPlan(g, now, review: false);
+    expect(plan, hasLength(60));
+    expect(plan.first.when.day, 24);
+    expect(
+      plan.first.when.timeZoneOffset,
+      isNot(plan.last.when.timeZoneOffset),
+    );
+    for (final a in plan) {
+      expect(a.body, 'Tienes un registro personal pendiente.');
+      expect(a.when.hour, 9);
+      expect(a.when.minute, 45);
+    }
+    expect(reminderPlan(g, now).first.when.hour, 22);
+  });
+  test('El widget oculta títulos por defecto y nunca envía cuerpo, audio ni medicación', () {
+    final day = DateTime(2026, 12, 20);
+    final game = Game()
+      ..quests.addAll([
+        Quest(id: 'a', title: 'Secreto', medication: true, start: dayKey(day)),
+        Quest(id: 'b', title: 'Comprar pan', start: dayKey(day)),
+      ]);
+    game.notes.addAll([
+      (Memo()
+            ..title = 'Prioridad'
+            ..pinned = true
+            ..body = 'Contenido privado')
+          .encode(),
+      (Memo()
+            ..title = 'Otra'
+            ..voice = 'fichero privado')
+          .encode(),
+    ]);
+    final small = QuestWidget.snapshot(game, day);
+    expect(small['days'][dayKey(day)]['pending'], 2);
+    expect(small['days']['2026-12-21']['pending'], 0);
+    expect(small['notes'], '');
+    expect(jsonEncode(small), isNot(contains('Comprar pan')));
+    final rich = QuestWidget.snapshot(game, day, titles: true, notes: true);
+    expect(rich['notes'], 'Prioridad\nOtra');
+    expect(jsonEncode(rich), contains('Comprar pan'));
+    expect(jsonEncode(rich), isNot(contains('privado')));
+    expect(jsonEncode(rich), isNot(contains('Secreto')));
+  });
   testWidgets(
     'Ajustes busca sin acentos y conserva color y cristal entre sesiones',
     (t) async {
@@ -323,7 +315,8 @@ void main() {
     final help = manifest.listAssets().where(
       (n) => n.startsWith('assets/help/'),
     );
-    expect(help, hasLength(16));
+    expect(help, hasLength(17));
+    expect(help, contains('assets/help/accesibilidad.png'));
     await closeApp(t);
   });
   testWidgets(
@@ -395,6 +388,11 @@ void main() {
       expect(prefs.getBool('reminders-$scope'), isNot(isTrue));
       await tap(t, find.text('Recordatorios locales'));
       expect(prefs.getBool('reminders-$scope'), isTrue);
+      await tap(t, find.text('Nombrar la última tarea'));
+      expect(prefs.getBool('review-names-$scope'), isFalse);
+      await tap(t, find.text('Hora de revisión'));
+      expect(find.byType(TimePickerDialog), findsOneWidget);
+      await back(t);
       await tap(t, find.text('Revisión de las 22:30'));
       expect(prefs.getBool('review-$scope'), isFalse);
       await tap(t, find.text('Recordatorios locales'));
@@ -470,6 +468,17 @@ void main() {
     g.quests.first.title = 'Clase modificada';
     await Reminders.refresh(g, enabled: true, review: false);
     expect(planned[1]!['body'], 'Clase modificada');
+    await Reminders.refresh(g, enabled: true);
+    expect(planned.keys, unorderedEquals([1, 2, 900]));
+    expect(planned[2]!['body'], contains('«Clase modificada»'));
+    await Reminders.refresh(g, enabled: true, showTitle: false);
+    expect(planned[2]!['body'], isNot(contains('Clase modificada')));
+    g.toggle(g.quests.first, tomorrow);
+    await Reminders.refresh(g, enabled: true);
+    expect(planned.keys, [900]);
+    g.toggle(g.quests.first, tomorrow);
+    await Reminders.refresh(g, enabled: true);
+    expect(planned.keys, unorderedEquals([1, 2, 900]));
     await Reminders.refresh(g, enabled: false);
     expect(planned.keys, [900]);
   });

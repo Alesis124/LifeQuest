@@ -1,8 +1,11 @@
 import 'motion.dart';
+
 import 'dart:async';
 import 'dart:typed_data';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
+
 import 'note_data.dart';
 import 'note_draw.dart';
 import 'style.dart';
@@ -63,6 +66,7 @@ class _ImageState extends State<NoteImage> {
         borderRadius: BorderRadius.circular(13),
         child: Image.memory(
           s.data!,
+          semanticLabel: 'Imagen adjunta a la nota',
           width: double.infinity,
           height: widget.full ? null : 135,
           fit: widget.full ? BoxFit.contain : BoxFit.cover,
@@ -121,132 +125,148 @@ class NotesBoard extends StatelessWidget {
       ),
       child: Material(
         type: MaterialType.transparency,
-        child: InkWell(
-          onTap: () => open(index, NoteKind.text),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(13, 5, 8, 11),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Icon(_icons[type], size: 18, color: color),
-                    const Spacer(),
-                    IconButton(
-                      tooltip: m.pinned ? 'Desfijar' : 'Fijar',
-                      visualDensity: VisualDensity.compact,
-                      onPressed: () {
-                        m.pinned = !m.pinned;
-                        update(index, m);
-                      },
-                      icon: Pulse(
-                        value: m.pinned,
-                        highlight: m.pinned,
-                        burst: true,
-                        child: Icon(
-                          m.pinned ? Icons.push_pin : Icons.push_pin_outlined,
-                          color: m.pinned ? context.lq.gold : context.lq.subtle,
-                          size: 18,
+        child: Semantics(
+          container: true,
+          button: true,
+          label:
+              'Abrir nota de ${noteLabels[type].toLowerCase()}${m.pinned ? ", fijada" : ""}',
+          child: InkWell(
+            onTap: () => open(index, NoteKind.text),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(13, 5, 8, 11),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Icon(_icons[type], size: 18, color: color),
+                      const Spacer(),
+                      IconButton(
+                        tooltip: m.pinned ? 'Desfijar' : 'Fijar',
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () {
+                          m.pinned = !m.pinned;
+                          update(index, m);
+                        },
+                        icon: Pulse(
+                          value: m.pinned,
+                          highlight: m.pinned,
+                          burst: true,
+                          child: Icon(
+                            m.pinned ? Icons.push_pin : Icons.push_pin_outlined,
+                            color: m.pinned
+                                ? context.lq.gold
+                                : context.lq.subtle,
+                            size: 18,
+                          ),
                         ),
                       ),
+                      IconButton(
+                        tooltip: 'Eliminar nota',
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () => remove(index),
+                        icon: Icon(
+                          Icons.delete_outline,
+                          size: 19,
+                          color: context.lq.subtle,
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (m.photo != null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10, right: 5),
+                      child: NoteImage(m.photo!, key: ValueKey(m.photo)),
                     ),
-                    IconButton(
-                      tooltip: 'Eliminar nota',
-                      visualDensity: VisualDensity.compact,
-                      onPressed: () => remove(index),
-                      icon: Icon(
-                        Icons.delete_outline,
-                        size: 19,
-                        color: context.lq.subtle,
+                  if (m.ink.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10, right: 5),
+                      child: Sketch(m.ink),
+                    ),
+                  if (m.empty) const Text('Nota vacía'),
+                  if (m.title.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 5),
+                      child: Text(
+                        m.title,
+                        style: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
+                        ),
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                  ],
-                ),
-                if (m.photo != null)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 10, right: 5),
-                    child: NoteImage(m.photo!, key: ValueKey(m.photo)),
-                  ),
-                if (m.ink.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 10, right: 5),
-                    child: Sketch(m.ink),
-                  ),
-                if (m.empty) const Text('Nota vacía'),
-                if (m.title.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 5),
-                    child: Text(
-                      m.title,
-                      style: const TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w700,
-                      ),
-                      maxLines: 3,
+                  if (m.body.isNotEmpty)
+                    Text(
+                      m.body,
+                      maxLines: 7,
                       overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(height: 1.45),
                     ),
-                  ),
-                if (m.body.isNotEmpty)
-                  Text(
-                    m.body,
-                    maxLines: 7,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(height: 1.45),
-                  ),
-                if (m.voice != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Row(
-                      children: [
-                        Icon(Icons.play_circle_outline, color: context.lq.gold),
-                        const SizedBox(width: 6),
-                        Flexible(
-                          child: Text('Audio · ${_duration(m.duration)}'),
-                        ),
-                      ],
-                    ),
-                  ),
-                for (final row in pending.take(5))
-                  InkWell(
-                    onTap: () {
-                      row.done = true;
-                      update(index, m);
-                    },
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 43),
+                  if (m.voice != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
                       child: Row(
                         children: [
                           Icon(
-                            Icons.check_box_outline_blank_rounded,
-                            size: 20,
-                            color: context.lq.mint,
+                            Icons.play_circle_outline,
+                            color: context.lq.gold,
                           ),
-                          const SizedBox(width: 7),
-                          Expanded(
-                            child: Text(
-                              row.text,
-                              maxLines: 3,
-                              overflow: TextOverflow.ellipsis,
-                            ),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text('Audio · ${_duration(m.duration)}'),
                           ),
                         ],
                       ),
                     ),
-                  ),
-                if (pending.length > 5)
-                  Text(
-                    'Y ${pending.length - 5} más',
-                    style: TextStyle(color: context.lq.subtle),
-                  ),
-                if (count > 0)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 9),
-                    child: Text(
-                      _count(count),
-                      style: TextStyle(color: context.lq.mint, fontSize: 13),
+                  for (final row in pending.take(5))
+                    Semantics(
+                      container: true,
+                      checked: row.done,
+                      hint: 'Marcar como hecho',
+                      child: InkWell(
+                        onTap: () {
+                          row.done = true;
+                          update(index, m);
+                        },
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 48),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.check_box_outline_blank_rounded,
+                                size: 20,
+                                color: context.lq.mint,
+                              ),
+                              const SizedBox(width: 7),
+                              Expanded(
+                                child: Text(
+                                  row.text,
+                                  maxLines: 3,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
-              ],
+                  if (pending.length > 5)
+                    Text(
+                      'Y ${pending.length - 5} más',
+                      style: TextStyle(color: context.lq.subtle),
+                    ),
+                  if (count > 0)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 9),
+                      child: Text(
+                        _count(count),
+                        style: TextStyle(color: context.lq.mint, fontSize: 13),
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
         ),
@@ -290,7 +310,9 @@ class NotesBoard extends StatelessWidget {
         const SizedBox(height: 17),
         LayoutBuilder(
           builder: (c, b) {
-            final w = b.maxWidth / 5;
+            final w =
+                b.maxWidth /
+                (MediaQuery.textScalerOf(context).scale(13) > 16 ? 3 : 5);
             return Wrap(
               alignment: WrapAlignment.spaceAround,
               runSpacing: 10,
@@ -322,6 +344,8 @@ class NotesBoard extends StatelessWidget {
                             const SizedBox(height: 6),
                             Text(
                               noteLabels[k.index],
+                              semanticsLabel:
+                                  'Crear nota de ${noteLabels[k.index].toLowerCase()}',
                               textAlign: TextAlign.center,
                               style: const TextStyle(
                                 fontSize: 13,
@@ -683,6 +707,9 @@ class _EditorState extends State<MemoPage> with WidgetsBindingObserver {
           burst: line.done,
           highlight: line.done,
           child: Checkbox(
+            semanticLabel: line.text.trim().isEmpty
+                ? 'Elemento sin texto'
+                : line.text,
             value: line.done,
             onChanged: (_) {
               if (line.text.trim().isEmpty) return;

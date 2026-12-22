@@ -1,5 +1,7 @@
 import 'motion.dart';
+
 import 'package:material_ui/material_ui.dart';
+
 import 'model.dart';
 import 'style.dart';
 
@@ -214,12 +216,14 @@ class AgendaPicker extends StatelessWidget {
   final ValueChanged<DateTime> onDay;
   final bool Function(DateTime)? hasTasks;
   final Set<String> eventDays;
+  final bool headerSwipeOnly;
   const AgendaPicker({
     super.key,
     required this.selected,
     required this.onDay,
     this.hasTasks,
     this.eventDays = const {},
+    this.headerSwipeOnly = false,
   });
 
   @override
@@ -251,6 +255,7 @@ class AgendaPicker extends StatelessWidget {
       return Expanded(
         child: Semantics(
           label: [
+            if (k == today) 'Hoy',
             pretty(d),
             '$y',
             if (task) 'con tareas',
@@ -318,63 +323,65 @@ class AgendaPicker extends StatelessWidget {
       );
     }
 
-    return GestureDetector(
+    Widget swipe(Widget child) => GestureDetector(
+      excludeFromSemantics: true,
+      behavior: HitTestBehavior.opaque,
       onHorizontalDragEnd: (e) {
         final v = e.primaryVelocity ?? 0;
         if (v.abs() > 140) move(v < 0 ? 1 : -1);
       },
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(8, 6, 8, 10),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              children: [
-                IconButton(
-                  tooltip: 'Mes anterior',
-                  onPressed: canBack ? () => move(-1) : null,
-                  icon: const Icon(Icons.chevron_left),
-                ),
-                Expanded(
-                  child: TextButton(
-                    key: const ValueKey('change-year'),
-                    onPressed: () async {
-                      final choice = await chooseYearAndMonth(
-                        context,
-                        selected,
-                      );
-                      if (context.mounted && choice != null) onDay(choice);
-                    },
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            capitalize(
-                              MaterialLocalizations.of(
-                                context,
-                              ).formatMonthYear(selected),
-                            ),
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 17,
-                            ),
-                          ),
-                          const Icon(Icons.expand_more, size: 20),
-                        ],
-                      ),
+      child: child,
+    );
+    final header = Row(
+      children: [
+        IconButton(
+          tooltip: 'Mes anterior',
+          onPressed: canBack ? () => move(-1) : null,
+          icon: const Icon(Icons.chevron_left),
+        ),
+        Expanded(
+          child: TextButton(
+            key: const ValueKey('change-year'),
+            onPressed: () async {
+              final choice = await chooseYearAndMonth(context, selected);
+              if (context.mounted && choice != null) onDay(choice);
+            },
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    capitalize(
+                      MaterialLocalizations.of(context)
+                          .formatMonthYear(selected),
+                    ),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 17,
                     ),
                   ),
-                ),
-                IconButton(
-                  tooltip: 'Mes siguiente',
-                  onPressed: canNext ? () => move(1) : null,
-                  icon: const Icon(Icons.chevron_right),
-                ),
-              ],
+                  const Icon(Icons.expand_more, size: 20),
+                ],
+              ),
             ),
-            Padding(
+          ),
+        ),
+        IconButton(
+          tooltip: 'Mes siguiente',
+          onPressed: canNext ? () => move(1) : null,
+          icon: const Icon(Icons.chevron_right),
+        ),
+      ],
+    );
+    final calendar = Padding(
+      padding: const EdgeInsets.fromLTRB(8, 6, 8, 10),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          headerSwipeOnly ? swipe(header) : header,
+          ExcludeSemantics(
+            child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 6),
               child: Row(
                 children: [
@@ -394,51 +401,50 @@ class AgendaPicker extends StatelessWidget {
                 ],
               ),
             ),
-            MonthMotion(
-              month: y * 12 + m,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
+          ),
+          MonthMotion(
+            month: y * 12 + m,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (int row = 0; row * 7 < start + days; row++)
+                  Row(
+                    children: [
+                      for (int col = 0; col < 7; col++)
+                        cell(row * 7 + col - start + 1),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+          if (eventDays.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Wrap(
+                spacing: 16,
+                runSpacing: 4,
                 children: [
-                  for (int row = 0; row * 7 < start + days; row++)
+                  for (final label in ['Tareas', 'Eventos'])
                     Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        for (int col = 0; col < 7; col++)
-                          cell(row * 7 + col - start + 1),
+                        dot(
+                          label == 'Tareas' ? scheme.primary : scheme.tertiary,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          label,
+                          style: Theme.of(context).textTheme.labelSmall,
+                        ),
                       ],
                     ),
                 ],
               ),
             ),
-            if (eventDays.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Wrap(
-                  spacing: 16,
-                  runSpacing: 4,
-                  children: [
-                    for (final label in ['Tareas', 'Eventos'])
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          dot(
-                            label == 'Tareas'
-                                ? scheme.primary
-                                : scheme.tertiary,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            label,
-                            style: Theme.of(context).textTheme.labelSmall,
-                          ),
-                        ],
-                      ),
-                  ],
-                ),
-              ),
-          ],
-        ),
+        ],
       ),
     );
+    return headerSwipeOnly ? calendar : swipe(calendar);
   }
 }
 

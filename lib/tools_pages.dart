@@ -1,7 +1,9 @@
 import 'widget_preview.dart';
 import 'model.dart';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
 import 'look.dart';
 import 'integrations.dart';
 import 'reminders.dart';
@@ -101,6 +103,12 @@ class _AlertsPageState extends State<AlertsPage> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final enabled = widget.prefs.getBool(key) ?? false;
+    final review = widget.prefs.getBool(daily) ?? true;
+    final minute = (widget.prefs.getInt('evening-${widget.space}') ?? 1350)
+        .clamp(0, 1439);
+    final time = TimeOfDay(hour: minute ~/ 60, minute: minute % 60);
+    final clock = MaterialLocalizations.of(context)
+        .formatTimeOfDay(time, alwaysUse24HourFormat: true);
     return SettingsBody('Notificaciones', [
       Panel(
         Column(
@@ -152,19 +160,55 @@ class _AlertsPageState extends State<AlertsPage> with WidgetsBindingObserver {
           onChanged: busy ? null : (v) => toggle(key, v),
         ),
         SwitchListTile.adaptive(
-          title: const Text('Revisión de las 22:30'),
-          subtitle: const Text('Solo si queda algo pendiente.'),
-          value: widget.prefs.getBool(daily) ?? true,
+          title: Text('Revisión de las $clock'),
+          subtitle: const Text(
+            'Solo si te faltan tareas para la racha de hoy.',
+          ),
+          value: review,
           onChanged: !enabled || busy ? null : (v) => toggle(daily, v),
         ),
+        if (enabled && review) ...[
+          ListTile(
+            leading: const Icon(Icons.schedule_outlined),
+            title: const Text('Hora de revisión'),
+            trailing: Text(clock),
+            onTap: busy
+                ? null
+                : () async {
+                    final chosen = await showTimePicker(
+                      context: context,
+                      initialTime: time,
+                      helpText: 'Revisión de la racha',
+                    );
+                    if (!mounted || chosen == null || chosen == time) return;
+                    await run(() async {
+                      if (!await widget.prefs.setInt(
+                        'evening-${widget.space}',
+                        chosen.hour * 60 + chosen.minute,
+                      )) {
+                        throw StateError('storage');
+                      }
+                      await widget.refresh();
+                    });
+                  },
+          ),
+          SwitchListTile.adaptive(
+            title: const Text('Nombrar la última tarea'),
+            subtitle: const Text(
+              'En el aviso de racha, si solo falta una. La medicación siempre se oculta.',
+            ),
+            value: widget.prefs.getBool('review-names-${widget.space}') ?? true,
+            onChanged: busy
+                ? null
+                : (v) => toggle('review-names-${widget.space}', v),
+          ),
+        ],
         if (androidPhone)
           ListTile(
             leading: const Icon(Icons.alarm),
             title: const Text('Alarmas exactas'),
             subtitle: Text(
-              exact
-                  ? 'Permitidas por Android'
-                  : 'Opcional. Sin este permiso Android puede retrasar los avisos.',
+              exact ? 'Permitidas por Android' : 'Opcional. Sin este permiso Android puede retrasar los avisos.',
             ),
             trailing: Icon(
               exact ? Icons.check_circle_outline : Icons.chevron_right,
@@ -289,9 +333,8 @@ class _WidgetsPageState extends State<WidgetsPage> {
     return SettingsBody('Widgets', [
       Text(
         'Añade un widget a la pantalla de inicio',
-        style: Theme.of(
-          context,
-        ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+        style: Theme.of(context).textTheme.titleLarge
+            ?.copyWith(fontWeight: FontWeight.w800),
       ),
       const SizedBox(height: 14),
       OptionGroup([
@@ -327,8 +370,7 @@ class _WidgetsPageState extends State<WidgetsPage> {
       ]),
       const SizedBox(height: 12),
       Text(
-        notice ??
-            'Toca un nombre para ver la vista previa y + para añadirlo. El tamaño final depende del escritorio.',
+        notice ?? 'Toca un nombre para ver la vista previa y + para añadirlo. El tamaño final depende del escritorio.',
         style: TextStyle(color: context.lq.subtle),
       ),
       const SizedBox(height: 20),

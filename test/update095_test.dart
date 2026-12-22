@@ -159,7 +159,7 @@ void main() {
               children: [
                 Pulse(value: n, burst: true, child: const Icon(Icons.check)),
                 MonthMotion(month: n, child: const Text('Mes')),
-                LiveFlame(days: n, lit: true, event: n),
+                LiveFlame(days: n, lit: true),
               ],
             ),
           ),

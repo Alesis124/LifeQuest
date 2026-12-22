@@ -16,6 +16,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 import 'package:lifequest/session.dart';
+
 import 'session098_test.dart' show MemoryVault, reply, login;
 
 class _Picker extends ImagePickerPlatform {
@@ -69,6 +70,28 @@ Future<void> size(WidgetTester t, Size dimensions) async {
 }
 
 void main() {
+  testWidgets('Alternativa al arrastre para encuadrar la foto', (t) async {
+    await t.pumpWidget(
+      MaterialApp(
+        home: AvatarCropPage(
+          prepared: picture(),
+          initial: const AvatarFraming(scale: 2),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Mover foto con flechas'));
+    await t.pumpAndSettle();
+    final start = t.getCenter(preview);
+    await t.tap(find.byTooltip('Mover foto a la derecha'));
+    await t.pumpAndSettle();
+    expect(t.getCenter(preview).dx, greaterThan(start.dx));
+    expect(find.text('4 % a la derecha'), findsOneWidget);
+    await t.tap(find.byTooltip('Mover foto a la izquierda'));
+    await t.pumpAndSettle();
+    expect(find.text('Foto centrada'), findsOneWidget);
+    expect(t.getCenter(preview).dx, closeTo(start.dx, .01));
+  });
   TestWidgetsFlutterBinding.ensureInitialized();
   final source = picture();
   final cropped = cropAvatarBytes(
@@ -115,9 +138,8 @@ void main() {
       expect(await b.load('webp-publicado', updated: 't1'), isNull);
       expect(await a.load('webp-nuevo', updated: 't1'), isNull);
       expect(await a.load('webp-publicado', updated: 't2'), isNull);
-      final loaded = (await AvatarArchive.forProfile(
-        'usuario-a',
-      ).load('webp-publicado', updated: 't1'))!;
+      final loaded = (await AvatarArchive.forProfile('usuario-a')
+          .load('webp-publicado', updated: 't1'))!;
       expect(loaded.framing.offset, view.offset);
       expect(loaded.framing.turns, 1);
       expect(loaded.framing.scale, 2.4);

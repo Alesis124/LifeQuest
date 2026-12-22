@@ -1,18 +1,24 @@
+import 'section_navigation.dart';
 import 'session.dart';
 import 'device_access.dart';
 import 'reward.dart';
 import 'motion.dart';
 import 'task_sync.dart';
 import 'spark.dart';
+
 import 'dart:async';
+
 import 'lifequest_firebase.dart';
+
 import 'dart:convert';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:home_widget/home_widget.dart';
+
 import 'look.dart';
 import 'progress_share.dart';
 import 'tools_pages.dart';
@@ -174,21 +180,28 @@ class _LifeQuestState extends State<LifeQuest> {
   Widget build(BuildContext context) => MaterialApp(
     title: 'LifeQuest',
     debugShowCheckedModeBanner: false,
-    theme: lifeTheme(Brightness.light, readLook(prefs, Brightness.light)),
-    darkTheme: lifeTheme(Brightness.dark, readLook(prefs, Brightness.dark)),
+    theme: lifeTheme(
+      Brightness.light,
+      readLook(
+        prefs,
+        Brightness.light,
+        highContrast: MediaQuery.highContrastOf(context),
+      ),
+    ),
+    darkTheme: lifeTheme(
+      Brightness.dark,
+      readLook(
+        prefs,
+        Brightness.dark,
+        highContrast: MediaQuery.highContrastOf(context),
+      ),
+    ),
     themeMode: mode,
     locale: const Locale('es', 'ES'),
     supportedLocales: const [Locale('es', 'ES')],
     localizationsDelegates: GlobalMaterialLocalizations.delegates,
-    builder: (c, w) => MediaQuery(
-      data: MediaQuery.of(c).copyWith(
-        alwaysUse24HourFormat: true,
-        disableAnimations:
-            MediaQuery.disableAnimationsOf(c) ||
-            (prefs.getBool('look-still') ?? false),
-      ),
-      child: w!,
-    ),
+    builder: (c, w) =>
+        MediaQuery(data: accessMedia(MediaQuery.of(c), prefs), child: w!),
     home: local
         ? (signedOut
               ? SignedOut(enter)
@@ -421,6 +434,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     widgetLink?.cancel();
+    pageFocus.dispose();
     eventDays.dispose();
     taskSearch.dispose();
     noteSearch.dispose();
@@ -452,6 +466,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           g,
           enabled: enabled,
           review: widget.prefs.getBool('review-$space') ?? true,
+          reviewMinute: widget.prefs.getInt('evening-$space') ?? 1350,
+          showTitle: widget.prefs.getBool('review-names-$space') ?? true,
         );
       } catch (_) {
         if (enabled)
@@ -587,7 +603,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   }
 
   final rewards = GlobalKey<RewardLayerState>();
-  int flameEvent = 0, travel = 0;
+  int travel = 0;
 
   void complete(Quest q, DateTime d) {
     if (!g.quests.contains(q) || !g.due(d).contains(q)) return;
@@ -603,10 +619,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     final checked = g.done(q, d);
     final affectsStreak = today && q.required;
     final wasLit = affectsStreak && g.completeDay(now);
-    change(() {
-      g.toggle(q, d);
-      if (affectsStreak && !checked && g.done(q, d)) flameEvent++;
-    });
+    change(() => g.toggle(q, d));
     if (g.done(q, d) == checked) return;
     if (checked) {
       message('Tarea pendiente de nuevo.');
@@ -715,42 +728,67 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           accent: context.lq.mint,
           child: Row(
             children: [
-              Tooltip(
-                message: done ? 'Marcar como pendiente' : 'Completar tarea',
-                child: Pulse(
-                  key: ValueKey((q.id, dayKey(d))),
-                  value: done,
-                  highlight: done,
-                  burst: true,
-                  child: Checkbox(
-                    value: done,
-                    shape: const CircleBorder(),
-                    activeColor: context.lq.mint,
-                    onChanged: (_) => complete(q, d),
-                  ),
-                ),
-              ),
               Expanded(
-                child: InkWell(
-                  onTap: () => complete(q, d),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                child: MergeSemantics(
+                  child: Row(
                     children: [
-                      Text(
-                        q.title,
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                          color: done ? context.lq.subtle : null,
-                          decoration: done ? TextDecoration.lineThrough : null,
+                      Tooltip(
+                        excludeFromSemantics: true,
+                        message: done
+                            ? 'Marcar como pendiente'
+                            : 'Completar tarea',
+                        child: Pulse(
+                          key: ValueKey((q.id, dayKey(d))),
+                          value: done,
+                          highlight: done,
+                          burst: true,
+                          child: Checkbox(
+                            semanticLabel: [
+                              q.title,
+                              ...meta,
+                              q.required ? 'Cuenta para la racha' : 'Opcional',
+                              if (q.items.isNotEmpty)
+                                '${items.length} de ${q.items.length} subtareas',
+                            ].join(', '),
+                            value: done,
+                            shape: const CircleBorder(),
+                            activeColor: context.lq.mint,
+                            onChanged: (_) => complete(q, d),
+                          ),
                         ),
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        meta.join(' · '),
-                        style: TextStyle(
-                          color: done ? context.lq.mint : context.lq.subtle,
-                          fontSize: 13,
+                      Expanded(
+                        child: ExcludeSemantics(
+                          child: InkWell(
+                            canRequestFocus: false,
+                            onTap: () => complete(q, d),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  q.title,
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w600,
+                                    color: done ? context.lq.subtle : null,
+                                    decoration: done
+                                        ? TextDecoration.lineThrough
+                                        : null,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  meta.join(' · '),
+                                  style: TextStyle(
+                                    color: done
+                                        ? context.lq.mint
+                                        : context.lq.subtle,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
                       ),
                     ],
@@ -813,21 +851,30 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           Row(
             children: [
               Expanded(
-                child: Text(
-                  tab == 0 ? 'Misiones de hoy' : 'Tareas del día',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 19,
+                child: Semantics(
+                  container: true,
+                  header: true,
+                  child: Text(
+                    tab == 0 ? 'Misiones de hoy' : 'Tareas del día',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 19,
+                    ),
                   ),
                 ),
               ),
-              Pulse(
-                value: done,
-                child: Text(
-                  '$done/${list.length}',
-                  style: TextStyle(
-                    color: context.lq.lilac,
-                    fontWeight: FontWeight.w700,
+              Semantics(
+                container: true,
+                excludeSemantics: true,
+                label: '$done de ${list.length} tareas completadas',
+                child: Pulse(
+                  value: done,
+                  child: Text(
+                    '$done/${list.length}',
+                    style: TextStyle(
+                      color: context.lq.lilac,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
               ),
@@ -858,11 +905,13 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                   ? Duration.zero
                   : const Duration(milliseconds: 330),
               curve: Curves.easeOutCubic,
-              builder: (c, x, _) => LinearProgressIndicator(
-                value: x,
-                color: context.lq.mint,
-                minHeight: 4,
-                borderRadius: BorderRadius.circular(20),
+              builder: (c, x, _) => ExcludeSemantics(
+                child: LinearProgressIndicator(
+                  value: x,
+                  color: context.lq.mint,
+                  minHeight: 4,
+                  borderRadius: BorderRadius.circular(20),
+                ),
               ),
             ),
           for (final (slot, q) in shown.indexed)
@@ -925,10 +974,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         children: [
           Row(
             children: [
-              LiveFlame(
-                days: visits,
-                lit: g.completeDay(now),
-                event: flameEvent,
+              Semantics(
+                container: true,
+                child: LiveFlame(days: visits, lit: g.completeDay(now)),
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -973,58 +1021,80 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
 
   Widget weekDay(DateTime d) {
     final done = g.completeDay(d), active = dayKey(d) == dayKey(now);
-    return Tooltip(
-      message: pretty(d),
-      child: InkWell(
-        onTap: () => go(1, d),
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Text(
-                'LMXJVSD'[d.weekday - 1],
-                style: TextStyle(
-                  color: context.lq.subtle,
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
+    return Semantics(
+      container: true,
+      button: true,
+      label: [
+        if (active) 'Hoy',
+        pretty(d),
+        if (done)
+          'Racha conseguida'
+        else if (g.rest(d))
+          'Día de descanso'
+        else if (dayKey(d).compareTo(dayKey(now)) <= 0)
+          'Racha sin completar'
+        else
+          'Con tareas',
+      ].join(', '),
+      hint: 'Abrir en Agenda',
+      child: Tooltip(
+        message: pretty(d),
+        excludeFromSemantics: true,
+        child: InkWell(
+          onTap: () => go(1, d),
+          child: ExcludeSemantics(
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Text(
+                    'LMXJVSD'[d.weekday - 1],
+                    style: TextStyle(
+                      color: context.lq.subtle,
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                 ),
-              ),
-            ),
-            Pulse(
-              value: done,
-              highlight: done,
-              burst: done,
-              child: AnimatedContainer(
-                duration: MediaQuery.disableAnimationsOf(context)
-                    ? Duration.zero
-                    : const Duration(milliseconds: 380),
-                curve: Curves.easeOutCubic,
-                width: 32,
-                height: 32,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: done
-                      ? context.lq.mint
-                      : active
-                      ? context.lq.selected
-                      : context.lq.bg,
-                  border: active ? Border.all(color: context.lq.lilac) : null,
-                ),
-                child: done
-                    ? Icon(Icons.check, size: 17, color: context.lq.ink)
-                    : FittedBox(
-                        child: Text(
-                          '${d.day}',
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
+                Pulse(
+                  value: done,
+                  highlight: done,
+                  burst: done,
+                  child: AnimatedContainer(
+                    duration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 380),
+                    curve: Curves.easeOutCubic,
+                    width: 32,
+                    height: 32,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: done
+                          ? context.lq.mint
+                          : active
+                          ? context.lq.selected
+                          : context.lq.bg,
+                      border: active
+                          ? Border.all(color: context.lq.lilac)
+                          : null,
+                    ),
+                    child: done
+                        ? Icon(Icons.check, size: 17, color: context.lq.ink)
+                        : FittedBox(
+                            child: Text(
+                              '${d.day}',
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
                           ),
-                        ),
-                      ),
-              ),
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -1083,6 +1153,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       child: ValueListenableBuilder<Set<String>>(
         valueListenable: eventDays,
         builder: (context, days, _) => AgendaPicker(
+          headerSwipeOnly: swipeEnabled,
           selected: selected,
           eventDays: days,
           hasTasks: (d) => g.due(d).isNotEmpty,
@@ -1288,9 +1359,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
             const SizedBox(height: 8),
             Text(
               ranks[rankIndex(sl)] + ' · Pase $sl',
-              style: Theme.of(
-                context,
-              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+              style: Theme.of(context).textTheme.titleLarge
+                  ?.copyWith(fontWeight: FontWeight.w800),
             ),
             Text('$seasonXp XP de temporada · Nivel total $level'),
             Text('Hasta ${dayKey(season.end)}'),
@@ -1808,7 +1878,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         break;
       case 'compartir':
         await shareProgress(ctx);
-      case 'interfaz' || 'avisos' || 'widgets' || 'datos':
+      case 'interfaz' || 'accesibilidad' || 'avisos' || 'widgets' || 'datos':
         await nav.push<void>(
           MaterialPageRoute(
             builder: (_) => switch (target) {
@@ -1819,6 +1889,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                   widget.onLook?.call();
                   refreshReminders();
                 },
+              ),
+              'accesibilidad' => AccessibilityPage(
+                widget.prefs,
+                () => widget.onLook?.call(),
               ),
               'avisos' => AlertsPage(
                 widget.prefs,
@@ -1876,9 +1950,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           help: manual,
           options: (ctx, reload) {
             Future<void> push(Widget page) async {
-              await Navigator.of(
-                ctx,
-              ).push(MaterialPageRoute(builder: (_) => page));
+              await Navigator.of(ctx)
+                  .push(MaterialPageRoute(builder: (_) => page));
               if (ctx.mounted) reload();
             }
 
@@ -1939,6 +2012,16 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                     },
                   ),
               ],
+              OptionRow(
+                'Personalización',
+                Icons.accessibility_new_rounded,
+                'Accesibilidad',
+                'Lectura, contraste, movimiento y gestos',
+                'tamaño letra grande negrita accesible voz lector pantalla talkback voiceover teclado deslizar pestañas navegación',
+                () => push(
+                  AccessibilityPage(widget.prefs, () => widget.onLook?.call()),
+                ),
+              ),
               OptionRow(
                 'Personalización',
                 Icons.palette_outlined,
@@ -2056,11 +2139,50 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     if (mounted) setState(() => profileVersion++);
   }
 
+  final pageFocus = FocusNode(
+    debugLabel: 'Pestañas de LifeQuest',
+    skipTraversal: true,
+  );
+  bool get swipeEnabled => widget.prefs.getBool('lq-swipe') ?? true;
+
+  void step(int delta) {
+    final active = tabs;
+    final target = active.indexOf(tab) + delta;
+    if (target >= 0 && target < active.length) go(active[target]);
+  }
+
+  KeyEventResult tabKeys(FocusNode _, KeyEvent event) {
+    final keys = HardwareKeyboard.instance;
+    if (event is! KeyDownEvent ||
+        !keys.isControlPressed ||
+        keys.isAltPressed ||
+        keys.isMetaPressed ||
+        keys.isShiftPressed ||
+        ModalRoute.of(context)?.isCurrent != true ||
+        FocusManager.instance.primaryFocus?.context
+                ?.findAncestorWidgetOfExactType<EditableText>() !=
+            null) {
+      return KeyEventResult.ignored;
+    }
+    final key = event.logicalKey;
+    if (key != LogicalKeyboardKey.pageUp &&
+        key != LogicalKeyboardKey.pageDown) {
+      return KeyEventResult.ignored;
+    }
+    step(key == LogicalKeyboardKey.pageUp ? -1 : 1);
+    return KeyEventResult.handled;
+  }
+
   void go(int i, [DateTime? day, bool back = false]) {
     rewards.currentState?.clear();
     if (i != tab) {
       travel = (i - tab).sign;
-      FocusManager.instance.primaryFocus?.unfocus();
+      if (pageFocus.context != null &&
+          ModalRoute.of(context)?.isCurrent == true) {
+        pageFocus.requestFocus();
+      } else {
+        FocusManager.instance.primaryFocus?.unfocus();
+      }
     }
     setState(() {
       if (i != tab && !back) {
@@ -2146,51 +2268,61 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                   for (final i in tabs)
                     Padding(
                       padding: EdgeInsets.only(bottom: compact ? 2 : 6),
-                      child: Tooltip(
-                        message: labels[i],
-                        child: Material(
-                          color: tab == i
-                              ? context.lq.selected
-                              : Colors.transparent,
-                          borderRadius: BorderRadius.circular(18),
-                          child: InkWell(
+                      child: Semantics(
+                        container: true,
+                        button: true,
+                        selected: tab == i,
+                        label:
+                            '${labels[i]}, pestaña ${tabs.indexOf(i) + 1} de ${tabs.length}',
+                        child: Tooltip(
+                          excludeFromSemantics: true,
+                          message: labels[i],
+                          child: Material(
+                            color: tab == i
+                                ? context.lq.selected
+                                : Colors.transparent,
                             borderRadius: BorderRadius.circular(18),
-                            onTap: () => go(i),
-                            child: Padding(
-                              padding: EdgeInsets.symmetric(
-                                vertical: compact ? 13 : 16,
-                              ),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  if (wide) const SizedBox(width: 16),
-                                  Pulse(
-                                    value: tab == i,
-                                    highlight: tab == i,
-                                    child: Icon(
-                                      icons[i],
-                                      size: 21,
-                                      color: tab == i
-                                          ? context.lq.lilac
-                                          : context.lq.subtle,
-                                    ),
-                                  ),
-                                  if (wide) ...[
-                                    const SizedBox(width: 22),
-                                    Expanded(
-                                      child: Text(
-                                        labels[i],
-                                        style: TextStyle(
-                                          color: tab == i
-                                              ? context.lq.lilac
-                                              : context.lq.subtle,
-                                          fontWeight: FontWeight.w600,
-                                          fontSize: 15,
-                                        ),
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(18),
+                              onTap: () => go(i),
+                              child: Padding(
+                                padding: EdgeInsets.symmetric(
+                                  vertical: compact ? 13 : 16,
+                                ),
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    if (wide) const SizedBox(width: 16),
+                                    Pulse(
+                                      value: tab == i,
+                                      highlight: tab == i,
+                                      child: Icon(
+                                        icons[i],
+                                        size: 21,
+                                        color: tab == i
+                                            ? context.lq.lilac
+                                            : context.lq.subtle,
                                       ),
                                     ),
+                                    if (wide) ...[
+                                      const SizedBox(width: 22),
+                                      Expanded(
+                                        child: ExcludeSemantics(
+                                          child: Text(
+                                            labels[i],
+                                            style: TextStyle(
+                                              color: tab == i
+                                                  ? context.lq.lilac
+                                                  : context.lq.subtle,
+                                              fontWeight: FontWeight.w600,
+                                              fontSize: 15,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ],
-                                ],
+                                ),
                               ),
                             ),
                           ),
@@ -2317,177 +2449,196 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           go(_history.isNotEmpty ? _history.removeLast() : 0, null, true);
         }
       },
-      child: Scaffold(
-        appBar: narrow
-            ? AppBar(
-                title: const Brand(),
-                actions: [
-                  if (local && tab != 5 && !short) localLabel(),
-                  if (tab != 5 && assistantAvailable) assistant(),
-                  if (tab == 5) gear(),
-                  if (tab <= 2) const SizedBox(width: 5),
-                  if (tab <= 2)
-                    IconButton.filled(
-                      tooltip: label,
-                      onPressed: add,
-                      icon: Icon(
-                        Icons.add_rounded,
-                        size: 27,
-                        color: context.lq.ink,
+      child: Focus(
+        focusNode: pageFocus,
+        autofocus: true,
+        includeSemantics: false,
+        onKeyEvent: tabKeys,
+        child: Scaffold(
+          appBar: narrow
+              ? AppBar(
+                  title: const Brand(),
+                  actions: [
+                    if (local && tab != 5 && !short) localLabel(),
+                    if (tab != 5 && assistantAvailable) assistant(),
+                    if (tab == 5) gear(),
+                    if (tab <= 2) const SizedBox(width: 5),
+                    if (tab <= 2)
+                      IconButton.filled(
+                        tooltip: label,
+                        onPressed: add,
+                        icon: Icon(
+                          Icons.add_rounded,
+                          size: 27,
+                          color: context.lq.ink,
+                        ),
                       ),
-                    ),
-                  const SizedBox(width: 10),
-                ],
-              )
-            : null,
-        body: RewardLayer(
-          key: rewards,
-          child: Aura(
-            child: Row(
-              children: [
-                if (!narrow) side(wide),
-                Expanded(
-                  child: SafeArea(
-                    left: narrow,
-                    child: Column(
-                      children: [
-                        if (storageError)
-                          MaterialBanner(
-                            content: const Text(
-                              'No se pudo guardar. Conserva una copia antes de salir.',
+                    const SizedBox(width: 10),
+                  ],
+                )
+              : null,
+          body: RewardLayer(
+            key: rewards,
+            child: Aura(
+              child: Row(
+                children: [
+                  if (!narrow) side(wide),
+                  Expanded(
+                    child: SafeArea(
+                      left: narrow,
+                      child: Column(
+                        children: [
+                          if (storageError)
+                            MaterialBanner(
+                              content: const Text(
+                                'No se pudo guardar. Conserva una copia antes de salir.',
+                              ),
+                              actions: [
+                                TextButton(
+                                  onPressed: backup,
+                                  child: const Text('Copiar'),
+                                ),
+                                TextButton(
+                                  onPressed: persist,
+                                  child: const Text('Reintentar'),
+                                ),
+                              ],
                             ),
-                            actions: [
-                              TextButton(
-                                onPressed: backup,
-                                child: const Text('Copiar'),
-                              ),
-                              TextButton(
-                                onPressed: persist,
-                                child: const Text('Reintentar'),
-                              ),
-                            ],
-                          ),
-                        if (!local &&
-                            dirty &&
-                            !syncing &&
-                            syncStatus != 'Pendiente de sincronizar')
-                          MaterialBanner(
-                            content: Text(syncStatus),
-                            actions: [
-                              TextButton(
-                                onPressed: sync,
-                                child: const Text('Reintentar'),
-                              ),
-                            ],
-                          ),
-                        Expanded(
-                          child: TabArrival(
-                            key: ValueKey(tab),
-                            direction: travel,
-                            child: SingleChildScrollView(
-                              key: PageStorageKey('tab-$tab'),
-                              padding: EdgeInsets.symmetric(
-                                horizontal: narrow || landscape ? 16 : 30,
-                                vertical: landscape
-                                    ? 6
-                                    : narrow
-                                    ? 12
-                                    : 28,
-                              ),
-                              child: Align(
-                                alignment: Alignment.topCenter,
-                                child: ConstrainedBox(
-                                  constraints: BoxConstraints(
-                                    maxWidth: tab == 0 ? 1170 : 760,
+                          if (!local &&
+                              dirty &&
+                              !syncing &&
+                              syncStatus != 'Pendiente de sincronizar')
+                            MaterialBanner(
+                              content: Text(syncStatus),
+                              actions: [
+                                TextButton(
+                                  onPressed: sync,
+                                  child: const Text('Reintentar'),
+                                ),
+                              ],
+                            ),
+                          Expanded(
+                            child: SectionSwipe(
+                              enabled: swipeEnabled,
+                              index: entries.indexOf(tab),
+                              count: entries.length,
+                              onStep: step,
+                              child: TabArrival(
+                                key: ValueKey(tab),
+                                direction: travel,
+                                child: SingleChildScrollView(
+                                  key: PageStorageKey('tab-$tab'),
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: narrow || landscape ? 16 : 30,
+                                    vertical: landscape
+                                        ? 6
+                                        : narrow
+                                        ? 12
+                                        : 28,
                                   ),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    children: [
-                                      Row(
+                                  child: Align(
+                                    alignment: Alignment.topCenter,
+                                    child: ConstrainedBox(
+                                      constraints: BoxConstraints(
+                                        maxWidth: tab == 0 ? 1170 : 760,
+                                      ),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.stretch,
                                         children: [
-                                          Expanded(
-                                            child: Column(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: [
-                                                Text(
-                                                  labels[tab],
-                                                  style: TextStyle(
-                                                    fontSize: landscape
-                                                        ? 23
-                                                        : narrow
-                                                        ? 28
-                                                        : 32,
-                                                    fontWeight: FontWeight.w900,
-                                                    letterSpacing: -1,
-                                                  ),
-                                                ),
-                                                if (tab == 0)
-                                                  Text(
-                                                    pretty(now),
-                                                    style: TextStyle(
-                                                      color: context.lq.subtle,
+                                          Row(
+                                            children: [
+                                              Expanded(
+                                                child: Column(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
+                                                  children: [
+                                                    Semantics(
+                                                      header: true,
+                                                      container: true,
+                                                      liveRegion: true,
+                                                      child: Text(
+                                                        labels[tab],
+                                                        style: TextStyle(
+                                                          fontSize: landscape
+                                                              ? 23
+                                                              : narrow
+                                                              ? 28
+                                                              : 32,
+                                                          fontWeight:
+                                                              FontWeight.w900,
+                                                          letterSpacing: -1,
+                                                        ),
+                                                      ),
                                                     ),
-                                                  ),
-                                              ],
-                                            ),
+                                                    if (tab == 0)
+                                                      Text(
+                                                        pretty(now),
+                                                        style: TextStyle(
+                                                          color:
+                                                              context.lq.subtle,
+                                                        ),
+                                                      ),
+                                                  ],
+                                                ),
+                                              ),
+                                              if (tab == 5 && !narrow) gear(),
+                                              if (tab <= 2 && !narrow)
+                                                FilledButton.icon(
+                                                  onPressed: add,
+                                                  icon: const Icon(Icons.add),
+                                                  label: Text(label),
+                                                ),
+                                            ],
                                           ),
-                                          if (tab == 5 && !narrow) gear(),
-                                          if (tab <= 2 && !narrow)
-                                            FilledButton.icon(
-                                              onPressed: add,
-                                              icon: const Icon(Icons.add),
-                                              label: Text(label),
-                                            ),
+                                          SizedBox(height: landscape ? 8 : 20),
+                                          content(),
+                                          const SizedBox(height: 20),
                                         ],
                                       ),
-                                      SizedBox(height: landscape ? 8 : 20),
-                                      content(),
-                                      const SizedBox(height: 20),
-                                    ],
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        bottomNavigationBar: !narrow
-            ? null
-            : NavigationBar(
-                height: 70,
-                selectedIndex: entries.indexOf(tab),
-                labelBehavior: short || context.lq.shortNav
-                    ? NavigationDestinationLabelBehavior.onlyShowSelected
-                    : NavigationDestinationLabelBehavior.alwaysShow,
-                onDestinationSelected: (i) => go(entries[i]),
-                destinations: [
-                  for (final i in entries)
-                    NavigationDestination(
-                      icon: Pulse(
-                        value: i == tab,
-                        highlight: i == tab,
-                        child: Icon(icons[i]),
-                      ),
-                      label: const [
-                        'Hoy',
-                        'Agenda',
-                        'Notas',
-                        'Pase',
-                        'Ranking',
-                        'Perfil',
-                      ][i],
-                    ),
                 ],
               ),
+            ),
+          ),
+          bottomNavigationBar: !narrow
+              ? null
+              : NavigationBar(
+                  height: 70,
+                  selectedIndex: entries.indexOf(tab),
+                  labelBehavior: short || context.lq.shortNav
+                      ? NavigationDestinationLabelBehavior.onlyShowSelected
+                      : NavigationDestinationLabelBehavior.alwaysShow,
+                  onDestinationSelected: (i) => go(entries[i]),
+                  destinations: [
+                    for (final i in entries)
+                      NavigationDestination(
+                        icon: Pulse(
+                          value: i == tab,
+                          highlight: i == tab,
+                          child: Icon(icons[i]),
+                        ),
+                        label: const [
+                          'Hoy',
+                          'Agenda',
+                          'Notas',
+                          'Pase',
+                          'Ranking',
+                          'Perfil',
+                        ][i],
+                      ),
+                  ],
+                ),
+        ),
       ),
     );
   }

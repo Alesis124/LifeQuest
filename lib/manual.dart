@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+
 import 'note_data.dart' show noteKey;
 import 'style.dart';
 
@@ -30,6 +31,7 @@ const _guides = [
     'inicio panel personalizar concentración temporizador foco',
     [
       'En Hoy puedes ver tu progreso y lo que te queda por hacer. Busca una tarea por su nombre o muestra solo las pendientes.',
+      'Desliza hacia la izquierda para pasar de Hoy a Agenda y después a Notas. Desliza hacia la derecha para volver. También puedes tocar las pestañas.',
       'Abre Personalizar inicio para cambiar el orden y la visibilidad de los bloques. Puedes volver a mostrar un bloque desde ese mismo menú.',
       'En el temporizador, elige 15, 25 o 45 minutos e inicia una sesión de concentración. Al terminar, marca tú la tarea que hayas completado.',
       'Usa las pestañas para cambiar de sección. Al girar el móvil, busca la navegación en el lateral si deja de aparecer abajo.',
@@ -68,6 +70,7 @@ const _guides = [
     'Agenda › Nuevo evento',
     'calendario cita reunión ubicación crear google calendar',
     [
+      'Desliza sobre el nombre del mes para cambiar de mes o usa sus flechas. Con la navegación por gestos activa, deslizar sobre los días cambia de pestaña.',
       'Toca el encabezado del calendario. Elige primero el año, después el mes y luego el día. Si cancelas, se conserva la fecha anterior. Los indicadores del calendario te ayudan a localizar los días con actividad.',
       'En Android pulsa Nuevo evento, escribe el título y elige su destino. En Este dispositivo se queda en LifeQuest. Para verlo en Google, selecciona un calendario de tu cuenta con permiso de escritura.',
       'Elige hora de inicio y fin o activa Todo el día. Comprueba el destino antes de guardar, sobre todo si compartes el calendario.',
@@ -112,7 +115,7 @@ const _guides = [
     [
       'En Cambiar foto elige la cámara o una imagen de tu galería. En Android se solicita acceso a la cámara cuando vas a usarla.',
       'Al abrir la galería confirma el aviso y elige una foto en el selector del sistema. Solo se necesita la imagen que selecciones. Si cancelas, conservas tu foto.',
-      'Arrastra la imagen para encuadrar, amplía con dos dedos o la barra y usa Girar si lo necesitas. Pulsa Usar esta foto.',
+      'Arrastra la imagen para encuadrar o pulsa Mover foto con flechas en la barra superior. Amplía con dos dedos o con los botones Acercar y Alejar. Pulsa Girar si lo necesitas y confirma con Usar esta foto.',
       'Toca tu foto en Perfil o entra en Ajustes › Editar perfil › Editar foto de perfil. Se recupera el encuadre de la última edición en este dispositivo. Restablecer centra la imagen completa. Cancelar mantiene el recorte anterior.',
       'Tu cuenta sincroniza el recorte visible. Si en este dispositivo solo queda el recorte, pulsa Elegir original una vez. Al eliminar la foto también se borra la copia de edición de este dispositivo.',
       'Para cambiar el borde, abre Ajustes › Marco de la foto. Elige un color, Del tema o Sin marco.',
@@ -174,9 +177,23 @@ const _guides = [
     'apariencia tema colores cristal transparente claro oscuro sistema compacta inicio',
     [
       'Elige Claro, Oscuro o Sistema. Toca uno de los ocho colores para aplicarlo a la aplicación. La vista previa muestra el nombre del color elegido.',
-      'Al marcar una tarea verás la experiencia que ganas. Al completar las tareas obligatorias de hoy, la llama se enciende y suma un día de racha. Activa Reducir movimiento en Interfaz si prefieres las pantallas y la llama sin animación. Allí también puedes elegir Efecto cristal y Diseño compacto.',
+      'Al marcar una tarea verás la experiencia que ganas. La última tarea obligatoria de hoy enciende la llama y suma un día de racha. Si desmarcas una de esas tareas, la llama se apaga. Solo se anima al encenderse o apagarse. Activa Reducir movimiento en Interfaz si prefieres las pantallas y la llama sin animación. Allí también puedes elegir Efecto cristal y Diseño compacto.',
       'En Navegación puedes dejar visible solo el nombre de la sección actual. En Página al iniciar elige la sección que abrirá LifeQuest al arrancar.',
       'Pulsa Restablecer interfaz para volver a la apariencia inicial. Las tareas y las notas se conservan.',
+    ],
+  ),
+  _Guide(
+    'accesibilidad',
+    Icons.accessibility_new_rounded,
+    'Navega con gestos o lector de pantalla',
+    'Perfil › Ajustes › Accesibilidad',
+    'gestos deslizar letra contraste negrita TalkBack VoiceOver teclado accesible',
+    [
+      'Elige el tamaño de letra o activa Texto en negrita. Contraste alto destaca los bordes y el texto. Al desactivarlo recuperas tu diseño anterior.',
+      'Activa Reducir movimiento para detener las animaciones de la llama y las transiciones entre pestañas.',
+      'Puedes desactivar Deslizar entre pestañas. Seguirás teniendo los botones de navegación en la parte inferior o en el lateral.',
+      'Con TalkBack o VoiceOver usa los gestos del lector para recorrer los controles. Escucha el nombre y el estado de cada tarea. Toca dos veces para marcarla o desmarcarla.',
+      'Con teclado, pulsa Tab para avanzar y Mayús + Tab para retroceder. Para cambiar de pestaña usa Ctrl + Re Pág o Ctrl + Av Pág.',
     ],
   ),
   _Guide(
@@ -187,7 +204,10 @@ const _guides = [
     'notificaciones permiso alarma android recordatorio hora',
     [
       'Activa Recordatorios locales y concede permiso para que LifeQuest pueda avisarte. Añade una hora futura a una tarea pendiente.',
-      'En Android se utiliza la zona horaria del móvil. Si quieres recibir solo los avisos de las tareas, desactiva Revisión de las 22:30.',
+      'La revisión de la racha está prevista para las 22:30. Pulsa Hora de revisión para cambiarla. En Android se utiliza la zona horaria del móvil.',
+      'El aviso cuenta solo las tareas que necesitas para la racha, incluso las que no tienen hora. Si ya las completaste o es día de descanso, se omite la revisión.',
+      'Si queda una tarea, verás su nombre. Desactiva Nombrar la última tarea para ocultarlo en la revisión. Los avisos de medicación siempre son discretos.',
+      'Si solo quieres recordatorios individuales, desactiva la revisión. Si completas tareas en otro dispositivo, abre LifeQuest en el móvil para que sincronice los cambios y actualice los avisos.',
       'Si los avisos se retrasan, abre Alarmas exactas y concede el acceso en Android. Si no llegan, revisa el permiso de avisos y el canal Recordatorios en Ajustes de Android.',
       'Comprueba cuántos avisos hay programados. Se conservan hasta los 60 más próximos del siguiente año. Vuelve a abrir LifeQuest para renovar la lista.',
     ],
@@ -256,6 +276,7 @@ const guideActions = <String, String>{
   'amigos': 'Añadir amigo',
   'ajustes': 'Ir a Ajustes',
   'interfaz': 'Ir a Interfaz',
+  'accesibilidad': 'Ir a Accesibilidad',
   'avisos': 'Ir a Notificaciones',
   'widgets': 'Ir a Widgets',
   'compartir': 'Ver mi imagen',
