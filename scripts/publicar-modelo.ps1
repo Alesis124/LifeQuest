@@ -4,7 +4,7 @@
 param(
     [string] $Archivo = "$env:USERPROFILE\Downloads\LifeQuest-IA40-datos.zip",
     [ValidatePattern('^[A-Za-z0-9_-]+/[A-Za-z0-9_.-]+$')]
-    [string] $Repositorio = "Alesis124/LifeQuest",
+    [string] $Repositorio = "Alesis124/LifeQuest-IA",
     [ValidateRange(1,99999999)][int] $Revision = 1
 )
 Set-StrictMode -Version 2.0

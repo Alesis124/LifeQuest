@@ -24,6 +24,7 @@ class LifeQuestAiPage extends StatefulWidget {
   final bool local;
   final VoidCallback? manageModel;
   final int? updateRevision;
+  final int? languageRevision, nextLanguage;
   final String uid;
   final SharedPreferences prefs;
   const LifeQuestAiPage({
@@ -31,6 +32,8 @@ class LifeQuestAiPage extends StatefulWidget {
     required this.uid,
     this.manageModel,
     this.updateRevision,
+    this.languageRevision,
+    this.nextLanguage,
     this.local = false,
     required this.prefs,
   });
@@ -53,6 +56,16 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
       widget.local;
   static const engine = MethodChannel('es.alesis.lifequest/assistant40');
   static const limit = 16000;
+  String get assistantTitle {
+    final language =
+        widget.languageRevision ??
+        data?['language_version'] ??
+        data?['engine_version'];
+    return language == null || language == 0
+        ? 'LifeQuest IA'
+        : 'LifeQuest IA $language';
+  }
+
   String get wordsKey => 'lifequest40-expressions-${widget.uid}';
   Map<String, String> aliases = {};
   String? expressionsTag;
@@ -711,7 +724,7 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'LifeQuest IA ${data?['language_version'] ?? data?['engine_version'] ?? 43}',
+                          assistantTitle,
                           style: TextStyle(
                             fontSize: 19,
                             fontWeight: FontWeight.w700,
@@ -822,14 +835,18 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
                           fontSize: 14,
                         ),
                       ),
-                      if (device && widget.updateRevision != null)
+                      if (device &&
+                          (widget.updateRevision != null ||
+                              widget.nextLanguage != null))
                         Padding(
                           padding: const EdgeInsets.only(top: 12),
                           child: FilledButton.tonalIcon(
                             icon: const Icon(Icons.system_update_alt),
                             onPressed: busy ? null : widget.manageModel,
                             label: Text(
-                              'Actualizar IA · Datos v${widget.updateRevision}',
+                              widget.nextLanguage != null
+                                  ? 'Actualizar IA · v${widget.nextLanguage}'
+                                  : 'Actualizar IA · Datos v${widget.updateRevision}',
                             ),
                           ),
                         ),

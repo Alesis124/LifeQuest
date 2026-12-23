@@ -8,7 +8,8 @@ import java.util.zip.ZipException
 import org.json.JSONArray
 import org.json.JSONObject
 
-internal const val MODEL_REPO = "Alesis124/LifeQuest"
+internal const val MODEL_REPO = "Alesis124/LifeQuest-IA"
+internal const val LEGACY_REPO = "Alesis124/LifeQuest"
 internal const val ENGINE = 41
 internal const val PACK_LIMIT = 100_000_000L
 internal const val MANIFEST_LIMIT = 32_768
@@ -84,7 +85,7 @@ internal class ModelHttp(private val connect: (URI) -> HttpURLConnection = {
                 conn.readTimeout = if (binary) 25000 else 12000
                 conn.instanceFollowRedirects = false
                 conn.useCaches = false
-                conn.setRequestProperty("User-Agent","LifeQuest-Android/0.9.14")
+                conn.setRequestProperty("User-Agent","LifeQuest-Android/1.0.0")
                 conn.setRequestProperty("Accept-Encoding", "identity")
                 conn.setRequestProperty("Accept", if (binary) "application/octet-stream" else "application/vnd.github+json")
                 if (offset > 0) conn.setRequestProperty("Range", "bytes=$offset-")
@@ -129,7 +130,27 @@ internal class ModelHttp(private val connect: (URI) -> HttpURLConnection = {
         return asset.getLong("size") == size && (d.isEmpty() || d == "null" || d == "sha256:$hash")
     }
 
-    fun latest(repo: String, token: String, requires: (Int) -> Unit = {}): Offer? {
+    /** Until the independent repository has its base, only the immutable
+     * historical v1 can be borrowed. Never send a token to the legacy host. */
+    fun forApp(repo: String, token: String, feed: LanguageFeed, requires: (Int) -> Unit): Offer? {
+        val migrate = repo == MODEL_REPO && token.isBlank()
+        val primary = try {
+            latest(repo, token, feed, requires)
+        } catch (e: IllegalStateException) {
+            if (!migrate || e.message != "access") throw e
+            null
+        }
+        if (primary != null || !migrate) return primary
+        return try {
+            latest(LEGACY_REPO, "")?.takeIf { it.pack == initialPack }
+        } catch (e: Exception) {
+            // Existing installations can still receive new language packs.
+            if (feed.best == null) throw e
+            null
+        }
+    }
+
+    fun latest(repo: String, token: String, language: LanguageFeed? = null, requires: (Int) -> Unit = {}): Offer? {
         require(validRepo(repo) && (token.isBlank() || repo == MODEL_REPO))
         val base = "https://api.github.com/repos/$repo/releases"
         val releases = sortedMapOf<Int, JSONObject>(reverseOrder())
@@ -140,6 +161,7 @@ internal class ModelHttp(private val connect: (URI) -> HttpURLConnection = {
             for (i in 0 until list.length()) {
                 val r = list.getJSONObject(i)
                 if (r.optBoolean("draft") || r.optBoolean("prerelease")) continue
+                language?.accept(r)
                 val tag = r.optString("tag_name")
                 val n = if (tag == initialPack.tag) 1 else {
                     val match = updateTag.matchEntire(tag) ?: continue
@@ -185,5 +207,9 @@ internal class ModelHttp(private val connect: (URI) -> HttpURLConnection = {
 }
 
 internal data class Offer(val repo: String, val pack: PackSpec, val assetId: Long, val skipped: Boolean) {
+    fun matchesRequest(requested: String?, token: String): Boolean =
+        (repo == requested && (token.isEmpty() || repo == MODEL_REPO)) ||
+            (requested == MODEL_REPO && repo == LEGACY_REPO && token.isEmpty() && pack == initialPack)
+
     fun url() = "https://api.github.com/repos/$repo/releases/assets/$assetId"
 }

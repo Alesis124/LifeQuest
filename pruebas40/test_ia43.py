@@ -39,10 +39,10 @@ class Test43(unittest.TestCase):
         self.assertEqual(catalog.pop("Giros y contexto"), GIROS)
         self.assertEqual(catalog, SECCIONES)
         keys = [key(phrase) for group in catalog.values() for phrase in group]
-        self.assertEqual(len(keys), 3000)
-        self.assertEqual(len(set(keys)), 3000)
+        self.assertGreaterEqual(len(keys), 3000)
+        self.assertEqual(len(set(keys)), len(keys))
         self.assertFalse(set(keys) & {key(a) for a in (*LOCAL, *PHRASES, *GIROS)})
-        self.assertEqual(len(TAREAS), 3000)
+        self.assertEqual(len(TAREAS), len(keys))
         self.assertGreater(len(set(TAREAS.values())), 800)
         for word, value in TAREAS.items():
             self.assertNotEqual(key(word), key(value))

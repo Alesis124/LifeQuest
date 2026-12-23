@@ -67,6 +67,95 @@ void main() {
     'drafts': [],
     'engine_version': 41,
   });
+  Map words(int lang, {bool ready = true, int version = 1}) => {
+    ...pack(ready: ready, version: version),
+    'languageRevision': lang,
+    'languageSize': lang == 0 ? 0 : 194450,
+    if (lang != 0) 'languageHash': 'a' * 64,
+  };
+  testWidgets(
+    'Modelo previo · IA 44 y 45 sin descargar los pesos ni perder texto',
+    (t) async {
+      bridge.defaultBinaryMessenger.setMockMethodCallHandler(engine, reply);
+      int revision = 0, offered = 44;
+      final downloads = <String>[];
+      await start(t, (c) async {
+        if (c.method == 'checkModel') return words(offered);
+        if (c.method.startsWith('download')) {
+          downloads.add(c.method);
+          expect(c.arguments['languageHash'], 'a' * 64);
+          expect(c.arguments['languageRevision'], offered);
+          revision = offered;
+        }
+        return words(revision);
+      });
+      await t.enterText(find.byType(TextField).first, 'Texto pendiente');
+      for (final n in [44, 45]) {
+        if (n == 45) {
+          offered = 45;
+          await t.tap(find.byType(PopupMenuButton<String>));
+          await t.pumpAndSettle();
+          await tap(t, 'Gestionar modelo');
+          await tap(t, 'Buscar actualizaciones');
+        } else {
+          await tap(t, 'Actualizar IA · v44');
+        }
+        expect(find.textContaining('Solo lenguaje'), findsOneWidget);
+        expect(find.textContaining('98,44 MB'), findsNothing);
+        expect(find.text('Lenguaje disponible · IA $n'), findsOneWidget);
+        await tap(t, 'Actualizar IA');
+        expect(find.text('LifeQuest IA $n'), findsOneWidget);
+        expect(find.text('Texto pendiente'), findsOneWidget);
+      }
+      expect(downloads, ['downloadLanguage', 'downloadLanguage']);
+    },
+  );
+  testWidgets('Primera instalación · un botón y reintento solo del lenguaje', (
+    t,
+  ) async {
+    bridge.defaultBinaryMessenger.setMockMethodCallHandler(engine, reply);
+    final downloads = <String>[];
+    var hasModel = false;
+    await start(t, (c) async {
+      if (c.method == 'checkModel') return words(44);
+      if (c.method.startsWith('download')) downloads.add(c.method);
+      if (c.method == 'download') hasModel = true;
+      if (c.method == 'downloadLanguage') {
+        if (downloads.length == 2) throw PlatformException(code: 'integrity');
+        return words(44);
+      }
+      return words(0, ready: hasModel);
+    });
+    expect(find.textContaining('98,64 MB'), findsOneWidget);
+    await tap(t, 'Descargar IA');
+    expect(find.textContaining('lenguaje no es válido'), findsOneWidget);
+    expect(find.textContaining('Solo lenguaje'), findsOneWidget);
+    await tap(t, 'Actualizar IA');
+    expect(downloads, ['download', 'downloadLanguage', 'downloadLanguage']);
+    expect(find.text('LifeQuest IA 44'), findsOneWidget);
+  });
+  testWidgets('IA 44 desde un archivo con GitHub fuera de línea', (t) async {
+    bridge.defaultBinaryMessenger.setMockMethodCallHandler(engine, reply);
+    await start(t, (c) async {
+      if (c.method == 'checkModel') throw PlatformException(code: 'io');
+      if (c.method == 'importLanguage') {
+        expect(c.arguments.containsKey('languageHash'), isFalse);
+        return words(44);
+      }
+      return words(0);
+    });
+    await t.tap(find.byType(PopupMenuButton<String>));
+    await t.pumpAndSettle();
+    await tap(t, 'Gestionar modelo');
+    await tap(t, 'Importar IA 44 desde un JSON');
+    expect(find.text('LifeQuest IA 44'), findsOneWidget);
+  });
+  testWidgets('Una versión antigua no se ofrece de nuevo', (t) async {
+    bridge.defaultBinaryMessenger.setMockMethodCallHandler(engine, reply);
+    await start(t, (c) async => words(c.method == 'checkModel' ? 44 : 45));
+    expect(find.text('LifeQuest IA 45'), findsOneWidget);
+    expect(find.textContaining('Actualizar IA'), findsNothing);
+  });
   testWidgets('Consulta automática y descarga pública en un toque', (t) async {
     final calls = <MethodCall>[];
     await start(t, (c) async {
@@ -78,7 +167,7 @@ void main() {
     await tap(t, 'Descargar IA');
     final args =
         calls.singleWhere((c) => c.method == 'download').arguments as Map;
-    expect(args['repo'], 'Alesis124/LifeQuest');
+    expect(args['repo'], 'Alesis124/LifeQuest-IA');
     expect(args['hash'], 'pin1');
     expect(args.containsKey('token'), isFalse);
     expect(find.textContaining('GitHub no da acceso'), findsOneWidget);

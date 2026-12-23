@@ -296,7 +296,8 @@ class Game {
     return totals.values.fold(0, (a, b) => a > b ? a : b);
   }
 
-  String encode() => jsonEncode({
+  String encode() => jsonEncode(toMap());
+  Map<String, dynamic> toMap() => {
     'quests': quests.map((q) => q.toJson()).toList(),
     'completions': completions,
     'moved': moved,
@@ -307,9 +308,10 @@ class Game {
     'spent': _oldSpent,
     'frame': frame,
     if (avatarRing != null) 'avatarRing': avatarRing,
-  });
-  factory Game.decode(String s) {
-    final j = jsonDecode(s);
+  };
+  factory Game.decode(String s) =>
+      Game.fromMap(jsonDecode(s) as Map<String, dynamic>);
+  factory Game.fromMap(Map<String, dynamic> j) {
     final g = Game();
     g.quests = (j['quests'] as List)
         .map((q) => Quest.fromJson(Map<String, dynamic>.from(q)))

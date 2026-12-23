@@ -16,7 +16,7 @@ class QuestCache {
     if (s != null) {
       final a = jsonDecode(s);
       return (
-        game: Game.decode(jsonEncode(a['game'])),
+        game: Game.fromMap(a['game'] as Map<String, dynamic>),
         revision: a['revision'] as int,
         dirty: a['dirty'] as bool,
       );
@@ -33,7 +33,7 @@ class QuestCache {
     final text = jsonEncode({
       'revision': revision,
       'dirty': dirty,
-      'game': jsonDecode(game.encode()),
+      'game': game.toMap(),
     });
     final saved = queue.then((_) async {
       if (!await prefs.setString(key, text))

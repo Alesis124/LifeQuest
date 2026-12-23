@@ -24,6 +24,7 @@ from expressions42 import normalized_map, valid, canonical
 from assistant42 import Assistant42, summarize
 from frases43 import SECCIONES
 from giros43 import GIROS
+import language_pack
 from text_features import norm
 
 
@@ -105,8 +106,8 @@ class MobileService42(MobileService41):
 
     def view(self, a, row, revision):
         v = super().view(a, row, revision)
-        # 41 identifies the installed data pack, 43 the dialogue code in the APK.
-        v["language_version"] = 43
+        # The model ABI and the independent language publication are distinct.
+        v["language_version"] = language_pack.revision
         prompt = a.expression_prompt
         if prompt:
             v["expression_prompt"] = {

@@ -7,6 +7,11 @@ from datetime import date
 HERE = Path(__file__).resolve().parent
 MAIN = HERE.parent / "android/app/src/main"
 sys.path.insert(0, os.environ.get("LIFEQUEST_TEST_ENGINE", str(MAIN / "python")))
+import language_pack
+# Only the host test adapter reads this source folder. The APK has no such asset.
+LANGUAGE = os.environ.get("LIFEQUEST_LANGUAGE", str(HERE.parents[1] / "LifeQuest-IA/ia/lenguaje.json"))
+if LANGUAGE:
+    language_pack.activate(LANGUAGE, 44)
 from mobile40 import dispatch
 
 

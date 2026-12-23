@@ -8,7 +8,7 @@ import zipfile
 
 REQUIRED = {
     'DataInstaller', 'DataInstaller$Spec', 'DataInstaller$Progress',
-    'ModelSeedKt', 'ModelPack', 'ModelHttp',
+    'ModelSeedKt', 'ModelPack', 'ModelHttp', 'LanguageStore', 'LanguageFeed',
 }
 PREFIX = b'Les/alesis/lifequest/'
 

@@ -26,7 +26,7 @@ with tempfile.TemporaryDirectory() as td:
         assert {k.split('/')[1] for k in z.namelist() if k.startswith('lib/')} == {'arm64-v8a'}
         assert 'lib/arm64-v8a/libapp.so' in z.namelist()
         assert 'lib/arm64-v8a/libonnxruntime.so' in z.namelist()
-        has_data = {e['name'] for e in meta['files'] if not e['name'].endswith('.txt')}
+        has_data = {'lenguaje.json', 'LifeQuest-IA44.json'} | {e['name'] for e in meta['files'] if not e['name'].endswith('.txt')}
         def no_model(archive):
             names = {Path(p).name for p in archive.namelist()}
             assert not (names & has_data), names & has_data
@@ -37,7 +37,7 @@ with tempfile.TemporaryDirectory() as td:
                     no_model(p)
         engine.write_bytes(z.read('assets/chaquopy/app.imy'))
         with zipfile.ZipFile(engine) as app:
-            assert {'pack_path.pyc','mobile40.pyc','boot_local.pyc'} <= set(app.namelist())
+            assert {'pack_path.pyc','mobile40.pyc','boot_local.pyc','language_pack.pyc'} <= set(app.namelist())
             print('APK verified, model absent, %d Python modules' % len(app.namelist()),flush=True)
     assert pack.stat().st_size == meta['size'] < 100000000
     with pack.open('rb') as stream:

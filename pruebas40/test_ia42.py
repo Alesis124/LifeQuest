@@ -32,7 +32,7 @@ class Chat42(unittest.TestCase):
         for text in messages:
             z = self.s.send(text)
             self.assertNotIn("error", z)
-            self.assertEqual(z["language_version"], 43)
+            self.assertEqual(z["language_version"], 44)
             self.assertEqual(z["engine_version"], 41)
             self.assertTrue(z["simulation_only"])
             self.assertFalse(z["can_apply"] or z["result"]["can_apply"] or z["simulated_journal"])

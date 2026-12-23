@@ -1,6 +1,6 @@
-# LifeQuest 0.9 para Android
+# LifeQuest 1.0
 
-Esta edición de prueba es para teléfonos ARM64 como el Pixel 9. El identificador es `es.alesis.lifequest.v09`. Android puede conservar LifeQuest 40 y LifeQuest 0.9 una al lado de otra. Cada una tiene sus propios datos.
+El asistente local opcional y sus descargas están disponibles en Android ARM64, incluido el Pixel 9. El identificador de instalación es `es.alesis.lifequest`.
 
 | IA opcional | Notas | Lista de la compra |
 | --- | --- | --- |
@@ -10,12 +10,13 @@ Estas capturas corresponden a vistas de prueba de Flutter con datos de ejemplo. 
 
 ## Empezar en el móvil
 
-1. Instala **LifeQuest-0.9-arm64.apk** y abre **LifeQuest 0.9**. Puedes crear tareas y notas sin configurar nada.
-2. Para trasladar las tareas y notas de la versión anterior, usa **Perfil → Copiar datos** en la app anterior y **Perfil → Restaurar desde el portapapeles** en la nueva. Lee la confirmación antes de sustituir datos. Conserva la instalación anterior hasta comprobar la copia.
-3. Si quieres el asistente, guarda **LifeQuest-IA40-datos.zip** en Descargas y mantenlo comprimido. Pulsa el icono de destellos de LifeQuest, elige **Instalar desde un ZIP** y selecciona el archivo. Tras verificarlo e instalarlo se abre la conversación. Puedes probarla en modo avión.
-4. Si el ZIP estaba en Descargas, puedes borrar esa copia tras comprobar que el asistente se abre. Para recuperar el espacio del modelo usa **⋮ → Gestionar modelo → Quitar modelo**. Se conservan las tareas, notas y conversación.
+1. Instala LifeQuest con la misma firma que la versión anterior para conservar los datos. Puedes entrar con tu cuenta o elegir trabajar en el dispositivo.
+2. Abre el icono de destellos para instalar la IA cuando quieras. Si ya tenías el modelo, pulsa **⋮ → Gestionar modelo → Buscar actualizaciones → Actualizar IA** para añadir el lenguaje.
+3. Puedes probar el asistente sin conexión una vez instalado. El mensaje admite hasta 16.000 caracteres. Revisa cada propuesta antes de crear una tarea.
 
-El ZIP ocupa 98,44 MB (98 442 271 bytes) y los datos instalados ocupan 155,89 MB. Durante la instalación conviene tener otros 263 MB libres en el teléfono además del APK instalado y del ZIP que hayas guardado manualmente. El instalador retira su propia copia temporal tras instalar. Al descargar desde GitHub, la app puede reanudar una descarga parcial si el servidor admite rangos.
+## Inicio
+
+La aplicación lee los datos locales y restaura la sesión en paralelo. En Android, una cuenta reconocida con datos locales y perfil completo permite mostrar la vista guardada mientras se actualiza el perfil en segundo plano. La primera entrada de una cuenta sin datos aún requiere validación. El asistente local se consulta al abrirlo.
 
 ## Notas
 
@@ -37,38 +38,17 @@ En **Agenda** baja hasta **Google Calendar → Conectar calendario**. Elige un c
 
 ## Distribuir la IA desde GitHub
 
-La app busca la etiqueta `ia40-datos-v1` y el archivo adjunto `LifeQuest-IA40-datos.zip` en [Alesis124/LifeQuest](https://github.com/Alesis124/LifeQuest). El ZIP del proyecto y los archivos automáticos de código fuente de GitHub no sirven como paquete de datos.
-
-Este proyecto no publica archivos durante la compilación. Para crear la publicación privada manualmente, instala GitHub CLI, inicia sesión con una cuenta autorizada y ejecuta desde la raíz en PowerShell lo siguiente. El script comprueba nombre, tamaño, límite y SHA-256 antes de crear la publicación. No reemplaza una etiqueta existente.
-
-~~~powershell
-gh auth login
-.\scripts\publicar-modelo.ps1 -Archivo "$env:USERPROFILE\Downloads\LifeQuest-IA40-datos.zip"
-~~~
-
-Mientras el repositorio sea privado, un colaborador puede usar **Descargar IA → Tengo acceso privado** con un token temporal de solo lectura de contenidos limitado al repositorio. La app solo envía el token a la API de GitHub y lo descarta al terminar. No lo compartas ni lo añadas al código. También puedes iniciar sesión en el navegador, descargar el adjunto e instalar el ZIP localmente.
-
-Para que cualquiera pueda descargar la IA manteniendo privado el proyecto, puedes crear un repositorio público solo para los datos. El ejemplo usa un nombre propuesto. Publica el ZIP allí y compila con ese mismo origen para obtener la descarga directa en un toque.
-
-~~~powershell
-$repo = "Alesis124/LifeQuest-Modelos"
-.\scripts\publicar-modelo.ps1 -Repositorio $repo
-flutter build apk --release --target-platform android-arm64 --dart-define=MODEL_REPO=$repo
-~~~
-
-El APK lleva las bibliotecas de ejecución y el código del asistente inactivos. Los pesos, vocabulario, índice de Wikcionario y modelo semántico vienen en el paquete opcional. Android comprueba la huella SHA-256 del archivo y las 20 entradas contra `android/app/src/main/assets/paquete.json`. Solo activa una instalación completa. No se descargan scripts ni ejecutables. Las licencias y atribuciones se incluyen en el ZIP y en `android/app/src/main/assets/licencias`.
-
-Se mantiene la comprensión de IA 40 y el límite de 16 000 caracteres por mensaje. La conversación se procesa en el dispositivo. Para crear una tarea hay que revisar la propuesta y confirmar en el editor. La IA no recibe los eventos del calendario.
+[LifeQuest-IA](https://github.com/Alesis124/LifeQuest-IA) publica los datos. Consulta la [guía de actualización](docs/IA-Android.md) y [Mis expresiones](docs/IA-Expresiones.md). Los cambios de lenguaje compatibles y las revisiones de los pesos pueden instalarse por separado desde el teléfono. Esta aplicación contiene el motor, la interfaz y el instalador.
 
 ## Abrir en Android Studio
 
-Extrae el proyecto en una carpeta nueva y abre **LifeQuest-0.9**, donde están `pubspec.yaml`, `lib` y `android`. El modelo se puede instalar después en el teléfono. Esta edición ha usado Flutter 3.50.2, Java 21, Python 3.13, Android SDK 34 a 36, NDK 28.2.13676358 y CMake 3.22.1. La primera compilación descarga dependencias. El perfil local es el predeterminado en Android.
+Abre la carpeta **LifeQuest**, donde están `pubspec.yaml`, `lib` y `android`. El modelo se puede instalar después en el teléfono. Esta edición ha usado Flutter 3.50.2, Java 21, Python 3.13, Android SDK 34 a 36, NDK 28.2.13676358 y CMake 3.22.1. La primera compilación descarga dependencias.
 
 ~~~powershell
 flutter pub get
 flutter analyze
 flutter test
-flutter build apk --release --target-platform android-arm64 --dart-define=LOCAL_MODE=true --dart-define=LOCAL_ASSISTANT=true
+flutter build apk --release --target-platform android-arm64
 ~~~
 
 El APK queda en `build\app\outputs\flutter-apk\app-release.apk`. Esta edición usa firma de prueba. Si recompilas en otro ordenador, su firma puede ser distinta. Conserva tus datos y utiliza tu propia firma estable para distribuir actualizaciones.
@@ -85,7 +65,7 @@ py -3.13 -m venv .venv
 & .\.venv\Scripts\python.exe .\scripts\test_apk.py .\build\app\outputs\flutter-apk\app-release.apk $zip
 ~~~
 
-La primera prueba ejecuta la clase Java del instalador. La segunda verifica la separación y ejecuta los módulos Python empaquetados con el ZIP de IA en el ordenador. Para cambiar el paquete en desarrollo, extrae el ZIP en una carpeta aparte, ejecuta `py -3.13 scripts/pack_model.py CARPETA_DATOS CARPETA_SALIDA`, cambia la etiqueta de la nueva versión y vuelve a compilar. El APK distribuido solo admite el archivo original verificado.
+La primera prueba ejecuta la clase Java del instalador. La segunda verifica la separación y ejecuta los módulos Python empaquetados con el ZIP de IA en el ordenador. Para preparar datos nuevos usa las herramientas de LifeQuest-IA.
 
 Las novedades se centran en Android. Las carpetas de escritorio, el servidor y la web precompilada se conservan como material de versiones anteriores. El historial está en `docs` y las pruebas anteriores del motor están en `pruebas40`.
 

@@ -7,7 +7,8 @@ from expressions42 import ACTION, canonical, expand, known, safe, spans
 from language40 import GLOSS, PHRASES, key
 from expressions42 import PhraseIndex
 from frases43 import TAREAS
-from giros43 import GIROS, DUDA, OMITIR, CONDICION, NEGACION
+from language_pack import GIROS
+import language_pack
 from planning40 import GROUPS, remap, runtime
 from scoped import fold_offsets
 from spanish41 import DATE, HH, IF, assign, move, rewrite
@@ -152,12 +153,18 @@ EXTRA = {
     "pasar un momento por la panadería": "ir a la panadería",
     "ponerme con lo del informe": "avanzar con el informe",
 }
-BUILTIN = PhraseIndex({**TAREAS, **LOCAL, **EXTRA})
-DEFINITIONS = {
-    key(a): b
-    for source in (GIROS, TAREAS, PHRASES, LOCAL, GLOSS)
-    for a, b in source.items()
-}
+def reindex_language():
+    global BUILTIN, DEFINITIONS, KNOWN
+    BUILTIN = PhraseIndex({**TAREAS, **LOCAL, **EXTRA})
+    DEFINITIONS = {
+        key(a): b
+        for source in (GIROS, TAREAS, PHRASES, LOCAL, GLOSS)
+        for a, b in source.items()
+    }
+    KNOWN = set(DEFINITIONS)
+
+
+reindex_language()
 
 INTENT = re.compile(
     r"\b(?:apuntame|apunta|anotame|anota|recuerdame|me toca|quiero|toca|necesito|tengo que|debo|hay que|he de|voy a|me gustaria|tendria que|tendre que|me vendria bien|me convendria|anote|anoteme|agendame|programame|me puedes apuntar)\b"
@@ -348,7 +355,7 @@ def standalone(text, n, p, replacements, aliases):
     ) or not ACTION.match(norm(meaning)):
         return
     remaining = n[:left] + " " * (right - left) + n[right:]
-    condition = CONDICION.match(remaining)
+    condition = language_pack.rules["condición"].match(remaining)
     if (
         condition
         and condition.end() <= left
@@ -490,7 +497,7 @@ def scope(text, n, p):
             left, end = row["source"]
             before = n[max(sentence.start(), left - 130) : left]
             if NEGATED.search(before) or any(
-                not before[m.end() :].strip(" ,") for m in NEGACION.finditer(before)
+                not before[m.end() :].strip(" ,") for m in language_pack.rules["excluir lo siguiente"].finditer(before)
             ):
                 omit(p, row)
             elif re.search(r" a las?$", n[left:end]) and re.match(
@@ -510,7 +517,7 @@ def scope(text, n, p):
             veto = next(
                 (
                     m
-                    for m in OMITIR.finditer(sentence[0])
+                    for m in language_pack.rules["exclusión"].finditer(sentence[0])
                     if not sentence[0][m.end() :].strip(" ,")
                 ),
                 None,
@@ -547,13 +554,13 @@ def scope(text, n, p):
             soft = (
                 SOFT.search(tail)
                 or SOFT.search(front)
-                or DUDA.search(front)
-                or DUDA.search(tail)
+                or language_pack.rules["duda"].search(front)
+                or language_pack.rules["duda"].search(tail)
             )
             # Preserve the actual condition and its original offsets. Do not copy
             # conditions from the following task or from a neighbouring sentence.
             if len(rows) == 1 and not r.get("condition") and r in p["tasks"]:
-                cue = CONDICION.search(n, b, right) or CONDICION.search(n, left, a)
+                cue = language_pack.rules["condición"].search(n, b, right) or language_pack.rules["condición"].search(n, left, a)
                 if cue and not re.search(
                     r"\b(?:ni|no|dudo|ejemplo)\b",
                     n[max(left, cue.start() - 12) : cue.start()],
@@ -641,7 +648,6 @@ COMMON = set(
 STOP_QUESTION = re.compile(
     r"\b(?:no (?:me |te |lo |la |quiero |hace falta )*(?:apuntes|pongas|anotes|registres|guardes|recuerdes|quiero)|no tengo que|nunca|ni se te ocurra|tampoco|sin apuntar|ejemplo|dijo|escribio|ya (?:esta hecho|lo hice|la hice)|en vez de|no hace falta|olvida|descarta|borra|datos personales)\b"
 )
-KNOWN = set(DEFINITIONS)
 TIME_TAIL = re.compile(
     r"\s+(?:a las?\b|a mediodia|sobre las?\b|el (?:lunes|martes|miercoles|jueves|viernes|sabado|domingo)|por la\b|esta (?:tarde|noche)|hoy|manana|pasado manana|todos los\b|cada\b|si\b|cuando\b|durante\b|por favor\b)"
 )

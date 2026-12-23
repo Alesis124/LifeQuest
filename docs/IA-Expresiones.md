@@ -1,14 +1,14 @@
-# LifeQuest IA 43 · Mis expresiones
+# LifeQuest IA 44 · Mis expresiones
 
-El asistente de Android guarda en el teléfono las expresiones que le enseñes. Puedes probarlo en modo avión una vez instalados los [datos v1](IA-Android.md).
+El asistente de Android guarda en el teléfono las expresiones que le enseñes. Puedes probarlo en modo avión una vez instalados el [modelo y el lenguaje](IA-Android.md).
 
 ## Explora lo que ya entiende
 
-En el chat abre **⋮ → Mis expresiones**. Elige **Incluidas** para consultar las 3.000 formas de pedir una tarea y 417 giros de conversación. Puedes buscar por frase, significado o tema. Por ejemplo, prueba «garbeo», «huerto» o «si escampa». Los resultados se muestran en páginas de 12 entradas. La búsqueda ignora las mayúsculas y las tildes de las vocales y distingue la ñ.
+En el chat abre **⋮ → Mis expresiones**. Elige **Incluidas** para consultar las 3.012 formas de pedir una tarea y 425 giros de conversación. Puedes buscar por frase, significado o tema. Por ejemplo, prueba «garbeo», «huerto» o «si escampa». Los resultados se muestran en páginas de 12 entradas. La búsqueda ignora las mayúsculas y las tildes de las vocales y distingue la ñ.
 
-Las 3.000 peticiones corresponden a 842 acciones. Por ejemplo, «hincar los codos con historia» y «empollar historia» significan «estudiar historia». Las variantes cubren estudios, trabajo, hogar, compras, animales, huerto, deporte, ocio, tecnología, recados y citas.
+Las 3.012 peticiones corresponden a 852 acciones. Por ejemplo, «hincar los codos con historia» y «empollar historia» significan «estudiar historia». Las variantes cubren estudios, trabajo, hogar, compras, animales, huerto, deporte, ocio, tecnología, recados y citas.
 
-Los 417 giros ayudan a interpretar o consultar el significado de expresiones cotidianas. Hay condiciones, dudas, referencias al tiempo, correcciones y muletillas. Muchas solo sirven como contexto. Puedes preguntar «¿Qué significa me hago un lío que pa qué?». Una consulta de vocabulario conserva tus borradores.
+Los 425 giros ayudan a interpretar o consultar el significado de expresiones cotidianas. Hay condiciones, dudas, referencias al tiempo, correcciones y muletillas. Muchas solo sirven como contexto. Puedes preguntar «¿Qué significa me hago un lío que pa qué?». Una consulta de vocabulario conserva tus borradores.
 
 | Ejemplo | Interpretación esperada |
 | --- | --- |
@@ -49,7 +49,7 @@ Si prefieres conservar las palabras iniciales, pulsa **Tal cual** en la pregunta
 
 ## Pruebas para desarrollo
 
-Con el entorno de pruebas de LifeQuest y los datos v1 disponibles, ejecuta desde la raíz del proyecto los comandos siguientes. Para los casos del motor se usa Python 3.13 con LIFEQUEST_DATA apuntando a los datos descomprimidos. Para probar con ONNX, configura LIFEQUEST_ONNX=1 y las dependencias de inferencia del proyecto.
+Descarga el repositorio de lenguaje en una carpeta llamada `LifeQuest-IA` al lado de `LifeQuest` o usa `LIFEQUEST_LANGUAGE` con la ruta del JSON. Con el entorno de pruebas de LifeQuest y los datos v1 disponibles, ejecuta desde la raíz del proyecto los comandos siguientes. Para los casos del motor se usa Python 3.13 con LIFEQUEST_DATA apuntando a los datos descomprimidos. Para probar con ONNX, configura LIFEQUEST_ONNX=1 y las dependencias de inferencia del proyecto.
 
 ~~~text
 python -m unittest discover -s pruebas40 -p "test_*.py"
@@ -64,10 +64,8 @@ flutter test
 
 El conjunto de pruebas incluye los siete dictados de referencia. Los seis de las capturas tienen pruebas de seguimiento en pruebas40/test_ia42.py. En pruebas40/test_ia43.py se prueban el vocabulario de esos textos, las consultas, el cambio de perfil, el guardado de 4.097 entradas personales, la prioridad de las correcciones y la conservación de las 128 entradas anteriores.
 
-El banco de IA 43 genera cuatro formas de petición por cada una de las 3.000 expresiones. Comprueba el borrador final, la hora, la fecha, la posición de la frase original y el tratamiento de la condición o exclusión. Las combinaciones automáticas miden los casos programados y no estiman la precisión sobre conversaciones nuevas.
+El banco de IA 44 genera cuatro formas de petición por cada una de las 3.012 expresiones. Comprueba el borrador final, la hora, la fecha, la posición de la frase original y el tratamiento de la condición o exclusión. Las combinaciones automáticas miden los casos programados y no estiman la precisión sobre conversaciones nuevas.
 
 ## Tamaño y compatibilidad
 
-El texto de las 3.000 equivalencias de tareas ocupa 161.730 bytes en JSON UTF-8 compacto. Los 417 giros con sus explicaciones ocupan 25.626 bytes por separado. Estas medidas de texto no incluyen el código, el formato de empaquetado ni el historial del chat.
-
-El vocabulario va con la actualización de la aplicación. La IA 43 usa el mismo paquete de datos v1 del motor 41 y conserva las expresiones guardadas con IA 42. Solo se consulta el listado incluido desde la interfaz si se abre esa pestaña. Cuando no cambian las expresiones personales, el asistente evita devolver el diccionario completo en cada respuesta al chat.
+La IA 44 añade un archivo de lenguaje de 194.450 bytes sobre el modelo base v1. Se descarga en Gestionar modelo y se activa para la siguiente petición sin borrar las expresiones que enseñaste al asistente. Las cifras de esta página corresponden al primer paquete de lenguaje. Las versiones posteriores pueden añadir expresiones sin actualizar la aplicación.

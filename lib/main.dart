@@ -48,34 +48,38 @@ import 'device_calendar.dart';
 import 'agenda_picker.dart';
 export 'editor.dart';
 
+Future<void> _restoreAccount() async {
+  if (portableAuth) {
+    await LifeSession.desktop.restore();
+    return;
+  }
+  final app = await Firebase.initializeApp(
+    options: androidPhone
+        ? androidFirebase
+        : DefaultFirebaseOptions.currentPlatform,
+  );
+  if (app.options.projectId != androidFirebase.projectId) {
+    throw StateError('Proyecto de Firebase inesperado');
+  }
+  try {
+    await FirebaseAuth.instance.setLanguageCode('es');
+  } catch (_) {}
+}
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   const local = bool.fromEnvironment('LOCAL_MODE');
   try {
-    if (!local) {
-      if (portableAuth) {
-        await LifeSession.desktop.restore();
-      } else {
-        final app = await Firebase.initializeApp(
-          options: androidPhone
-              ? androidFirebase
-              : DefaultFirebaseOptions.currentPlatform,
-        );
-        if (app.options.projectId != androidFirebase.projectId) {
-          throw StateError('Proyecto de Firebase inesperado');
-        }
-        try {
-          await FirebaseAuth.instance.setLanguageCode('es');
-        } catch (_) {}
-      }
-    }
-    runApp(
-      LifeQuest(
-        await SharedPreferences.getInstance(),
-        local: local,
-        protect: androidPhone,
-      ),
-    );
+    late SharedPreferences prefs;
+    // The local snapshot and the authenticated session are independent.
+    // Wait for both before resolving the user or showing a protected view.
+    await Future.wait<void>([
+      SharedPreferences.getInstance().then<void>((value) {
+        prefs = value;
+      }),
+      if (!local) _restoreAccount(),
+    ]);
+    runApp(LifeQuest(prefs, local: local, protect: androidPhone));
   } catch (e) {
     runApp(
       MaterialApp(
@@ -210,11 +214,15 @@ class _LifeQuestState extends State<LifeQuest> {
               : localHome())
         : AccountGate(
             guest: chooseLocal,
-            hasCache: (uid) =>
-                prefs.containsKey('lq-handle-$uid') &&
-                QuestCache(prefs, uid).raw != null,
-            home: (u) => Home(
+            hasCache: (uid) {
+              final name = prefs.getString('lq-handle-$uid');
+              return name != null &&
+                  usernameError(name) == null &&
+                  QuestCache(prefs, uid).raw != null;
+            },
+            home: (u, profile) => Home(
               prefs,
+              initialProfile: profile,
               uid: u.uid,
               key: ValueKey(u.uid),
               mode: mode,
@@ -245,6 +253,7 @@ class Home extends StatefulWidget {
   final SharedPreferences prefs;
   final String uid;
   final bool local;
+  final Future<dynamic>? initialProfile;
   final ThemeMode mode;
   final ValueChanged<ThemeMode>? onTheme;
   final VoidCallback? onLook, onExit;
@@ -254,6 +263,7 @@ class Home extends StatefulWidget {
     super.key,
     required this.uid,
     this.local = false,
+    this.initialProfile,
     this.mode = ThemeMode.system,
     this.onTheme,
     this.onLook,
@@ -372,7 +382,13 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       if (local) {
         await fallbackAlias(widget.prefs);
       } else {
-        final p = await api('/profile', expectedUser: widget.uid);
+        final p =
+            await (widget.initialProfile ??
+                api('/profile', expectedUser: widget.uid));
+        if (!mounted ||
+            p['name'] is! String ||
+            usernameError(p['name']) != null)
+          return;
         await widget.prefs.setString('lq-handle-${widget.uid}', p['name']);
         if (p['bio'] is String) await cacheBio(p['bio']);
       }
@@ -402,7 +418,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     if (!local) {
       sync();
     }
-    refreshReminders();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !loggingOut && !damaged && !loadingAccount)
+        refreshReminders();
+    });
     timer = Timer.periodic(const Duration(minutes: 1), (_) => resume());
   }
 
@@ -1367,8 +1386,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
             const SizedBox(height: 8),
             Text(
               ranks[rankIndex(sl)] + ' · Pase $sl',
-              style: Theme.of(context).textTheme.titleLarge
-                  ?.copyWith(fontWeight: FontWeight.w800),
+              style: Theme.of(
+                context,
+              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
             ),
             Text('$seasonXp XP de temporada · Nivel total $level'),
             Text('Hasta ${dayKey(season.end)}'),
@@ -1958,8 +1978,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           help: manual,
           options: (ctx, reload) {
             Future<void> push(Widget page) async {
-              await Navigator.of(ctx)
-                  .push(MaterialPageRoute(builder: (_) => page));
+              await Navigator.of(
+                ctx,
+              ).push(MaterialPageRoute(builder: (_) => page));
               if (ctx.mounted) reload();
             }
 

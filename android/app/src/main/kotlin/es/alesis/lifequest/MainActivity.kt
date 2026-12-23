@@ -30,6 +30,10 @@ class MainActivity : FlutterActivity() {
     }
     private val pack by lazy { ModelPack(applicationContext.noBackupFilesDir) }
     private val catalog = ModelHttp()
+    private val language by lazy { LanguageStore(applicationContext.noBackupFilesDir, catalog) }
+    @Volatile private var languageOffer: LanguageOffer? = null
+    private var selectedLanguage: LanguageOffer? = null
+    private fun installedStatus() = pack.status() + language.status()
     @Volatile private var offer: Offer? = null
     private var selectedPack: Offer? = null
     private val media by lazy { NoteMedia(applicationContext) }
@@ -87,7 +91,9 @@ class MainActivity : FlutterActivity() {
                 if(!pack.ready())throw IllegalStateException("missing")
                 if (!Python.isStarted()) Python.start(AndroidPlatform(app))
                 val py=Python.getInstance()
-                py.getModule("boot_local").callAttr("configure",pack.folder.absolutePath)
+                val words = language.current()
+                py.getModule("boot_local").callAttr("configure", pack.folder.absolutePath,
+                    words?.let { language.file(it).absolutePath } ?: "", words?.version ?: 0)
                 val semantic = embedding ?: Embedding40(pack.folder).also { embedding = it }
                 val bridge = py.getModule("mobile40")
                 bridge.callAttr("dispatch",text,app.noBackupFilesDir.absolutePath,semantic).toString()
@@ -126,15 +132,22 @@ class MainActivity : FlutterActivity() {
         catalogs.execute {
             try {
                 var requiredEngine = 0
-                val found = catalog.latest(repo, token) { requiredEngine = maxOf(it, requiredEngine) }
+                val feed = LanguageFeed(repo)
+                val found = catalog.forApp(repo, token, feed) { requiredEngine = maxOf(it, requiredEngine) }
                 offer = found
+                languageOffer = feed.best
                 val info = if (found == null) mapOf("available" to false)
-                    else found.pack.summary() + mapOf("available" to true, "skipped" to found.skipped)
-                ui.post { result.success(info + mapOf("requiresEngine" to requiredEngine)) }
+                    else found.pack.summary() + mapOf("available" to true, "skipped" to found.skipped, "legacy" to (found.repo == LEGACY_REPO && repo == MODEL_REPO))
+                val languageInfo = feed.best?.spec?.summary() ?: mapOf("languageRevision" to 0)
+                ui.post { result.success(info + languageInfo + mapOf(
+                    "requiresEngine" to requiredEngine, "languageSkipped" to feed.skipped)) }
             } catch (e: LinkageError) {
                 offer = null
+                languageOffer = null
                 reportLinkage(result, e)
             } catch (e: Exception) {
+                offer = null
+                languageOffer = null
                 val code = when {
                     e is ZipException || e is org.json.JSONException -> "integrity"
                     e.message == "access" -> "access"
@@ -165,31 +178,77 @@ class MainActivity : FlutterActivity() {
                     ::resetEngine) { stage, done, total ->
                     ui.post { phone?.invokeMethod("progress",mapOf("stage" to stage,"done" to done,"total" to total)) }
                 }
-                pack.status()
+                installedStatus()
             } finally { pack.cancel = false }
         }
     }
+    private fun installLanguage(result: MethodChannel.Result, target: LanguageOffer,
+                                token: String = "", uri: Uri? = null) {
+        pack.cancel = false
+        async(result, true) {
+            try {
+                if (!pack.ready()) error("missing")
+                language.install(target, token,
+                    if (uri != null) ({ contentResolver.openInputStream(uri) }) else null,
+                    validate = { file ->
+                        if (!Python.isStarted()) Python.start(AndroidPlatform(applicationContext))
+                        Python.getInstance().getModule("language_pack")
+                            .callAttr("validate_file", file.absolutePath).toBoolean()
+                    },
+                    cancelled = { pack.cancel }) { stage, done, total ->
+                    ui.post { phone?.invokeMethod("progress",mapOf("stage" to stage,"done" to done,"total" to total)) }
+                }
+                installedStatus()
+            } finally { pack.cancel = false }
+        }
+    }
+
     @Suppress("DEPRECATION")
     private fun handle(call:MethodCall,result:MethodChannel.Result){
         try {
             when(call.method){
                 "googleSignature" -> async(result){SignInSupport.signature(applicationContext)}
                 "googleSettings" -> result.success(SignInSupport.openSettings(this,call.arguments as? String))
-                "model" -> async(result,true){pack.status()}
+                "model" -> async(result,true){installedStatus()}
                 "checkModel" -> checkModel(call, result)
                 "download" -> {
                     val current = offer
                     val token = call.argument<String>("token") ?: ""
                     if (current == null || current.pack.hash != call.argument<String>("hash") ||
-                        current.repo != call.argument<String>("repo") || (token.isNotEmpty() && current.repo != MODEL_REPO))
+                        !current.matchesRequest(call.argument<String>("repo"), token))
                         result.error("changed", null, null)
                     else install(result, current, token)
                 }
-                "discardDownload" -> async(result, true) { pack.discard(); pack.status() }
+                "downloadLanguage" -> {
+                    val current = languageOffer
+                    val token = call.argument<String>("token") ?: ""
+                    if (current == null || current.spec.hash != call.argument<String>("languageHash") ||
+                        current.spec.version != call.argument<Int>("languageRevision") ||
+                        current.repo != call.argument<String>("repo") || (token.isNotEmpty() && current.repo != MODEL_REPO))
+                        result.error("changed", null, null)
+                    else installLanguage(result, current, token)
+                }
+                "importLanguage" -> {
+                    check(selector == null)
+                    val hash = call.argument<String>("languageHash")
+                    val target = if (hash == null) LanguageOffer(MODEL_REPO, firstLanguage, 0)
+                        else languageOffer?.takeIf { it.spec.hash == hash && it.repo == call.argument<String>("repo") }
+                    if (target == null) {
+                        result.error("changed", null, null)
+                        return
+                    }
+                    selectedLanguage = target
+                    selector = result
+                    try { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = "*/*"
+                    },4105) } catch (e: Exception) { selector = null; selectedLanguage = null; throw e }
+                }
+                "discardDownload" -> async(result, true) { pack.discard(); installedStatus() }
                 "cancelDownload" -> { pack.cancel=true;result.success(null) }
                 "remove" -> async(result,true) {
                     resetEngine()
-                    pack.remove();pack.status()
+                    pack.remove();language.remove();installedStatus()
                 }
                 "import" -> {
                     check(selector==null)
@@ -278,8 +337,7 @@ class MainActivity : FlutterActivity() {
                 "openRelease" -> {
                     val repo = call.argument<String>("repo") ?: MODEL_REPO
                     require(validRepo(repo))
-                    val tag = offer?.takeIf { it.repo == repo }?.let { "/tag/" + it.pack.tag } ?: ""
-                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/$repo/releases$tag")))
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/$repo/releases")))
                     result.success(null)
                 }
                 "settings" -> {

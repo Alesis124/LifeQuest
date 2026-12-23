@@ -1,4 +1,4 @@
-"""Prueba las 3.000 expresiones contra el adaptador de conversación de Android."""
+"""Prueba todas las expresiones contra el adaptador de conversación de Android."""
 
 from collections import Counter
 from multiprocessing import get_context
@@ -77,4 +77,4 @@ if __name__ == "__main__":
             if info and "--fallos" in sys.argv:
                 print(name, *info, sep=" | ", flush=True)
     print(dict(stats))
-    sys.exit(0 if stats["bien"] == len(TAREAS) == 3000 else 1)
+    sys.exit(0 if stats["bien"] == len(TAREAS) >= 3000 else 1)

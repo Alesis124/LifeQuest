@@ -22,7 +22,7 @@ class _InstallState extends State<ModelInstall> {
       'Android no pudo cargar el instalador de la IA. Actualiza LifeQuest sin borrar los datos de la aplicación.';
   static const repository = String.fromEnvironment(
     'MODEL_REPO',
-    defaultValue: 'Alesis124/LifeQuest',
+    defaultValue: 'Alesis124/LifeQuest-IA',
   );
   Map<String, dynamic>? local, remote;
   String? localIssue, catalogIssue, error, token;
@@ -35,7 +35,15 @@ class _InstallState extends State<ModelInstall> {
   bool get installed => local?['installed'] == true;
   int get current => installed ? (local?['installedRevision'] as int? ?? 1) : 0;
   int get latest => remote?['revision'] as int? ?? 0;
-  bool get newer => latest > current;
+  int get language => installed ? (local?['languageRevision'] as int? ?? 0) : 0;
+  int get offeredLanguage => remote?['languageRevision'] as int? ?? 0;
+  bool get newModel => latest > current;
+  bool get newLanguage => (installed || newModel) && offeredLanguage > language;
+  bool get newer => newModel || newLanguage;
+  int get languageBytes => newLanguage ? remote!['languageSize'] as int : 0;
+  String weight(int n) => n < 1000000
+      ? '${(n / 1000).toStringAsFixed(1).replaceAll(".", ",")} kB'
+      : '${mb(n)} MB';
   num get partial => local?['partialHash'] == remote?['hash']
       ? (local?['partial'] as num? ?? 0)
       : 0;
@@ -51,6 +59,7 @@ class _InstallState extends State<ModelInstall> {
         stage =
             const {
               'download': 'Descargando',
+              'language': 'Descargando lenguaje',
               'import': 'Leyendo archivo',
               'verify': 'Verificando',
               'install': 'Instalando',
@@ -127,6 +136,24 @@ class _InstallState extends State<ModelInstall> {
           .timeout(const Duration(seconds: 35));
       if (!mounted) return;
       requiresEngine = result?['requiresEngine'] as int? ?? 0;
+      final languageVersion = result?['languageRevision'] as int? ?? 0;
+      if (languageVersion != 0 &&
+          (languageVersion < 44 ||
+              languageVersion > 99999999 ||
+              result?['languageSize'] is! int ||
+              result!['languageSize'] <= 0 ||
+              result['languageSize'] > 1500000 ||
+              result['languageHash'] is! String ||
+              !RegExp(r'^[a-f0-9]{64}$').hasMatch(result['languageHash']))) {
+        throw const FormatException();
+      }
+      if (result?['available'] == false && languageVersion > 0) {
+        setState(() {
+          remote = result;
+          token = key;
+        });
+        return;
+      }
       if (result?['available'] == false) {
         setState(
           () => catalogIssue =
@@ -159,9 +186,12 @@ class _InstallState extends State<ModelInstall> {
             PlatformException(code: 'runtime') => runtimeHint,
             PlatformException(code: 'access') =>
               'GitHub no da acceso a las publicaciones del repositorio.',
-            PlatformException(code: 'rate') => 'GitHub ha limitado las consultas. Vuelve a buscar en unos minutos.',
-            PlatformException(code: 'integrity') || FormatException() => 'La publicación no contiene un paquete válido para esta versión de LifeQuest.',
-            _ => 'No se pudo consultar GitHub. Comprueba la conexión o inténtalo más tarde.',
+            PlatformException(code: 'rate') =>
+              'GitHub ha limitado las consultas. Vuelve a buscar en unos minutos.',
+            PlatformException(code: 'integrity') || FormatException() =>
+              'La publicación no contiene un paquete válido para esta versión de LifeQuest.',
+            _ =>
+              'No se pudo consultar GitHub. Comprueba la conexión o inténtalo más tarde.',
           },
         );
     } finally {
@@ -173,43 +203,79 @@ class _InstallState extends State<ModelInstall> {
     if (busy || reading || (op == 'download' && !newer)) return;
     final hash = original ? null : remote?['hash'];
     final secret = token;
+    final needsBase = op == 'download' && newModel;
+    final wantsLanguage = op == 'download' && newLanguage;
+    final pickingLanguage = op == 'importLanguage';
+    final selectedVersion = offeredLanguage;
+    final selectedHash = remote?['languageHash'];
+    var languageStep = pickingLanguage;
     setState(() {
       stage = switch (op) {
         'remove' || 'discardDownload' => 'Liberando espacio…',
         'import' => 'Selecciona el ZIP…',
+        'importLanguage' => 'Selecciona el archivo de lenguaje…',
         _ => 'Conectando con GitHub…',
       };
       busy = true;
       value = null;
       error = null;
       waiting = false;
-      cancellable = op == 'download' || op == 'import';
+      cancellable = op == 'download' || op == 'import' || pickingLanguage;
     });
     try {
-      final result = await phone.invokeMapMethod<String, dynamic>(op, {
-        'repo': repository,
-        if (hash != null) 'hash': hash,
-        if (op == 'download' && secret != null) 'token': secret,
-      });
+      Map<String, dynamic>? result;
+      if (!pickingLanguage && (op != 'download' || needsBase)) {
+        result = await phone.invokeMapMethod<String, dynamic>(op, {
+          'repo': repository,
+          if (hash != null) 'hash': hash,
+          if (op == 'download' && secret != null) 'token': secret,
+        });
+        if (!mounted || result == null) return;
+      }
+      // Never fetch the weights again for a language-only release. The base
+      // remains usable even if the second transfer is cancelled or interrupted.
+      if ((wantsLanguage && !waiting) || pickingLanguage) {
+        languageStep = true;
+        result = await phone.invokeMapMethod<String, dynamic>(
+          pickingLanguage ? 'importLanguage' : 'downloadLanguage',
+          {
+            'repo': repository,
+            if (!original && selectedHash != null) 'languageHash': selectedHash,
+            if (!original && selectedVersion > 0)
+              'languageRevision': selectedVersion,
+            if (!pickingLanguage && secret != null) 'token': secret,
+          },
+        );
+        if (!mounted || result == null) return;
+        if (result['installed'] != true ||
+            (result['languageRevision'] as int? ?? 0) <
+                (original ? 44 : selectedVersion)) {
+          throw PlatformException(code: 'integrity');
+        }
+      }
       if (!mounted || result == null) return;
       setState(() {
         local = result;
         localIssue = null;
         chat = installed && cancellable;
-        if (chat || op == 'remove') token = null;
+        if (op == 'remove') token = null;
       });
     } catch (e) {
       if (!mounted) return;
       setState(
         () => error = switch (e) {
-          PlatformException(code: 'storage') => 'Falta espacio para instalar el paquete. Libera espacio y vuelve a intentarlo.',
+          PlatformException(code: 'storage') =>
+            'Falta espacio para instalar el paquete. Libera espacio y vuelve a intentarlo.',
           PlatformException(code: 'access') =>
             'GitHub no da acceso al archivo. Comprueba la publicación.',
           PlatformException(code: 'rate') =>
             'GitHub ha limitado las descargas. Inténtalo más tarde.',
-          PlatformException(code: 'integrity') => 'El archivo es incorrecto o está dañado. Usa el ZIP original de esta versión.',
+          PlatformException(code: 'integrity') =>
+            languageStep
+                ? 'El lenguaje no es válido o está dañado. Se conserva la versión anterior.'
+                : 'El archivo es incorrecto o está dañado. Usa el ZIP original de esta versión.',
           PlatformException(code: 'cancel') =>
-            op == 'import'
+            op == 'import' || pickingLanguage
                 ? 'Importación cancelada.'
                 : 'Descarga interrumpida.',
           PlatformException(code: 'older') =>
@@ -220,11 +286,17 @@ class _InstallState extends State<ModelInstall> {
           ) => 'La publicación ha cambiado. Vuelve a buscar actualizaciones.',
           MissingPluginException() ||
           PlatformException(code: 'runtime') => runtimeHint,
-          _ => switch (op) {
-            'import' => 'No se pudo leer el paquete. Selecciona el ZIP original sin extraerlo.',
-            'download' => 'No se pudo descargar el paquete. Comprueba la conexión y vuelve a intentarlo.',
-            _ => 'No se pudieron eliminar los archivos. Vuelve a intentarlo.',
-          },
+          _ =>
+            languageStep
+                ? 'No se pudo instalar el lenguaje. Conservas los datos del modelo y tus expresiones.'
+                : switch (op) {
+                    'import' =>
+                      'No se pudo leer el paquete. Selecciona el ZIP original sin extraerlo.',
+                    'download' =>
+                      'No se pudo descargar el paquete. Comprueba la conexión y vuelve a intentarlo.',
+                    _ =>
+                      'No se pudieron eliminar los archivos. Vuelve a intentarlo.',
+                  },
         },
       );
       await read();
@@ -254,7 +326,7 @@ class _InstallState extends State<ModelInstall> {
           mainAxisSize: MainAxisSize.min,
           children: [
             const Text(
-              'Solo para colaboradores de Alesis124/LifeQuest. El token de lectura se usa para consultar y descargar el paquete y no se guarda en el teléfono.',
+              'Solo para colaboradores de Alesis124/LifeQuest-IA. El token de lectura se usa para consultar y descargar el paquete y no se guarda en el teléfono.',
             ),
             TextField(
               autocorrect: false,
@@ -291,7 +363,7 @@ class _InstallState extends State<ModelInstall> {
       builder: (c) => AlertDialog(
         title: const Text('¿Quitar el modelo?'),
         content: const Text(
-          'Se conservan tus tareas, notas y conversación. Para usar de nuevo la IA tendrás que instalar sus datos.',
+          'Se quitarán el modelo y el paquete de lenguaje. Se conservan tus tareas, notas, conversación y expresiones personales.',
         ),
         actions: [
           TextButton(
@@ -320,7 +392,9 @@ class _InstallState extends State<ModelInstall> {
           uid: widget.uid,
           prefs: widget.prefs,
           local: true,
-          updateRevision: newer ? latest : null,
+          updateRevision: newModel ? latest : null,
+          languageRevision: local?['languageRevision'] as int?,
+          nextLanguage: newLanguage ? offeredLanguage : null,
           manageModel: () {
             FocusScope.of(context).unfocus();
             setState(() => chat = false);
@@ -333,7 +407,7 @@ class _InstallState extends State<ModelInstall> {
 
   Widget buildManager(BuildContext context) {
     final colors = context.lq;
-    final spec = newer ? remote : local;
+    final spec = newModel ? remote : local;
     final size = spec?['size'] as num?;
     final disk = spec?['disk'] as num?;
     final danger = Theme.of(context).colorScheme.error;
@@ -431,7 +505,7 @@ class _InstallState extends State<ModelInstall> {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             Text(
-                              'Datos de IA · motor ${spec['engine'] ?? 41}',
+                              'Modelo local',
                               style: const TextStyle(
                                 fontSize: 18,
                                 fontWeight: FontWeight.w700,
@@ -439,13 +513,32 @@ class _InstallState extends State<ModelInstall> {
                             ),
                             const SizedBox(height: 6),
                             if (installed) Text('Datos instalados · v$current'),
-                            if (newer)
+                            if (newModel)
                               Text(
                                 'Datos disponibles · v$latest',
                                 style: TextStyle(color: colors.mint),
                               ),
+                            if (language > 0)
+                              Text('Lenguaje instalado · IA $language'),
+                            if (newLanguage)
+                              Text(
+                                'Lenguaje disponible · IA $offeredLanguage',
+                                style: TextStyle(color: colors.mint),
+                              ),
+                            if (installed &&
+                                language == 0 &&
+                                local?['languageRevision'] != null &&
+                                !newLanguage)
+                              Text(
+                                'Modelo base activo. Puedes añadir el lenguaje cuando esté disponible.',
+                                style: TextStyle(color: colors.subtle),
+                              ),
                             if (remote != null &&
+                                remote?['legacy'] != true &&
+                                remote?['languageSkipped'] != true &&
                                 !newer &&
+                                (language > 0 ||
+                                    local?['languageRevision'] == null) &&
                                 remote?['skipped'] != true)
                               Text(
                                 current > latest
@@ -457,14 +550,28 @@ class _InstallState extends State<ModelInstall> {
                               const Text('Paquete inicial · Datos v1'),
                             if (size != null && disk != null) ...[
                               const Divider(height: 24),
-                              if (newer || !installed)
-                                Text('Descarga · ${mb(size)} MB'),
-                              Text('En el teléfono · ${mb(disk)} MB'),
-                              if (newer || !installed)
+                              if (newModel || !installed)
+                                Text(
+                                  'Descarga · ${mb(size + languageBytes)} MB',
+                                ),
+                              if (newLanguage)
+                                Text(
+                                  newModel
+                                      ? 'Incluye ${weight(languageBytes)} de lenguaje.'
+                                      : 'Solo lenguaje · ${weight(languageBytes)} de descarga',
+                                ),
+                              if (newLanguage && !newModel)
+                                const Text(
+                                  'Se reutiliza el modelo que ya está en tu teléfono.',
+                                ),
+                              Text(
+                                'En el teléfono · ${mb(disk + (newLanguage ? languageBytes : (local?['languageSize'] as int? ?? 0)))} MB',
+                              ),
+                              if (newModel || !installed)
                                 Padding(
                                   padding: const EdgeInsets.only(top: 8),
                                   child: Text(
-                                    'Reserva ${((disk + size + 8000000) / 1000000).ceil()} MB libres durante la instalación.',
+                                    'Reserva ${((disk + size + languageBytes + 8000000) / 1000000).ceil()} MB libres durante la instalación.',
                                     style: TextStyle(
                                       color: colors.subtle,
                                       fontSize: 13,
@@ -528,10 +635,23 @@ class _InstallState extends State<ModelInstall> {
                         Padding(
                           padding: const EdgeInsets.only(bottom: 12),
                           child: Text(
-                            'Para usar la IA $requiresEngine necesitas actualizar LifeQuest. Puedes seguir utilizando la IA 41.',
+                            'Para usar la IA $requiresEngine necesitas actualizar LifeQuest. La versión compatible sigue disponible.',
                           ),
                         ),
-                      if (catalogIssue != null || remote?['skipped'] == true)
+                      if (remote?['legacy'] == true && offeredLanguage == 0)
+                        const Padding(
+                          padding: EdgeInsets.only(bottom: 12),
+                          child: Text(
+                            'El repositorio de IA aún no ofrece el lenguaje. Puedes usar el modelo original e importar el archivo de la IA 44.',
+                          ),
+                        ),
+                      if (remote?['available'] == false && !installed)
+                        const Text(
+                          'Se ha publicado el lenguaje, pero falta el modelo base. Puedes importar el ZIP inicial.',
+                        ),
+                      if (catalogIssue != null ||
+                          remote?['skipped'] == true ||
+                          remote?['languageSkipped'] == true)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 12),
                           child: Text(
@@ -548,6 +668,16 @@ class _InstallState extends State<ModelInstall> {
                             partial > 0 ? 'Reanudar descarga' : start,
                           ),
                         ),
+                      if (installed &&
+                          language == 0 &&
+                          !checking &&
+                          local?['languageRevision'] != null)
+                        TextButton.icon(
+                          onPressed: () =>
+                              run('importLanguage', original: true),
+                          icon: const Icon(Icons.file_open_outlined),
+                          label: const Text('Importar IA 44 desde un JSON'),
+                        ),
                       if (installed)
                         Padding(
                           padding: const EdgeInsets.symmetric(vertical: 6),
@@ -556,7 +686,7 @@ class _InstallState extends State<ModelInstall> {
                             child: const Text('Abrir asistente'),
                           ),
                         ),
-                      if (!reading && (!installed || newer)) ...[
+                      if (!reading && (!installed || newModel)) ...[
                         const SizedBox(height: 8),
                         OutlinedButton.icon(
                           onPressed: () => run('import'),
@@ -600,7 +730,7 @@ class _InstallState extends State<ModelInstall> {
                           textAlign: TextAlign.center,
                         ),
                       ),
-                      if (repository == 'Alesis124/LifeQuest' && needsAccess)
+                      if (repository == 'Alesis124/LifeQuest-IA' && needsAccess)
                         TextButton(
                           onPressed: checking ? null : privateAccess,
                           child: const Text('Acceso privado'),

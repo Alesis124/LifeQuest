@@ -6,7 +6,12 @@ from functools import lru_cache
 from language40 import BLOCK, key, lookup
 from frases43 import TAREAS
 
-CATALOG_KEYS = frozenset(key(word) for word in TAREAS)
+def reindex_language():
+    global CATALOG_KEYS
+    CATALOG_KEYS = frozenset(key(word) for word in TAREAS)
+
+
+reindex_language()
 from text_features import norm
 from scoped import fold_offsets
 

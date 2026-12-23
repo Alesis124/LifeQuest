@@ -1,8 +1,10 @@
 """Called only after the APK has verified the installed data."""
 import os
 
-def configure(directory):
+def configure(directory, language="", revision=0):
     os.environ["LIFEQUEST_DATA"] = directory
+    import language_pack
+    language_pack.activate(language, revision)
 
 
 def release_data():

@@ -19,7 +19,7 @@ const lifeQuestLogoSvg =
     '''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><path d="M32 3L58 17V46L32 61L6 46V17Z" fill="#9580ed" fill-opacity="0.13333" stroke="#9580ed" stroke-width="2"/><path d="M35 10L17 35H31L28 54L48 26H34Z" fill="#9580ed"/></svg>''';
 
 class AccountGate extends StatefulWidget {
-  final Widget Function(LifeUser) home;
+  final Widget Function(LifeUser, Future<dynamic>) home;
   final VoidCallback? guest;
   final bool Function(String)? hasCache;
   const AccountGate({super.key, required this.home, this.guest, this.hasCache});
@@ -79,7 +79,7 @@ String? usernameError(String name) {
 
 class ProfileGate extends StatefulWidget {
   final LifeUser user;
-  final Widget Function(LifeUser) home;
+  final Widget Function(LifeUser, Future<dynamic>) home;
   final bool allowCached;
   const ProfileGate({
     super.key,
@@ -94,23 +94,50 @@ class ProfileGate extends StatefulWidget {
 class _ProfileGateState extends State<ProfileGate> {
   late Future<dynamic> profile;
   bool offline = false;
+  late final bool quickStart = androidPhone && widget.allowCached;
+  // Only for the UID restored by Firebase. Never retain the home view or
+  // a route above it when access is explicitly denied or onboarding is needed.
+  void _closeCachedRoutes() {
+    if (!quickStart || !mounted) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
+    });
+  }
+
+  Future<dynamic> _fetch() async {
+    try {
+      final result = await api('/profile', expectedUser: widget.user.uid);
+      if (result is! Map || result['name'] is! String) {
+        throw const FormatException('Perfil inválido');
+      }
+      if (provisionalName(result['name'])) _closeCachedRoutes();
+      return result;
+    } catch (e) {
+      if (!isConnectionError(e)) _closeCachedRoutes();
+      rethrow;
+    }
+  }
+
   @override
   void initState() {
     super.initState();
-    profile = api('/profile', expectedUser: widget.user.uid);
+    profile = _fetch();
   }
 
   @override
   Widget build(BuildContext context) => FutureBuilder<dynamic>(
     future: profile,
     builder: (context, s) {
-      if (s.connectionState != ConnectionState.done)
+      if (s.connectionState != ConnectionState.done) {
+        if (quickStart && widget.allowCached)
+          return widget.home(widget.user, profile);
         return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      }
       if (s.hasError &&
-          offline &&
+          (offline || quickStart) &&
           widget.allowCached &&
           isConnectionError(s.error!))
-        return widget.home(widget.user);
+        return widget.home(widget.user, profile);
       if (s.hasError)
         return Scaffold(
           body: Center(
@@ -131,7 +158,7 @@ class _ProfileGateState extends State<ProfileGate> {
                   const SizedBox(height: 16),
                   FilledButton(
                     onPressed: () => setState(() {
-                      profile = api('/profile', expectedUser: widget.user.uid);
+                      profile = _fetch();
                     }),
                     child: const Text('Reintentar'),
                   ),
@@ -150,10 +177,10 @@ class _ProfileGateState extends State<ProfileGate> {
         return WelcomeProfile(
           user: widget.user,
           onDone: () => setState(() {
-            profile = api('/profile', expectedUser: widget.user.uid);
+            profile = _fetch();
           }),
         );
-      return widget.home(widget.user);
+      return widget.home(widget.user, profile);
     },
   );
 }

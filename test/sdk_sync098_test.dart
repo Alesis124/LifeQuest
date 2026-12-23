@@ -1,3 +1,4 @@
+import 'dart:async';
 // Use FlutterFire's platform interfaces to exercise the SDK branch of
 // the production app in Android widget tests and in an actual web browser.
 import 'dart:convert';
@@ -194,4 +195,100 @@ void main() {
     },
     variant: TargetPlatformVariant.only(TargetPlatform.android),
   );
+  for (final outcome in ['ok', 'offline', 'forbidden', 'new', 'another']) {
+    testWidgets(
+      'Arranque Android · perfil pendiente · $outcome',
+      (t) async {
+        final oldCore = core.FirebasePlatform.instance,
+            oldAuth = auth.FirebaseAuthPlatform.instance;
+        core.FirebasePlatform.instance = _Core();
+        auth.FirebaseAuthPlatform.instance = _Auth();
+        addTearDown(() {
+          core.FirebasePlatform.instance = oldCore;
+          auth.FirebaseAuthPlatform.instance = oldAuth;
+        });
+        SharedPreferences.setMockInitialValues({});
+        final prefs = await SharedPreferences.getInstance();
+        final uid = outcome == 'another' ? 'someone-else' : 'same-uid';
+        final game = Game()
+          ..quests.add(
+            Quest(
+              id: 'z',
+              title: 'Mi tarea guardada',
+              start: dayKey(DateTime.now()),
+              xp: 10,
+            ),
+          );
+        if (outcome != 'new') {
+          await prefs.setString('lq-handle-$uid', 'test98');
+          await QuestCache(prefs, uid).write(game, 2, false);
+        }
+        final profile = Completer<http.Response>();
+        final state = Completer<http.Response>();
+        var profiles = 0;
+        final cached = outcome != 'new' && outcome != 'another';
+        await http.runWithClient(
+          () async {
+            await t.pumpWidget(const SizedBox.shrink());
+            await app.main();
+            await t.pump();
+            await t.pump();
+            await t.pump(const Duration(milliseconds: 100));
+            expect(profiles, 1);
+            expect(
+              find.text('Mi tarea guardada'),
+              cached ? findsOneWidget : findsNothing,
+            );
+            expect(
+              find.byType(app.Home),
+              cached ? findsOneWidget : findsNothing,
+            );
+            if (outcome == 'forbidden') {
+              Navigator.of(t.element(find.byType(app.Home))).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const Scaffold(body: Text('Datos privados')),
+                ),
+              );
+              await t.pumpAndSettle();
+            }
+            if (outcome == 'offline') {
+              profile.completeError(http.ClientException('offline'));
+            } else {
+              profile.complete(
+                http.Response(
+                  '{"name":"test98"}',
+                  outcome == 'forbidden' ? 403 : 200,
+                ),
+              );
+            }
+            state.complete(
+              http.Response(
+                jsonEncode({'revision': 2, 'state': game.toMap()}),
+                200,
+              ),
+            );
+            await t.pump();
+            await t.pumpAndSettle();
+            expect(find.text('Datos privados'), findsNothing);
+            expect(
+              find.text('Mi tarea guardada'),
+              outcome == 'forbidden' ? findsNothing : findsOneWidget,
+            );
+            expect(profiles, 1);
+            await closeApp(t);
+          },
+          () => MockClient((req) async {
+            if (req.url.path == '/profile') {
+              profiles++;
+              return profile.future;
+            }
+            if (req.url.path == '/state') return state.future;
+            return http.Response('[]', 200);
+          }),
+        );
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.android),
+      skip: kIsWeb,
+    );
+  }
 }
