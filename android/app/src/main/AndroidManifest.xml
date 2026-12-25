@@ -54,6 +54,14 @@
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="lifequest" android:host="amigo"/>
             </intent-filter>
+            <!-- El enlace que se comparte abre la app directamente. El servidor lo
+                 autoriza en /.well-known/assetlinks.json con la firma del APK. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="https" android:host="lifequest.alesis.es" android:path="/amigo"/>
+            </intent-filter>
             <intent-filter android:label="Nota en LifeQuest">
                 <action android:name="android.intent.action.SEND"/>
                 <category android:name="android.intent.category.DEFAULT"/>

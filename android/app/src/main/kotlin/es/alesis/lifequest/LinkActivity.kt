@@ -26,9 +26,16 @@ class LinkActivity : Activity() {
             next.putExtra("lq_title", title.orEmpty().take(200))
         } else {
             val data = source.data ?: return
-            if (data.scheme != "lifequest" || data.host != "amigo") return
-            val friend = data.lastPathSegment?.takeIf { it.length <= 2200 } ?: return
-            next.putExtra("lq_friend", friend)
+            // lifequest://amigo/<valor> (botón de la web) o https://.../amigo#<valor>
+            val value = when {
+                data.scheme == "lifequest" && data.host == "amigo" -> data.lastPathSegment
+                data.scheme == "https" && data.host == "lifequest.alesis.es" &&
+                    data.path == "/amigo" -> data.fragment
+                else -> return
+            }
+            // Si el enlace llega incompleto, al menos se abre la app.
+            value?.takeIf { it.isNotEmpty() && it.length <= 2200 }
+                ?.let { next.putExtra("lq_friend", it) }
         }
         startActivity(next)
     }

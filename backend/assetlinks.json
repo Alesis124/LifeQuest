@@ -1,0 +1,1 @@
+[{"relation": ["delegate_permission/common.handle_all_urls"], "target": {"namespace": "android_app", "package_name": "es.alesis.lifequest", "sha256_cert_fingerprints": ["18:FC:B9:F0:20:2F:80:39:37:24:0A:B6:E8:E9:35:30:8E:A5:49:F2:5E:82:FC:C5:A7:E1:53:49:D3:8C:83:A3"]}}]
