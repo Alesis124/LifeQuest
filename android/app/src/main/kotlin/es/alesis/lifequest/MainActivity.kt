@@ -254,6 +254,12 @@ class MainActivity : FlutterActivity() {
                     state
                 }
                 "takeIncoming" -> result.success(takeIncoming())
+                "welcome" -> welcome(result)
+                "allowInstalls" -> {
+                    if (android.os.Build.VERSION.SDK_INT >= 26) startActivity(Intent(
+                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+                    result.success(null)
+                }
                 "googleSignature" -> async(result){SignInSupport.signature(applicationContext)}
                 "googleSettings" -> result.success(SignInSupport.openSettings(this,call.arguments as? String))
                 "model" -> async(result,true){installedStatus()}
@@ -397,6 +403,20 @@ class MainActivity : FlutterActivity() {
             reportLinkage(result, e)
         } catch(e:Exception){result.error("operation",null,null)}
     }
+    private fun canInstall() =
+        android.os.Build.VERSION.SDK_INT < 26 || packageManager.canRequestPackageInstalls()
+
+    /** Pide de una vez los permisos que Android muestra como ventana. */
+    private fun welcome(result: MethodChannel.Result) {
+        val wanted = mutableListOf(CAMERA, RECORD_AUDIO, READ_CALENDAR, WRITE_CALENDAR)
+        if (android.os.Build.VERSION.SDK_INT >= 33) wanted.add(0, "android.permission.POST_NOTIFICATIONS")
+        val missing = wanted.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+        when {
+            missing.isEmpty() -> result.success(canInstall())
+            request != null -> result.success(null)
+            else -> { request = result; requestPermissions(missing.toTypedArray(), 4107) }
+        }
+    }
     @Deprecated("Flutter activity result bridge")
     override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?){
         if (requestCode == 4106) {
@@ -428,7 +448,10 @@ class MainActivity : FlutterActivity() {
         }else super.onActivityResult(requestCode,resultCode,data)
     }
     override fun onRequestPermissionsResult(code:Int,permissions:Array<out String>,results:IntArray) {
-        if(code==4102) {
+        if(code==4107) {
+            request?.success(canInstall())
+            request=null
+        } else if(code==4102) {
             request?.success(results.isNotEmpty() && results.all{it==PackageManager.PERMISSION_GRANTED})
             request=null
         }else super.onRequestPermissionsResult(code,permissions,results)

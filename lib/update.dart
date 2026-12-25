@@ -13,13 +13,20 @@ import 'update_data.dart';
 const _releases =
     'https://api.github.com/repos/Alesis124/LifeQuest/releases?per_page=20';
 
-bool _asked = false, _working = false;
+bool _working = false;
+DateTime? _checked;
 
-/// Al abrir la app pregunta una sola vez. Con [manual] también avisa si no hay
+/// Al entrar en la app pregunta, como mucho una vez por hora. Con [manual] también avisa si no hay
 /// nada nuevo o si la consulta falla.
 Future<void> checkForUpdate(BuildContext context, {bool manual = false}) async {
-  if (!androidPhone || _working || (!manual && _asked)) return;
-  _asked = true;
+  if (!androidPhone || _working) return;
+  final now = DateTime.now();
+  if (!manual &&
+      _checked != null &&
+      now.difference(_checked!) < const Duration(hours: 1)) {
+    return;
+  }
+  _checked = now;
   _working = true;
   void message(String text) {
     if (manual && context.mounted)

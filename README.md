@@ -1,5 +1,11 @@
 # LifeQuest 1.1
 
+## Novedades de la 1.1.1
+
+- El lector de QR lee mejor las fotos de otra pantalla.
+- Al abrir por primera vez pide los permisos y activa recordatorios y widgets.
+- Busca actualizaciones también al volver a la app.
+
 ## Novedades de la 1.1.0
 
 - **Actualizaciones:** la app avisa al abrirla cuando hay una versión nueva.

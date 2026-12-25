@@ -38,6 +38,7 @@ import 'style.dart';
 import 'progress.dart';
 import 'cosmetics.dart';
 import 'reminders.dart';
+import 'welcome.dart';
 import 'integrations.dart';
 import 'lifequest_ai_page.dart';
 import 'phone.dart';
@@ -456,10 +457,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && !loggingOut && !damaged && !loadingAccount)
         refreshReminders();
-      if (mounted && !loggingOut)
-        openIncoming().then((_) {
-          if (mounted) checkForUpdate(context);
-        });
+      if (mounted && !loggingOut) enter();
     });
     timer = Timer.periodic(const Duration(minutes: 1), (_) => resume());
   }
@@ -473,9 +471,32 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     }
     if (state == AppLifecycleState.resumed) {
       resume();
-      openIncoming();
+      if (!welcoming) {
+        openIncoming().then((_) {
+          if (mounted && !loggingOut) checkForUpdate(context);
+        });
+      }
       if (!damaged && !loggingOut) refreshReminders();
     }
+  }
+
+  bool welcoming = false;
+
+  /// Al entrar: permisos (solo la primera vez), lo que llegue de fuera y
+  /// actualizaciones.
+  Future<void> enter() async {
+    if (!damaged) {
+      welcoming = true;
+      try {
+        await welcome(context, widget.prefs);
+      } finally {
+        welcoming = false;
+      }
+      if (!mounted || loggingOut) return;
+      if (!loadingAccount) refreshReminders();
+    }
+    await openIncoming();
+    if (mounted && !loggingOut) await checkForUpdate(context);
   }
 
   void resume() {
@@ -513,6 +534,12 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
 
   Future<void> refreshReminders() {
     notices = notices.then((_) async {
+      if (!mounted || loggingOut) return;
+      try {
+        await applyDefaults(widget.prefs, space);
+      } catch (_) {
+        debugPrint('Defaults unavailable');
+      }
       if (!mounted || loggingOut) return;
       try {
         await QuestWidget.update(g, widget.prefs, space);
