@@ -1,4 +1,17 @@
-# LifeQuest 1.0
+# LifeQuest 1.1
+
+## Novedades de la 1.1.0
+
+- **Actualizaciones:** la app avisa al abrirla cuando hay una versión nueva.
+- **Notas:** casilla al principio de cada fila, tocar el texto ya no la marca, filas reordenables y Enter en mitad de una lista sin cerrar el teclado.
+- **Amigos:** enlace y QR que abren LifeQuest o, si no está instalada, ofrecen descargarla.
+- **Perfil y pase:** días restantes, nivel general en el perfil y hasta 3 pases anteriores ordenables.
+- **Logros:** hasta 5 a la vista en el perfil, con siluetas y logros secretos.
+- **Widgets:** muestran más información al ampliarlos.
+- **Sonidos** al completar tareas y conseguir logros.
+- **Exportar** notas y tareas a JSON o CSV.
+- **Asistente:** historial de conversaciones y selección de varios borradores a la vez.
+- **Otras apps:** comparte notas con Google Keep y recibe texto desde otras aplicaciones.
 
 El asistente local opcional y sus descargas están disponibles en Android ARM64, incluido el Pixel 9. El identificador de instalación es `es.alesis.lifequest`.
 
