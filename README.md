@@ -1,5 +1,9 @@
 # LifeQuest 1.1
 
+## Novedades de la 1.1.2
+
+- Arreglada la lectura de códigos QR, con la cámara y desde una imagen.
+
 ## Novedades de la 1.1.1
 
 - El lector de QR lee mejor las fotos de otra pantalla.
