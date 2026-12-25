@@ -1,21 +1,17 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'avatar.dart';
-import 'model.dart';
 import 'progress.dart';
 import 'style.dart';
 import 'spark.dart';
-import 'vector.dart';
 
 class ProfileSummary extends StatelessWidget {
   final String name, handle, bio;
   final Color frame;
   final SharedPreferences? localStore;
-  final Progress career, pass;
-  final Season season;
+  final Progress career;
   final int streak, completed;
   final bool lit;
-  final VoidCallback onPass;
   final bool editPhoto;
   const ProfileSummary({
     super.key,
@@ -24,19 +20,15 @@ class ProfileSummary extends StatelessWidget {
     this.bio = '',
     required this.localStore,
     required this.career,
-    required this.pass,
-    required this.season,
     required this.frame,
     required this.streak,
     this.lit = true,
     required this.completed,
-    required this.onPass,
     this.editPhoto = false,
   });
   @override
   Widget build(BuildContext context) {
     final palette = context.lq;
-    final rank = rankIndex(pass.level);
     Widget stat(String value, String label, Color color, IconData icon) =>
         Expanded(
           child: Column(
@@ -196,40 +188,6 @@ class ProfileSummary extends StatelessWidget {
                   ),
                   const Divider(height: 30),
                   meter(career, 'Nivel total', palette.lilac),
-                  const SizedBox(height: 16),
-                  meter(pass, 'Nivel de pase', palette.mint),
-                  const SizedBox(height: 12),
-                  Material(
-                    color: palette.bg,
-                    borderRadius: BorderRadius.circular(14),
-                    child: ListTile(
-                      dense: true,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                      ),
-                      onTap: onPass,
-                      leading: Crest(
-                        rank: rank,
-                        season: season.id,
-                        year: season.year,
-                        size: 42,
-                      ),
-                      title: Text(
-                        ranks[rank],
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 15,
-                        ),
-                      ),
-                      subtitle: Text(
-                        '${season.id} · ${pass.xp} XP de temporada',
-                      ),
-                      trailing: const Icon(Icons.chevron_right_rounded),
-                    ),
-                  ),
                 ],
               ),
             ),

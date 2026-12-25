@@ -7,4 +7,5 @@
 </LinearLayout>
 <TextView android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginTop="8dp" android:layout_marginBottom="8dp" android:background="#28CED0EF"/>
 <TextView android:id="@+id/memo_titles" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Abre tus notas" android:textSize="14sp" android:maxLines="3" android:ellipsize="end" android:includeFontPadding="false" android:textColor="#C4C5DA" android:textStyle="normal"/>
+<TextView android:id="@+id/extra" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:visibility="gone" android:lineSpacingExtra="3dp" android:textSize="13sp" android:maxLines="6" android:ellipsize="end" android:includeFontPadding="false" android:textColor="#C4C5DA"/>
 </LinearLayout>

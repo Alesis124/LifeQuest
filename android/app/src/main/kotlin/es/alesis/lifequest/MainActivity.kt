@@ -63,6 +63,23 @@ class MainActivity : FlutterActivity() {
         observing = enable
     }
     private var phone:MethodChannel?=null
+    private var appChannel:MethodChannel?=null
+    private var sounds: Sounds? = null
+    /** Lo que ha dejado LinkActivity: un amigo o una nota. Solo se entrega una vez. */
+    private fun takeIncoming(): Map<String, String>? {
+        val source = intent ?: return null
+        val found = listOf("lq_friend", "lq_text", "lq_title")
+            .mapNotNull { key -> source.getStringExtra(key)?.let { key.removePrefix("lq_") to it } }
+            .toMap()
+        listOf("lq_friend", "lq_text", "lq_title").forEach(source::removeExtra)
+        if (source.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return null
+        return found.ifEmpty { null }
+    }
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+    }
+    private var saving: Pair<MethodChannel.Result, ByteArray>? = null
     private var request:MethodChannel.Result?=null
     private var selector:MethodChannel.Result?=null
     override fun configureFlutterEngine(engine: FlutterEngine) {
@@ -83,7 +100,9 @@ class MainActivity : FlutterActivity() {
                 }
             }
         }
+        sounds = Sounds(app)
         phone=MethodChannel(engine.dartExecutor.binaryMessenger,PLATFORM).apply {setMethodCallHandler(::handle)}
+        appChannel=MethodChannel(engine.dartExecutor.binaryMessenger,"$PLATFORM/app").apply {setMethodCallHandler(::handle)}
         MethodChannel(engine.dartExecutor.binaryMessenger, AI).setMethodCallHandler { call, result ->
             val text = call.arguments as? String
             if (call.method != "local" || text == null)result.notImplemented()
@@ -207,6 +226,34 @@ class MainActivity : FlutterActivity() {
     private fun handle(call:MethodCall,result:MethodChannel.Result){
         try {
             when(call.method){
+                "sound" -> {
+                    sounds?.play(call.arguments as? String)
+                    result.success(null)
+                }
+                "saveFile" -> {
+                    check(saving == null)
+                    saving = result to call.argument<ByteArray>("bytes")!!
+                    try { startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = call.argument<String>("type")
+                        putExtra(Intent.EXTRA_TITLE, call.argument<String>("name"))
+                    }, 4106) } catch (e: Exception) { saving = null; throw e }
+                }
+                "appVersion" -> {
+                    val info = packageManager.getPackageInfo(packageName, 0)
+                    result.success(mapOf("name" to info.versionName,
+                        "code" to if (android.os.Build.VERSION.SDK_INT >= 28) info.longVersionCode.toInt() else info.versionCode))
+                }
+                "installUpdate" -> async(result) {
+                    val state = checkUpdate(applicationContext)
+                    if (state == "ok") startActivity(Intent(Intent.ACTION_VIEW).apply {
+                        setDataAndType(Uri.parse("content://$packageName.updates/lifequest.apk"),
+                            "application/vnd.android.package-archive")
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                    })
+                    state
+                }
+                "takeIncoming" -> result.success(takeIncoming())
                 "googleSignature" -> async(result){SignInSupport.signature(applicationContext)}
                 "googleSettings" -> result.success(SignInSupport.openSettings(this,call.arguments as? String))
                 "model" -> async(result,true){installedStatus()}
@@ -352,7 +399,16 @@ class MainActivity : FlutterActivity() {
     }
     @Deprecated("Flutter activity result bridge")
     override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?){
-        if (requestCode==4104){
+        if (requestCode == 4106) {
+            val (result, bytes) = saving ?: return
+            saving = null
+            val uri = data?.data
+            if (resultCode != RESULT_OK || uri == null) result.success(false)
+            else async(result) {
+                contentResolver.openOutputStream(uri, "wt")!!.use { it.write(bytes) }
+                true
+            }
+        } else if (requestCode==4104){
             val result=googleChoice ?: return
             googleChoice=null
             result.success(if(resultCode==RESULT_OK && data?.getStringExtra(android.accounts.AccountManager.KEY_ACCOUNT_TYPE)=="com.google")
@@ -383,8 +439,12 @@ class MainActivity : FlutterActivity() {
         updates?.setMethodCallHandler(null)
         updates=null
         phone?.setMethodCallHandler(null)
+        appChannel?.setMethodCallHandler(null)
+        appChannel=null
         phone=null
         media.close()
+        sounds?.release()
+        sounds = null
         MethodChannel(engine.dartExecutor.binaryMessenger, AI).setMethodCallHandler(null)
         super.cleanUpFlutterEngine(engine)
     }

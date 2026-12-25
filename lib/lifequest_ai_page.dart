@@ -11,7 +11,8 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter/services.dart'
     show MethodChannel, MissingPluginException, MaxLengthEnforcement;
 
-import 'model.dart' show dayKey;
+import 'model.dart' show dayKey, Quest;
+import 'ai_history.dart';
 import 'expressions40.dart';
 
 import 'package:http/http.dart' as http;
@@ -341,6 +342,7 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
         );
     });
   });
+  AiHistory get history => AiHistory(widget.prefs, widget.uid);
   Future<void> reset() async {
     if (busy) return;
     final ok = await showDialog<bool>(
@@ -349,8 +351,8 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
         title: const Text('Nueva conversación'),
         content: Text(
           device
-              ? 'Se borrarán los mensajes y borradores anteriores de este dispositivo. Tus tareas y expresiones se conservarán.'
-              : 'La conversación anterior permanece en el servidor de pruebas. ¿Quieres iniciar otra?',
+              ? 'La conversación actual pasará al Historial y los borradores que no hayas añadido se descartarán. Tus tareas y expresiones se conservarán.'
+              : 'La conversación actual pasará al Historial. ¿Quieres iniciar otra?',
         ),
         actions: [
           TextButton(
@@ -364,7 +366,93 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
         ],
       ),
     );
-    if (ok == true && mounted) await load(fresh: true);
+    if (ok != true || !mounted) return;
+    await history.add(List.of(messages), DateTime.now());
+    excluded.clear();
+    if (mounted) await load(fresh: true);
+  }
+
+  // Borradores que el usuario ha desmarcado y los que ya se han añadido.
+  final excluded = <String>{};
+  String get addedKey => '$prefKey-added';
+  Set<String> get added {
+    try {
+      final j = jsonDecode(widget.prefs.getString(addedKey) ?? '{}') as Map;
+      return j['sid'] == data?['session_id']
+          ? Set<String>.from(j['ids'] as List)
+          : {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  Quest? suggestionFor(Map d) => device
+      ? editable40(d, resolved(d), DateTime.now())
+      : widget.local
+      ? editableProposal(d, resolved(d), DateTime.now())
+      : null;
+
+  Future<void> addChosen(Map<String, Quest> chosen) async {
+    if (busy || chosen.isEmpty) return;
+    await widget.prefs.setString(
+      addedKey,
+      jsonEncode({
+        'sid': data?['session_id'],
+        'ids': [...added, ...chosen.keys],
+      }),
+    );
+    if (mounted) Navigator.pop(context, chosen.values.toList());
+  }
+
+  Widget selection(List<Map> rows) {
+    final done = added;
+    final ready = <String, Quest>{
+      for (final d in rows)
+        if (!done.contains('${d["id"]}'))
+          if (suggestionFor(d) case final q?) '${d["id"]}': q,
+    };
+    final chosen = {
+      for (final e in ready.entries)
+        if (!excluded.contains(e.key)) e.key: e.value,
+    };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (ready.length > 1) ...[
+          FilledButton.icon(
+            onPressed: busy || chosen.isEmpty ? null : () => addChosen(chosen),
+            icon: const Icon(Icons.playlist_add_check_rounded),
+            label: Text(
+              chosen.length == 1
+                  ? 'Añadir 1 tarea marcada'
+                  : 'Añadir ${chosen.length} tareas marcadas',
+            ),
+          ),
+          TextButton(
+            onPressed: () => setState(() {
+              if (chosen.length == ready.length) {
+                excluded.addAll(ready.keys);
+              } else {
+                excluded.removeAll(ready.keys);
+              }
+            }),
+            child: Text(
+              chosen.length == ready.length ? 'Desmarcar todas' : 'Marcar todas',
+            ),
+          ),
+        ],
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            icon: const Icon(Icons.add_comment_outlined),
+            label: const Text('Falta algo o hay que cambiarlo'),
+            onPressed: () {
+              focus.requestFocus();
+            },
+          ),
+        ),
+      ],
+    );
   }
 
   Future<void> delete() async {
@@ -655,11 +743,9 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
       if (extras['suggested_time'] != null) 'Hora por confirmar',
       if (extras['schedule_unresolved'] == true) 'Horario por decidir',
     ].join(' · ');
-    final suggestion = device
-        ? editable40(d, resolved(d), DateTime.now())
-        : widget.local
-        ? editableProposal(d, resolved(d), DateTime.now())
-        : null;
+    final suggestion = suggestionFor(d);
+    final id = '${d["id"]}';
+    final done = added.contains(id);
     return Padding(
       padding: const EdgeInsets.only(top: 10),
       child: Panel(
@@ -681,7 +767,27 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
             ),
             if (subtitle.isNotEmpty)
               Text(subtitle, style: TextStyle(color: context.lq.subtle)),
-            if (suggestion != null)
+            if (done)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  'Ya añadida a tus tareas',
+                  style: TextStyle(color: context.lq.mint),
+                ),
+              )
+            else if (suggestion != null) ...[
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                dense: true,
+                title: const Text('Incluir'),
+                value: !excluded.contains(id),
+                onChanged: busy
+                    ? null
+                    : (v) => setState(
+                        () => v == true ? excluded.remove(id) : excluded.add(id),
+                      ),
+              ),
               Align(
                 alignment: Alignment.centerLeft,
                 child: TextButton.icon(
@@ -690,6 +796,14 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
                       : () => Navigator.pop(context, suggestion),
                   icon: const Icon(Icons.edit_outlined, size: 17),
                   label: const Text('Revisar en el editor'),
+                ),
+              ),
+            ] else if (widget.local)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  'Falta algún dato o no se puede crear sola. Acláralo en el chat.',
+                  style: TextStyle(color: context.lq.subtle, fontSize: 13),
                 ),
               ),
           ],
@@ -777,6 +891,12 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
                       );
                     } else if (v == 'about') {
                       about40(context);
+                    } else if (v == 'history') {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => AiHistoryPage(history),
+                        ),
+                      );
                     } else if (v == 'new') {
                       reset();
                     } else {
@@ -802,6 +922,10 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
                     const PopupMenuItem(
                       value: 'new',
                       child: Text('Nueva conversación'),
+                    ),
+                    const PopupMenuItem(
+                      value: 'history',
+                      child: Text('Historial'),
                     ),
                     PopupMenuItem(
                       value: 'delete',
@@ -991,6 +1115,7 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
                         ),
                         ...rows.map(draftCard),
                         const SizedBox(height: 14),
+                        if (widget.local) selection(rows),
                         Wrap(
                           spacing: 8,
                           runSpacing: 8,

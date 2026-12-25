@@ -40,17 +40,31 @@ class QuestWidget {
       final open = due.where((q) => !game.done(q, d)).toList();
       final lines = titles
           ? [
-              for (final q in open.take(3))
+              for (final q in open.take(12))
                 q.medication
                     ? 'Registro personal'
                     : clean('${q.time} ${q.title}'),
             ]
           : <String>[];
       final season = Season.at(d);
-      final level = Progress(
+      final progress = Progress(
         game.xpBetween(season.start, season.end),
         pass: true,
-      ).level;
+      );
+      final level = progress.level;
+      final weekStart = DateTime(d.year, d.month, d.day - 6);
+      final week = [
+        for (var n = 0; n < 7; n++)
+          () {
+            final x = DateTime(weekStart.year, weekStart.month, weekStart.day + n);
+            final mark = game.completeDay(x)
+                ? '●'
+                : game.rest(x)
+                ? '·'
+                : '○';
+            return '${'LMXJVSD'[x.weekday - 1]}$mark';
+          }(),
+      ];
       final rank = rankIndex(level);
       final streak = game.streak(d);
       days[dayKey(d)] = {
@@ -64,6 +78,13 @@ class QuestWidget {
         'total': due.length,
         'pending': open.length,
         'tasks': lines.join('\n'),
+        'daysLeft': season.daysLeft(d),
+        'remaining': season.remaining(d),
+        'season': season.name,
+        'toNext': 'Faltan ${progress.left} XP para el nivel ${level + 1}',
+        'career': 'Nivel total ${Progress(game.xp).level}',
+        'week': week.join('  '),
+        'weekXp': '${game.xpBetween(weekStart, d)} XP en los últimos 7 días',
       };
     }
     final pins = <String>[], others = <String>[];
@@ -72,14 +93,14 @@ class QuestWidget {
         final m = Memo.read(raw);
         final title = clean(m.title);
         final list = m.pinned ? pins : others;
-        if (list.length < 3) list.add(title.isEmpty ? 'Sin título' : title);
-        if (pins.length >= 3) break;
+        if (list.length < 10) list.add(title.isEmpty ? 'Sin título' : title);
+        if (pins.length >= 10) break;
       }
     }
     return {
       'days': days,
       'count': game.notes.length,
-      'notes': [...pins, ...others].take(3).join('\n'),
+      'notes': [...pins, ...others].take(10).join('\n'),
       'accent': accentChoices[tone.clamp(0, accentChoices.length - 1)].$3,
     };
   }

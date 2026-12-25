@@ -10,6 +10,8 @@ from pydantic import BaseModel, Field
 import firebase_admin
 from seasonal import schema,close_seasons,level_for
 from merge import merge
+from fastapi.responses import HTMLResponse
+from friend_page import PAGE as FRIEND_PAGE
 import avatars
 import asyncio,logging
 from firebase_admin import auth
@@ -81,6 +83,8 @@ def validate_state(data):
     try:return validated_json(data)
     except OverflowError:raise HTTPException(413,'Snapshot too large') from None
     except (ValueError,TypeError,KeyError,RecursionError):raise HTTPException(422,'Invalid state') from None
+@app.get('/amigo',response_class=HTMLResponse)
+def friend_invitation():return FRIEND_PAGE
 @app.get('/health')
 def health():return {'status':'ok'}
 @app.get('/profile')

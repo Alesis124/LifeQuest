@@ -16,4 +16,5 @@
 </LinearLayout>
 </LinearLayout>
 </LinearLayout>
+<TextView android:id="@+id/extra" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:visibility="gone" android:lineSpacingExtra="3dp" android:textSize="13sp" android:maxLines="6" android:ellipsize="end" android:includeFontPadding="false" android:textColor="#C4C5DA"/>
 </LinearLayout>

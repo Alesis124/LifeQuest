@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lifequest/identity.dart';
 import 'package:lifequest/profile_summary.dart';
-import 'package:lifequest/model.dart';
 import 'package:lifequest/progress.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -55,12 +54,9 @@ void main() {
                 bio: '',
                 localStore: prefs,
                 career: Progress(0),
-                pass: Progress(0),
-                season: Season.at(DateTime(2026, 12, 21)),
                 frame: Colors.transparent,
                 streak: 0,
                 completed: 0,
-                onPass: () {},
               ),
             ),
           ),

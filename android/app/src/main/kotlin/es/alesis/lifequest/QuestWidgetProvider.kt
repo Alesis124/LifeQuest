@@ -8,6 +8,8 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import android.net.Uri
+import android.os.Bundle
+import android.view.View
 import android.widget.RemoteViews
 import es.antonborri.home_widget.HomeWidgetProvider
 import es.antonborri.home_widget.HomeWidgetLaunchIntent
@@ -53,6 +55,11 @@ private fun ring(total:Int, left:Int, accent:Int, known:Boolean):Bitmap {
 }
 
 abstract class DashboardWidget(private val page:String,private val layout:Int):HomeWidgetProvider(){
+    // Al cambiar de tamaño se vuelve a dibujar con más o menos información.
+    override fun onAppWidgetOptionsChanged(context:Context,manager:AppWidgetManager,id:Int,options:Bundle){
+        super.onAppWidgetOptionsChanged(context,manager,id,options)
+        onUpdate(context,manager,intArrayOf(id))
+    }
     override fun onUpdate(context:Context,manager:AppWidgetManager,ids:IntArray,data:SharedPreferences){
         val all=runCatching{ JSONObject(requireNotNull(data.getString("lq_dashboard",null))) }.getOrNull()
         val key=SimpleDateFormat("yyyy-MM-dd",Locale.US).format(Date())
@@ -65,6 +72,10 @@ abstract class DashboardWidget(private val page:String,private val layout:Int):H
                 v.setOnClickPendingIntent(view,HomeWidgetLaunchIntent.getActivity(context,MainActivity::class.java, Uri.parse("lifequest://widget/$target")))
             }
             fun show(view:Int,label:String)=v.setTextViewText(view,label)
+            // En vertical, la altura real del widget es MAX_HEIGHT (en dp).
+            val height=manager.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)
+            fun rows(view:Int, taken:Int, limit:Int)=
+                v.setInt(view,"setMaxLines",((height-taken)/19).coerceIn(3,limit))
             link(R.id.root,page)
             if(page=="streak"||page=="pass"||page=="today"){
                 val n=day?.optInt("streak")?:0
@@ -85,7 +96,11 @@ abstract class DashboardWidget(private val page:String,private val layout:Int):H
                 val level=day?.optInt("level")?:0
                 v.setImageViewResource(R.id.shield,if(level>0)levels[day!!.optInt("rank").coerceIn(levels.indices)] else 0)
                 show(R.id.pass_level,if(level>0)"Nv. $level" else "Pase")
-                show(R.id.pass_rank,if(level>0)day!!.optString("shield") else "Abrir")
+                val left=day?.optInt("daysLeft")?:0
+                show(R.id.pass_rank,if(level>0){
+                    val shield=day!!.optString("shield")
+                    if(left>0)"$left d · $shield" else shield
+                } else "Abrir")
                 link(R.id.pass_block,"pass")
             }
             if(page=="pending"||page=="today"){
@@ -120,6 +135,37 @@ abstract class DashboardWidget(private val page:String,private val layout:Int):H
                 if(page=="notes") show(R.id.memo_titles,titles.ifBlank{if(all==null) action else "Toca para abrir Notas"})
                 link(R.id.memo_block,"notes")
             }
+            val more=mutableListOf<String>()
+            val passLines=if(day==null) emptyList() else listOf(
+                "${day.optString("remaining")} · ${day.optString("season")}".trim(' ','·'),
+                day.optString("toNext"))
+            when(page){
+                "streak" -> if(day!=null && height>=100){
+                    more+=day.optString("week")
+                    if(height>=150){ more+=day.optString("career"); more+=day.optString("weekXp") }
+                }
+                "pass" -> if(day!=null && height>=100){
+                    more+=passLines
+                    if(height>=170){ more+=day.optString("weekXp"); more+=day.optString("career") }
+                    if(height>=210) more+=day.optString("week")
+                }
+                "pending" -> {
+                    rows(R.id.task_titles,90,12)
+                    if(day!=null && height>=260){ more+=passLines.take(1); more+=day.optString("weekXp") }
+                }
+                "notes" -> rows(R.id.memo_titles,70,10)
+                "today" -> {
+                    rows(R.id.task_titles,if(height>=330) 260 else 170,12)
+                    if(day!=null && height>=300){ more+=passLines; more+=day.optString("week") }
+                    if(height>=380){
+                        more+=all?.optString("notes").orEmpty().lineSequence().drop(1).take(3).map{"· $it"}
+                            .filter{it.length>2}
+                    }
+                }
+            }
+            val text=more.filter{it.isNotBlank()}.joinToString("\n")
+            v.setTextViewText(R.id.extra,text)
+            v.setViewVisibility(R.id.extra,if(text.isEmpty()) View.GONE else View.VISIBLE)
             manager.updateAppWidget(id,v)
         }
     }

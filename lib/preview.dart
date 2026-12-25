@@ -320,27 +320,10 @@ class _PreviewState extends State<Preview> {
                                 handle: 'vera_norte',
                                 localStore: widget.prefs,
                                 career: Progress(total),
-                                pass: Progress(season, pass: true),
-                                season: Season.at(DateTime.now()),
                                 frame: context.lq.lilac,
                                 streak: count == 3 ? 8 : 7,
                                 lit: count == 3,
                                 completed: 48 + count,
-                                onPass: () => showDialog<void>(
-                                  context: context,
-                                  builder: (c) => AlertDialog(
-                                    title: const Text('Pase de ejemplo'),
-                                    content: Text(
-                                      'Llevas $season XP esta temporada.',
-                                    ),
-                                    actions: [
-                                      TextButton(
-                                        onPressed: () => Navigator.pop(c),
-                                        child: const Text('Cerrar'),
-                                      ),
-                                    ],
-                                  ),
-                                ),
                               ),
                               const SizedBox(height: 14),
                               Panel(

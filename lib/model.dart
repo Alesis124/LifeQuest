@@ -92,6 +92,12 @@ class Season {
   String get year => start.year == end.year
       ? '${start.year}'
       : '${start.year}–${end.year.toString().substring(2)}';
+  int daysLeft(DateTime now) => dayDistance(dateOnly(now), end);
+  String remaining(DateTime now) => switch (daysLeft(now)) {
+    <= 0 => 'Último día del pase',
+    1 => 'Queda 1 día',
+    final n => 'Quedan $n días',
+  };
   factory Season.at(DateTime d) {
     final y = d.month < 3 ? d.year - 1 : d.year;
     final m = d.month < 3 || d.month == 12
@@ -146,6 +152,36 @@ int rankIndex(int level) {
   return r;
 }
 
+/// Lo que el perfil enseña: logros ganados y elegidos, y pases anteriores.
+class Showcase {
+  Set<String> earned = {};
+  List<String>? pinned; // null: los primeros conseguidos
+  bool hideAchievements = false;
+  List<String>? passes; // inicio de cada temporada, en el orden elegido
+  bool get isEmpty =>
+      earned.isEmpty &&
+      pinned == null &&
+      !hideAchievements &&
+      passes == null;
+  Map<String, dynamic> toJson() => {
+    if (earned.isNotEmpty) 'earned': earned.toList()..sort(),
+    if (pinned != null) 'pinned': pinned,
+    if (hideAchievements) 'hideAchievements': true,
+    if (passes != null) 'passes': passes,
+  };
+  static Showcase fromJson(Object? j) {
+    final out = Showcase();
+    if (j is! Map) return out;
+    List<String>? texts(Object? v) =>
+        v is List ? v.whereType<String>().toList() : null;
+    out.earned = {...?texts(j['earned'])};
+    out.pinned = texts(j['pinned']);
+    out.hideAchievements = j['hideAchievements'] == true;
+    out.passes = texts(j['passes']);
+    return out;
+  }
+}
+
 class Game {
   List<Quest> quests = [];
   Map<String, Map<String, dynamic>> completions = {};
@@ -157,6 +193,7 @@ class Game {
   Set<String> claimed = {};
   String frame = 'default'; // Legacy season colour, retained for older clients.
   String? avatarRing;
+  Showcase showcase = Showcase();
   int _oldSpent = 0;
   String key(Quest q, DateTime d) => '${q.id}@${dayKey(d)}';
   List<Quest> due(DateTime d) {
@@ -308,6 +345,7 @@ class Game {
     'spent': _oldSpent,
     'frame': frame,
     if (avatarRing != null) 'avatarRing': avatarRing,
+    if (!showcase.isEmpty) 'showcase': showcase.toJson(),
   };
   factory Game.decode(String s) =>
       Game.fromMap(jsonDecode(s) as Map<String, dynamic>);
@@ -328,6 +366,7 @@ class Game {
     g.claimed = Set<String>.from(j['claimed'] ?? []);
     g._oldSpent = j['spent'] ?? 0;
     g.frame = j['frame'] ?? 'default';
+    g.showcase = Showcase.fromJson(j['showcase']);
     final ring = j['avatarRing'];
     if (ring is String && ring.length <= 16) g.avatarRing = ring;
     g.validate();

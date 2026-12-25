@@ -41,8 +41,14 @@ import 'reminders.dart';
 import 'integrations.dart';
 import 'lifequest_ai_page.dart';
 import 'phone.dart';
+import 'achievements.dart';
+import 'showcase.dart';
+import 'sounds.dart';
+import 'export.dart';
+import 'update.dart';
 import 'model_install.dart';
 import 'note_data.dart';
+import 'note_share.dart';
 import 'notes.dart';
 import 'device_calendar.dart';
 import 'agenda_picker.dart';
@@ -368,6 +374,35 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     } catch (_) {}
   }
 
+  /// Recoge un enlace de amistad o un texto compartido desde otra app.
+  Future<void> openIncoming() async {
+    if (!androidPhone || damaged || loggingOut || loadingAccount) return;
+    try {
+      final data = await appChannel.invokeMapMethod<String, String>(
+        'takeIncoming',
+      );
+      if (data == null || !mounted) return;
+      final text = data['text'], value = data['friend'];
+      if (text != null) {
+        final memo = memoFromShared(data['title'] ?? '', text);
+        if (memo.empty) return;
+        change(() => g.notes.add(memo.encode()));
+        Navigator.of(context).popUntil((r) => r.isFirst);
+        go(2);
+        message('Nota guardada en LifeQuest.');
+        return;
+      }
+      if (value == null) return;
+      Navigator.of(context).popUntil((r) => r.isFirst);
+      go(5);
+      await WidgetsBinding.instance.endOfFrame;
+      final c = _friendsKey.currentContext;
+      if (!mounted || c == null || !c.mounted) return;
+      await Scrollable.ensureVisible(c);
+      if (mounted) await _friendsKey.currentState?.receive(value);
+    } catch (_) {}
+  }
+
   Future<void> cacheBio(String value) async {
     if (local ||
         !mounted ||
@@ -421,6 +456,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && !loggingOut && !damaged && !loadingAccount)
         refreshReminders();
+      if (mounted && !loggingOut)
+        openIncoming().then((_) {
+          if (mounted) checkForUpdate(context);
+        });
     });
     timer = Timer.periodic(const Duration(minutes: 1), (_) => resume());
   }
@@ -434,6 +473,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     }
     if (state == AppLifecycleState.resumed) {
       resume();
+      openIncoming();
       if (!damaged && !loggingOut) refreshReminders();
     }
   }
@@ -618,7 +658,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   }
 
   Future<void> openAi() async {
-    final q = await Navigator.push<Quest>(
+    final result = await Navigator.push<Object>(
       context,
       MaterialPageRoute(
         builder: (_) => androidPhone
@@ -626,7 +666,29 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
             : LifeQuestAiPage(uid: space, prefs: widget.prefs, local: local),
       ),
     );
-    if (mounted && q != null) await create(q);
+    if (!mounted) return;
+    if (result is Quest) await create(result);
+    if (result is List<Quest>) addQuests(result);
+  }
+
+  /// Varias propuestas del asistente ya revisadas en pantalla.
+  void addQuests(List<Quest> drafts) {
+    final base = DateTime.now().microsecondsSinceEpoch;
+    change(() {
+      for (final (i, q) in drafts.indexed) {
+        final copy = Quest.fromJson(q.toJson()..['id'] = '${base + i}');
+        if (copy.title.length > 512) copy.title = copy.title.substring(0, 512);
+        g.quests.add(copy);
+      }
+      taskSearch.clear();
+      query = '';
+      pendingOnly = false;
+    });
+    message(
+      drafts.length == 1
+          ? 'Tarea añadida.'
+          : '${drafts.length} tareas añadidas.',
+    );
   }
 
   final rewards = GlobalKey<RewardLayerState>();
@@ -646,7 +708,11 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     final checked = g.done(q, d);
     final affectsStreak = today && q.required;
     final wasLit = affectsStreak && g.completeDay(now);
-    change(() => g.toggle(q, d));
+    var earned = <Achievement>[];
+    change(() {
+      g.toggle(q, d);
+      if (g.done(q, d)) earned = collectAchievements(g, now);
+    });
     if (g.done(q, d) == checked) return;
     if (checked) {
       message('Tarea pendiente de nuevo.');
@@ -654,8 +720,21 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     }
     ScaffoldMessenger.of(context).removeCurrentSnackBar();
     final ignited = affectsStreak && !wasLit && g.completeDay(now);
+    playSound(
+      widget.prefs,
+      earned.isNotEmpty
+          ? 'trophy'
+          : ignited
+          ? 'streak'
+          : 'done',
+    );
     rewards.currentState?.show(
       earned: q.xp,
+      trophy: earned.isEmpty
+          ? null
+          : earned.length == 1
+          ? '¡Logro: ${earned.first.name}!'
+          : '¡${earned.length} logros nuevos!',
       days: ignited ? g.streak(now) : null,
       left: affectsStreak && !ignited
           ? g.due(now).where((q) => q.required && !g.done(q, now)).length
@@ -1162,7 +1241,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         'Temporada': insight(
           Icons.shield_outlined,
           season.name,
-          'Nivel $sl · ${ranks[rankIndex(sl)]}',
+          'Nivel $sl · ${ranks[rankIndex(sl)]} · ${season.remaining(now)}',
           () => go(3),
         ),
         'Récord personal': insight(
@@ -1336,6 +1415,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     search: noteSearch,
     filter: (_) => setState(() {}),
     open: (i, k) => editNote(i, k),
+    template: (memo) {
+      change(() => g.notes.add(memo.encode()));
+      editNote(g.notes.length - 1, NoteKind.text);
+    },
     update: (i, m) => change(() => g.notes[i] = m.encode()),
     remove: (i) {
       final removed = g.notes[i];
@@ -1391,6 +1474,14 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
               ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
             ),
             Text('$seasonXp XP de temporada · Nivel total $level'),
+            Text(
+              season.remaining(now),
+              style: TextStyle(
+                color: context.lq.mint,
+                fontWeight: FontWeight.w800,
+                fontSize: 16,
+              ),
+            ),
             Text('Hasta ${dayKey(season.end)}'),
             const SizedBox(height: 12),
 
@@ -1473,7 +1564,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                     ),
                     if (!claimed && ready)
                       TextButton(
-                        onPressed: () => change(() => g.claimed.add(key)),
+                        onPressed: () {
+                          change(() => g.claimed.add(key));
+                          playSound(widget.prefs, 'trophy');
+                        },
                         child: const Text('Reclamar'),
                       ),
                   ],
@@ -1560,6 +1654,11 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     }
   }
 
+  Widget showcaseEditor() => ShowcasePage(
+    read: () => g,
+    change: (edit) => change(() => edit(g)),
+  );
+
   int profileVersion = 0;
   Color get frameColor => profileRing(context, g);
   Widget profile() {
@@ -1575,13 +1674,26 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           handle: who.handle,
           localStore: local ? widget.prefs : null,
           career: career,
-          pass: pass,
-          season: season,
           frame: frameColor,
           streak: g.streak(now),
           completed: g.completions.length,
           lit: g.completeDay(now),
+        ),
+        const SizedBox(height: 10),
+        ProfileShowcase(
+          game: g,
+          now: now,
           onPass: () => go(3),
+          onAll: () => Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => AchievementsPage(game: g, now: now),
+            ),
+          ),
+          onEdit: () async {
+            await Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => showcaseEditor()),
+            );
+          },
         ),
         const SizedBox(height: 10),
         OutlinedButton.icon(
@@ -1602,21 +1714,6 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
             openRanking: () => go(4),
           ),
         if (!local) const ProfileArchives(),
-        if (g.claimed.isNotEmpty) ...[
-          heading('Vitrina'),
-          Wrap(
-            spacing: 12,
-            runSpacing: 12,
-            children: [
-              for (final k in g.claimed)
-                Crest(
-                  rank: int.parse(k.split('|')[1]),
-                  season: k.split('|')[0],
-                  year: k.split('|')[2],
-                ),
-            ],
-          ),
-        ],
       ],
     );
   }
@@ -1802,6 +1899,14 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     }
   }
 
+  Widget exportButton(BuildContext ctx) => TextButton.icon(
+    onPressed: () => Navigator.of(ctx).push(
+      MaterialPageRoute<void>(builder: (_) => ExportPage(read: () => g)),
+    ),
+    icon: const Icon(Icons.table_view_outlined),
+    label: const Text('Exportar a Excel o JSON'),
+  );
+
   Widget dataPage() => StatefulBuilder(
     builder: (ctx, rebuild) => SettingsBody('Tus datos', [
       if (local)
@@ -1830,6 +1935,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                 },
                 child: const Text('Restaurar desde el portapapeles'),
               ),
+              if (!damaged) exportButton(ctx),
             ],
           ),
         )
@@ -1866,6 +1972,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           icon: const Icon(Icons.copy_rounded),
           label: const Text('Copiar datos'),
         ),
+        if (!damaged) exportButton(ctx),
         if (canImportState(revision, g, dirty: dirty)) ...[
           const SizedBox(height: 14),
           const Text(
@@ -2066,6 +2173,14 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
               ),
               OptionRow(
                 'Personalización',
+                Icons.emoji_events_outlined,
+                'Pases y logros del perfil',
+                'Elige cuáles se ven y en qué orden',
+                'logros insignias pase temporada perfil vitrina orden',
+                () => push(showcaseEditor()),
+              ),
+              OptionRow(
+                'Personalización',
                 Icons.palette_outlined,
                 'Marco de la foto',
                 'Elige un color o deja la foto sin marco',
@@ -2104,6 +2219,15 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
               if (androidPhone)
                 OptionRow(
                   'Personalización',
+                  Icons.music_note_outlined,
+                  'Sonidos',
+                  'Al completar tareas, rachas y logros',
+                  'audio volumen silencio efectos recompensa',
+                  () => push(SoundsPage(widget.prefs)),
+                ),
+              if (androidPhone)
+                OptionRow(
+                  'Personalización',
                   Icons.widgets_outlined,
                   'Widgets',
                   'Racha, pase, pendientes, notas y resumen',
@@ -2124,8 +2248,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                 'Actividad y privacidad',
                 Icons.storage_rounded,
                 'Tus datos',
-                local ? 'Copiar y restaurar' : 'Sincronizar ahora',
-                'seguridad copia exportar importar respaldo',
+                local ? 'Copiar, restaurar y exportar' : 'Sincronizar y exportar',
+                'seguridad copia exportar importar respaldo excel csv json',
                 () => push(dataPage()),
               ),
               if (androidPhone)
@@ -2142,6 +2266,15 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                       message('Abre los permisos en Ajustes de Android.');
                     }
                   },
+                ),
+              if (androidPhone)
+                OptionRow(
+                  'Ayuda',
+                  Icons.system_update_alt,
+                  'Buscar actualizaciones',
+                  'Comprobar si hay una versión nueva',
+                  'actualizar versión apk',
+                  () => checkForUpdate(ctx, manual: true),
                 ),
               OptionRow(
                 'Ayuda',

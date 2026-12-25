@@ -21,7 +21,7 @@ object FriendQr {
             b.getPixels(pixels,0,b.width,0,0,b.width,b.height)
             val image=BinaryBitmap(HybridBinarizer(RGBLuminanceSource(b.width,b.height,pixels)))
             val text=QRCodeReader().decode(image,mapOf(DecodeHintType.TRY_HARDER to true)).text.trim()
-            require(text.length in 1..2200)
+            require(text.length in 1..2600)
             return text
         } finally { b.recycle() }
     }

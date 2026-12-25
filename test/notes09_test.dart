@@ -59,7 +59,14 @@ void main() {
       await t.enterText(find.byType(TextField).at(2), 'Huevos');
       await t.tap(find.byTooltip('Volver'));
       await t.pumpAndSettle();
+      // Tocar el texto abre la nota y no marca nada.
       await tap(t, 'Café');
+      expect(find.text('Editar nota'), findsOneWidget);
+      await t.tap(find.byTooltip('Volver'));
+      await t.pumpAndSettle();
+      expect(find.text('1 elemento marcado'), findsNothing);
+      await t.tap(find.byType(Checkbox).first);
+      await t.pumpAndSettle();
       expect(find.text('Café'), findsNothing);
       expect(find.text('1 elemento marcado'), findsOneWidget);
       expect(find.text('Huevos'), findsOneWidget);

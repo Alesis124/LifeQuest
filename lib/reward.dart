@@ -21,6 +21,7 @@ class RewardLayerState extends State<RewardLayer>
     });
   int xp = 0;
   int? streak, remaining;
+  String? trophy;
   bool visible = false;
   Timer? timer;
   void clear() {
@@ -29,15 +30,22 @@ class RewardLayerState extends State<RewardLayer>
     if (visible) setState(() => visible = false);
   }
 
-  void show({required int earned, int? days, int? left}) {
+  void show({required int earned, int? days, int? left, String? trophy}) {
     timer?.cancel();
     setState(() {
       xp = earned;
       streak = days;
       remaining = left;
+      this.trophy = trophy;
       visible = true;
     });
-    final span = Duration(milliseconds: days != null ? 2580 : 1820);
+    final span = Duration(
+      milliseconds: trophy != null
+          ? 3400
+          : days != null
+          ? 2580
+          : 1820,
+    );
     if (MediaQuery.disableAnimationsOf(context)) {
       timer = Timer(span, clear);
     } else {
@@ -131,7 +139,9 @@ class RewardLayerState extends State<RewardLayer>
         MediaQuery.textScalerOf(c).scale(14) > 23;
     return Semantics(
       liveRegion: true,
-      label: '${lit ? "¡Racha encendida! " : ""}$detail. +$xp XP',
+      label:
+          '${lit ? "¡Racha encendida! " : ""}$detail. +$xp XP'
+          '${trophy == null ? "" : ". $trophy"}',
       excludeSemantics: true,
       child: DecoratedBox(
         decoration: BoxDecoration(
@@ -216,6 +226,15 @@ class RewardLayerState extends State<RewardLayer>
                               : FontWeight.w700,
                         ),
                       ),
+                      if (trophy != null)
+                        Text(
+                          trophy!,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w800,
+                            color: palette.gold,
+                          ),
+                        ),
                     ],
                   ),
                 ),

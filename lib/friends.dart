@@ -8,6 +8,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'api.dart';
+import 'friend_link.dart';
+import 'package:share_plus/share_plus.dart';
 import 'avatar.dart';
 import 'model.dart';
 import 'phone.dart';
@@ -299,6 +301,38 @@ class FriendsPanelState extends State<FriendsPanel> {
       handle: handle,
     );
     if (!mounted || input == null) return;
+    await _use(input);
+  }
+
+  /// Un enlace de amistad abierto desde fuera de la app.
+  Future<void> receive(String value) async {
+    final card = local && value.startsWith('LQ2.') && value.length <= 2200;
+    final target = local
+        ? (card || codeValid(cleanCode(value))
+              ? (card ? value : cleanCode(value))
+              : null)
+        : friendTarget(value, scanned: true);
+    if (target == null) {
+      notice(
+        local
+            ? 'Ese enlace es de una cuenta en línea y ahora usas el modo local.'
+            : 'Ese enlace es de un perfil local y ahora usas una cuenta en línea.',
+      );
+      return;
+    }
+    if (!local) {
+      if (!await confirm(
+            'Añadir amigo',
+            'Vas a enviar una solicitud de amistad a la persona del código ${codeLabel(onlineCardCode(value)!)}.',
+            'Enviar solicitud',
+          ) ||
+          !mounted)
+        return;
+    }
+    await _use(target);
+  }
+
+  Future<void> _use(String input) async {
     if (!local) {
       await _refresh;
       if (!mounted) return;
@@ -592,7 +626,7 @@ class _AddFriendState extends State<_AddFriend> {
 
   bool reading = false;
   void apply([String? scanned]) {
-    final data = (scanned ?? input.text).trim();
+    final data = unwrapFriendLink(scanned ?? input.text);
     final code = cleanCode(data);
     if (widget.local && data.startsWith('LQ2.') && data.length <= 2200) {
       Navigator.pop(context, data);
@@ -691,7 +725,7 @@ class _AddFriendState extends State<_AddFriend> {
               onChanged: (_) {
                 if (error != null) setState(() => error = null);
               },
-              maxLength: widget.local ? 2200 : 64,
+              maxLength: widget.local ? 2600 : 200,
               textCapitalization: widget.local
                   ? TextCapitalization.characters
                   : TextCapitalization.none,
@@ -809,6 +843,22 @@ class _FriendBadgeState extends State<_FriendBadge>
     super.dispose();
   }
 
+  Future<void> shareLink() async {
+    final link = friendLink(widget.raw);
+    try {
+      final box = context.findRenderObject() as RenderBox?;
+      await Share.share(
+        'Añádeme en LifeQuest: $link',
+        sharePositionOrigin: box == null
+            ? null
+            : box.localToGlobal(Offset.zero) & box.size,
+      );
+    } catch (_) {
+      await Clipboard.setData(ClipboardData(text: link));
+      if (mounted) setState(() => info = 'Enlace copiado.');
+    }
+  }
+
   Future<void> change(bool v) async {
     setState(() {
       busy = true;
@@ -876,7 +926,7 @@ class _FriendBadgeState extends State<_FriendBadge>
               color: Colors.white,
               padding: const EdgeInsets.all(14),
               child: QrImageView(
-                data: widget.raw,
+                data: friendLink(widget.raw),
                 size: (MediaQuery.sizeOf(context).width - 108).clamp(
                   130.0,
                   215.0,
@@ -933,13 +983,19 @@ class _FriendBadgeState extends State<_FriendBadge>
           ],
           if (!widget.local)
             Text(
-              'Comparte este código de 12 caracteres o el QR.',
+              'Comparte el enlace, el código de 12 caracteres o el QR.',
               style: TextStyle(color: context.lq.subtle),
               textAlign: TextAlign.center,
             ),
           if (info != null) Text(info!, textAlign: TextAlign.center),
           const SizedBox(height: 14),
           FilledButton.icon(
+            onPressed: shareLink,
+            icon: const Icon(Icons.link_rounded),
+            label: const Text('Compartir enlace'),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
             onPressed: () => sendPng(context, qr, 'LifeQuest-amistad.png'),
             icon: const Icon(Icons.ios_share),
             label: const Text('Compartir QR'),

@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 const phone = MethodChannel('es.alesis.lifequest/phone');
+// Sonidos, archivos, actualizaciones y lo que llega de otras apps.
+const appChannel = MethodChannel('es.alesis.lifequest/phone/app');
 bool get androidPhone =>
     !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 

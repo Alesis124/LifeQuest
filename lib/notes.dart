@@ -7,6 +7,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'note_data.dart';
+import 'note_share.dart';
+import 'package:share_plus/share_plus.dart';
 import 'note_draw.dart';
 import 'style.dart';
 import 'phone.dart';
@@ -85,6 +87,7 @@ class NotesBoard extends StatelessWidget {
   final void Function(int?, NoteKind) open;
   final void Function(int, Memo) update;
   final ValueChanged<int> remove;
+  final ValueChanged<Memo>? template;
   const NotesBoard({
     super.key,
     required this.notes,
@@ -93,7 +96,28 @@ class NotesBoard extends StatelessWidget {
     required this.open,
     required this.update,
     required this.remove,
+    this.template,
   });
+
+  Future<void> chooseTemplate(BuildContext context) async {
+    final memo = await showModalBottomSheet<Memo>(
+      context: context,
+      builder: (c) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            for (final (name, make) in noteTemplates)
+              ListTile(
+                leading: const Icon(Icons.description_outlined),
+                title: Text(name),
+                onTap: () => Navigator.pop(c, make()),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (memo != null) template?.call(memo);
+  }
 
   Widget card(BuildContext context, int index, Memo m) {
     final pending = m.lines.where((l) => !l.done).toList();
@@ -220,37 +244,38 @@ class NotesBoard extends StatelessWidget {
                         ],
                       ),
                     ),
+                  // Solo la casilla marca. Tocar el texto abre la nota.
                   for (final row in pending.take(5))
-                    Semantics(
-                      container: true,
-                      checked: row.done,
-                      hint: 'Marcar como hecho',
-                      child: InkWell(
-                        onTap: () {
-                          row.done = true;
-                          update(index, m);
-                        },
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(minHeight: 48),
-                          child: Row(
-                            children: [
-                              Icon(
-                                Icons.check_box_outline_blank_rounded,
-                                size: 20,
-                                color: context.lq.mint,
-                              ),
-                              const SizedBox(width: 7),
-                              Expanded(
-                                child: Text(
-                                  row.text,
-                                  maxLines: 3,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ],
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(
+                          width: 36,
+                          height: 40,
+                          child: Checkbox(
+                            semanticLabel: row.text,
+                            value: row.done,
+                            visualDensity: VisualDensity.compact,
+                            materialTapTargetSize:
+                                MaterialTapTargetSize.shrinkWrap,
+                            onChanged: (_) {
+                              row.done = true;
+                              update(index, m);
+                            },
                           ),
                         ),
-                      ),
+                        const SizedBox(width: 3),
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: 10, bottom: 6),
+                            child: Text(
+                              row.text,
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   if (pending.length > 5)
                     Text(
@@ -286,6 +311,7 @@ class NotesBoard extends StatelessWidget {
             ? -1
             : 1,
       );
+    final tags = {for (final m in entries.values) ...tagsOf(m)}.toList()..sort();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -307,6 +333,25 @@ class NotesBoard extends StatelessWidget {
                   ),
           ),
         ),
+        if (tags.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                for (final tag in tags.take(12))
+                  FilterChip(
+                    label: Text('#$tag'),
+                    selected: noteKey(query) == noteKey('#$tag'),
+                    onSelected: (on) {
+                      search.text = on ? '#$tag' : '';
+                      filter(search.text);
+                    },
+                  ),
+              ],
+            ),
+          ),
         const SizedBox(height: 17),
         LayoutBuilder(
           builder: (c, b) {
@@ -360,6 +405,17 @@ class NotesBoard extends StatelessWidget {
             );
           },
         ),
+        if (template != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Center(
+              child: TextButton.icon(
+                onPressed: () => chooseTemplate(context),
+                icon: const Icon(Icons.dashboard_customize_outlined),
+                label: const Text('Plantillas'),
+              ),
+            ),
+          ),
         const SizedBox(height: 24),
         if (ids.isEmpty)
           Padding(
@@ -494,6 +550,11 @@ class _EditorState extends State<MemoPage> with WidgetsBindingObserver {
 
   Timer? timer, playTimer;
   NoteLine? focused;
+  final _fields = <NoteLine, (TextEditingController, FocusNode)>{};
+  (TextEditingController, FocusNode) _field(NoteLine line) => _fields.putIfAbsent(
+    line,
+    () => (TextEditingController(text: line.text), FocusNode()),
+  );
   @override
   void initState() {
     super.initState();
@@ -516,6 +577,65 @@ class _EditorState extends State<MemoPage> with WidgetsBindingObserver {
     note.lines.add(focused!);
   }
 
+  /// Parte una fila en varias (Enter en mitad del texto o pegar varias
+  /// líneas) sin cerrar el teclado, como en Keep.
+  void _split(NoteLine line, List<String> parts) {
+    final index = note.lines.indexOf(line);
+    if (index < 0 || _leaving) return;
+    line.text = parts.first;
+    _field(line).$1.text = parts.first;
+    final added = [for (final p in parts.skip(1)) NoteLine(p, line.done)];
+    edit(() {
+      note.lines.insertAll(index + 1, added);
+      focused = added.last;
+    });
+    final (controller, node) = _field(added.last);
+    controller.selection = const TextSelection.collapsed(offset: 0);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) node.requestFocus();
+    });
+  }
+
+  void _enter(NoteLine line) {
+    final value = _field(line).$1.value;
+    final text = value.text;
+    final selection = value.selection;
+    final from = selection.isValid ? selection.start : text.length;
+    final to = selection.isValid ? selection.end : text.length;
+    _split(line, [text.substring(0, from), text.substring(to)]);
+  }
+
+  void _typed(NoteLine line, String value) {
+    // Algunos teclados insertan el salto de línea en vez de enviar la acción.
+    if (value.contains('\n')) {
+      _split(line, value.split('\n'));
+      return;
+    }
+    line.text = value;
+    changed();
+  }
+
+  void _appendRow() {
+    setState(addRow);
+    final node = _field(focused!).$2;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) node.requestFocus();
+    });
+  }
+
+  /// Mueve una fila pendiente. Las marcadas conservan su sitio.
+  void _move(int from, int to) {
+    final pending = note.lines.where((x) => !x.done).toList();
+    if (from < 0 || from >= pending.length) return;
+    pending.insert(to.clamp(0, pending.length - 1), pending.removeAt(from));
+    edit(() {
+      var next = 0;
+      note.lines = [
+        for (final line in note.lines) line.done ? line : pending[next++],
+      ];
+    });
+  }
+
   void message(String s) {
     if (mounted)
       ScaffoldMessenger.of(context)
@@ -536,6 +656,10 @@ class _EditorState extends State<MemoPage> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    for (final (controller, node) in _fields.values) {
+      controller.dispose();
+      node.dispose();
+    }
     _delay?.cancel();
     _deadline?.cancel();
     timer?.cancel();
@@ -697,11 +821,27 @@ class _EditorState extends State<MemoPage> with WidgetsBindingObserver {
     }
   }
 
-  Widget row(NoteLine line) {
+  Widget row(NoteLine line, [int? position]) {
+    final (controller, node) = _field(line);
     return Row(
       key: ObjectKey(line),
-      crossAxisAlignment: CrossAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (position != null)
+          ReorderableDragStartListener(
+            index: position,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 2),
+              child: Icon(
+                Icons.drag_indicator,
+                size: 20,
+                color: context.lq.subtle,
+                semanticLabel: 'Arrastrar para ordenar',
+              ),
+            ),
+          )
+        else
+          const SizedBox(width: 24),
         Pulse(
           value: line.done,
           burst: line.done,
@@ -723,7 +863,8 @@ class _EditorState extends State<MemoPage> with WidgetsBindingObserver {
         ),
         Expanded(
           child: TextFormField(
-            initialValue: line.text,
+            controller: controller,
+            focusNode: node,
             autofocus: focused == line,
             style: TextStyle(
               decoration: line.done ? TextDecoration.lineThrough : null,
@@ -738,11 +879,10 @@ class _EditorState extends State<MemoPage> with WidgetsBindingObserver {
               filled: false,
               isDense: true,
             ),
-            onChanged: (v) {
-              line.text = v;
-              changed();
-            },
-            onFieldSubmitted: (_) => setState(addRow),
+            onChanged: (v) => _typed(line, v),
+            // Sustituye el salto de foco por defecto, que cerraba el teclado.
+            onEditingComplete: () {},
+            onFieldSubmitted: (_) => _enter(line),
           ),
         ),
         IconButton(
@@ -784,6 +924,22 @@ class _EditorState extends State<MemoPage> with WidgetsBindingObserver {
                   color: note.pinned ? context.lq.gold : null,
                 ),
               ),
+            ),
+            IconButton(
+              tooltip: 'Enviar a Google Keep u otra app',
+              onPressed: () async {
+                final text = shareTextOf(note);
+                if (text.isEmpty) return;
+                try {
+                  await Share.share(
+                    text,
+                    subject: note.title.trim().isEmpty
+                        ? null
+                        : note.title.trim(),
+                  );
+                } catch (_) {}
+              },
+              icon: const Icon(Icons.share_outlined),
             ),
             if (_failed)
               IconButton(
@@ -903,12 +1059,21 @@ class _EditorState extends State<MemoPage> with WidgetsBindingObserver {
                         ),
                       ),
                     if (note.checklist) ...[
-                      for (final line in note.lines.where((x) => !x.done))
-                        row(line),
+                      ReorderableListView(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        buildDefaultDragHandles: false,
+                        onReorderItem: _move,
+                        children: [
+                          for (final (i, line)
+                              in note.lines.where((x) => !x.done).indexed)
+                            row(line, i),
+                        ],
+                      ),
                       Align(
                         alignment: Alignment.centerLeft,
                         child: TextButton.icon(
-                          onPressed: () => setState(addRow),
+                          onPressed: _appendRow,
                           icon: const Icon(Icons.add),
                           label: const Text('Añadir elemento'),
                         ),

@@ -59,7 +59,7 @@ void main() {
     await open(t);
     await profile(t);
     expect(find.text('Nivel total 1'), findsOneWidget);
-    expect(find.text('Nivel de pase 1'), findsOneWidget);
+    expect(find.text('Nivel de pase 1'), findsNothing);
     expect(find.text('Amigos'), findsOneWidget);
     expect(find.text('Amigos · 0'), findsNothing);
     expect(find.text('Añadir amigo'), findsOneWidget);
