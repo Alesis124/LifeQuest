@@ -1,7 +1,8 @@
 name: LifeQuest
 
 # En cada subida: pruebas del servidor, pruebas de la app y APK.
-# Con una etiqueta v1.2.3: además publica la versión en Releases.
+# En master, si todo pasa y la versión de pubspec.yaml aún no está en
+# Releases, se crea la etiqueta y se publica sola.
 # Los registros quedan en la rama ci-resultados.
 
 on:
@@ -93,7 +94,7 @@ jobs:
           if [ -n "$CLAVE" ]; then
             printf '%s' "$CLAVE" | base64 -di > "$RUNNER_TEMP/firma.keystore"
             echo "LIFEQUEST_KEYSTORE=$RUNNER_TEMP/firma.keystore" >> "$GITHUB_ENV"
-          elif [[ "$GITHUB_REF" == refs/tags/* ]]; then
+          elif [[ "$GITHUB_REF" == refs/tags/* || "$GITHUB_REF" == refs/heads/master ]]; then
             echo "Falta el secreto LIFEQUEST_KEYSTORE."
             exit 1
           fi
@@ -109,6 +110,7 @@ jobs:
             echo "La firma no es la de las versiones anteriores." | tee -a compilacion.log
             exit 1
           fi
+          cat firma.txt >> compilacion.log
       - name: Nombrar APK
         shell: bash
         run: |
@@ -126,9 +128,10 @@ jobs:
 
   publicar:
     name: Publicar versión
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/v'))
     needs: [servidor, app, apk]
     runs-on: ubuntu-latest
+    concurrency: publicar
     permissions:
       contents: write
     steps:
@@ -141,19 +144,24 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          version="${GITHUB_REF_NAME#v}"
-          if [ ! -f "LifeQuest-$version-arm64.apk" ]; then
+          version="$(sed -n 's/^version: *\([^+]*\)+.*/\1/p' pubspec.yaml)"
+          tag="v$version"
+          if [[ "$GITHUB_REF" == refs/tags/* && "$GITHUB_REF_NAME" != "$tag" ]]; then
             echo "La etiqueta $GITHUB_REF_NAME no coincide con la versión de pubspec.yaml."
             exit 1
           fi
+          if gh release view "$tag" > /dev/null 2>&1; then
+            echo "La $tag ya está publicada. Sube la versión en pubspec.yaml para publicar otra."
+            exit 0
+          fi
           awk -v t="## Novedades de la $version" '{sub(/\r$/,"")} $0==t{f=1;next} f&&/^## /{exit} f' README.md > notas.md
-          gh release create "$GITHUB_REF_NAME" "LifeQuest-$version-arm64.apk" \
-            --title "LifeQuest $version" --notes-file notas.md --latest --verify-tag
+          gh release create "$tag" "LifeQuest-$version-arm64.apk" \
+            --title "LifeQuest $version" --notes-file notas.md --latest --target "$GITHUB_SHA"
 
   informe:
     name: Guardar resultados
     if: always() && github.event_name == 'push'
-    needs: [servidor, app, apk]
+    needs: [servidor, app, apk, publicar]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -171,10 +179,11 @@ jobs:
           SERVIDOR: ${{ needs.servidor.result }}
           APP: ${{ needs.app.result }}
           APK: ${{ needs.apk.result }}
+          PUBLICAR: ${{ needs.publicar.result }}
         run: |
           mkdir -p informe
           cd informe
-          printf '%s %s\nservidor=%s app=%s apk=%s\n' "$GITHUB_SHA" "$GITHUB_REF_NAME" "$SERVIDOR" "$APP" "$APK" > resumen.txt
+          printf '%s %s\nservidor=%s app=%s apk=%s publicar=%s\n' "$GITHUB_SHA" "$GITHUB_REF_NAME" "$SERVIDOR" "$APP" "$APK" "$PUBLICAR" > resumen.txt
           git init -q -b ci-resultados
           git add .
           git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Resultados de $GITHUB_SHA"

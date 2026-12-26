@@ -125,16 +125,20 @@ class BadgeArt extends StatelessWidget {
   );
 }
 
-Widget _title(String text, {Widget? action}) => Row(
-  children: [
-    Expanded(
-      child: Text(
+/// Con la letra muy grande, el botón baja a otra línea en vez de salirse.
+Widget _title(String text, {Widget? action}) => SizedBox(
+  width: double.infinity,
+  child: Wrap(
+    alignment: WrapAlignment.spaceBetween,
+    crossAxisAlignment: WrapCrossAlignment.center,
+    children: [
+      Text(
         text,
         style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
       ),
-    ),
-    ?action,
-  ],
+      ?action,
+    ],
+  ),
 );
 
 /// Pases y logros del perfil, siempre centrados sean uno o cinco.

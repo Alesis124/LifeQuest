@@ -2,6 +2,7 @@
 
 ## Novedades de la 1.3.0
 
+- **Escáner de QR en directo:** apunta la cámara y se lee solo.
 - **Marcar desde el widget:** en «Tareas pendientes» y «Resumen del día», toca una tarea para completarla sin abrir la app. Tócala otra vez para desmarcarla.
 - **Botón «Hecho»** en los avisos de una tarea.
 - Avisos con textos que van cambiando y tu racha, y uno para volver si pasan tres días.
