@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'friends.dart';
 import 'integrations.dart';
-import 'model.dart';
 import 'motion.dart';
 import 'profile_summary.dart';
 import 'progress.dart';

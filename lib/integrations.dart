@@ -12,6 +12,7 @@ import 'model.dart';
 import 'note_data.dart';
 import 'style.dart';
 import 'phone.dart' show androidPhone;
+import 'quick_done.dart' show Mark, spaceKey;
 import 'package:shared_preferences/shared_preferences.dart';
 
 class QuestWidget {
@@ -32,7 +33,10 @@ class QuestWidget {
     bool titles = false,
     bool notes = false,
     int tone = 0,
+    Iterable<Mark> marks = const [],
   }) {
+    // Lo marcado fuera de la app se sigue enseñando para poder desmarcarlo.
+    final queued = {for (final m in marks) '${m.id}@${m.day}'};
     final days = <String, dynamic>{};
     for (var i = 0; i < 8; i++) {
       final d = DateTime(today.year, today.month, today.day + i);
@@ -67,7 +71,36 @@ class QuestWidget {
       ];
       final rank = rankIndex(level);
       final streak = game.streak(d);
+      // Orden fijo: al marcar una fila, las demás no se mueven bajo el dedo.
+      final rows = titles
+          ? (due
+                    .where(
+                      (q) =>
+                          !game.done(q, d) || queued.contains(game.key(q, d)),
+                    )
+                    .toList()
+                  ..sort((a, b) {
+                    final t = (a.time.isEmpty ? '99:99' : a.time).compareTo(
+                      b.time.isEmpty ? '99:99' : b.time,
+                    );
+                    return t == 0 ? a.id.compareTo(b.id) : t;
+                  }))
+                .take(8)
+                .toList()
+          : <Quest>[];
       days[dayKey(d)] = {
+        'items': [
+          for (final q in rows)
+            {
+              'id': q.id,
+              'title': q.medication
+                  ? 'Registro personal'
+                  : clean('${q.time} ${q.title}'),
+              'done': game.done(q, d),
+              // La medicación y las subtareas pendientes se abren en la app.
+              'can': !q.medication && game.checked(q, d),
+            },
+        ],
         'streak': streak,
         'lit': game.completeDay(d),
         'rest': game.rest(d),
@@ -116,9 +149,11 @@ class QuestWidget {
   static Future<void> update(
     Game g,
     SharedPreferences prefs,
-    String space,
-  ) async {
+    String space, {
+    Iterable<Mark> marks = const [],
+  }) async {
     if (!androidPhone) return;
+    await HomeWidget.saveWidgetData<String>(spaceKey, space);
     await publish(
       jsonEncode(
         snapshot(
@@ -127,6 +162,7 @@ class QuestWidget {
           titles: prefs.getBool('widget-titles-$space') ?? false,
           notes: prefs.getBool('widget-notes-$space') ?? false,
           tone: prefs.getInt('look-tone') ?? 0,
+          marks: marks,
         ),
       ),
     );
@@ -134,6 +170,7 @@ class QuestWidget {
 
   static Future<void> clear() async {
     if (!androidPhone) return;
+    await HomeWidget.saveWidgetData<String>(spaceKey, null);
     await HomeWidget.saveWidgetData<String>('summary', null);
     await HomeWidget.saveWidgetData<String>('pending', null);
     await publish(null);

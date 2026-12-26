@@ -13,6 +13,7 @@ import android.view.View
 import android.widget.RemoteViews
 import es.antonborri.home_widget.HomeWidgetProvider
 import es.antonborri.home_widget.HomeWidgetLaunchIntent
+import es.antonborri.home_widget.HomeWidgetBackgroundIntent
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -27,6 +28,8 @@ class SummaryWidgetProvider: DashboardWidget("today",R.layout.summary_widget)
 private val levels=intArrayOf(R.drawable.lq_crest_0,R.drawable.lq_crest_1,R.drawable.lq_crest_2,
     R.drawable.lq_crest_3,R.drawable.lq_crest_4,R.drawable.lq_crest_5,R.drawable.lq_crest_6,
     R.drawable.lq_crest_7,R.drawable.lq_crest_8)
+private val taskRows=intArrayOf(R.id.row0,R.id.row1,R.id.row2,R.id.row3,
+    R.id.row4,R.id.row5,R.id.row6,R.id.row7)
 private val flames=intArrayOf(R.drawable.lq_lit_0,R.drawable.lq_lit_1,R.drawable.lq_lit_2,
     R.drawable.lq_lit_3,R.drawable.lq_lit_4,R.drawable.lq_lit_5)
 
@@ -119,6 +122,31 @@ abstract class DashboardWidget(private val page:String,private val layout:Int):H
                 })
                 link(R.id.task_block,if(done)"today" else "pending")
                 link(R.id.task_titles,if(done)"today" else "pending")
+
+                // Una fila por tarea, que se marca sin abrir la app.
+                val items=day?.optJSONArray("items")
+                val count=items?.length()?:0
+                val fits=if(height<=0) 3 else ((height-(if(page=="today") 190 else 100))/30).coerceIn(if(page=="today") 0 else 1,taskRows.size)
+                val shown=minOf(count,fits)
+                for((i,row) in taskRows.withIndex()){
+                    if(i>=shown){ v.setViewVisibility(row,View.GONE); continue }
+                    val item=items!!.getJSONObject(i)
+                    val marked=item.optBoolean("done")
+                    val canMark=item.optBoolean("can")||marked
+                    val hidden=count-shown
+                    val more=if(i==shown-1&&hidden>0) "   +$hidden más" else ""
+                    show(row,(if(marked) "●  " else "○  ")+item.optString("title")+more)
+                    v.setTextColor(row,if(marked)0xff62e0bd.toInt() else 0xffe6e6f5.toInt())
+                    v.setViewVisibility(row,View.VISIBLE)
+                    if(canMark){
+                        val uri=Uri.Builder().scheme("lifequest").authority("done")
+                            .appendQueryParameter("id",item.optString("id"))
+                            .appendQueryParameter("day",key).build()
+                        v.setOnClickPendingIntent(row,HomeWidgetBackgroundIntent.getBroadcast(context,uri))
+                    } else link(row,"pending")
+                }
+                v.setViewVisibility(R.id.task_rows,if(shown>0) View.VISIBLE else View.GONE)
+                v.setViewVisibility(R.id.task_titles,if(shown>0) View.GONE else View.VISIBLE)
             }
             if(page=="notes"||page=="today"){
                 val count=all?.optInt("count")?:0

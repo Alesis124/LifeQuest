@@ -222,7 +222,7 @@ const _guides = [
       'Toca el nombre para ver el diseño con tus datos. Pulsa + junto a Racha, Tareas pendientes, Notas, Racha y pase o Resumen del día. Confirma la colocación si Android lo pide.',
       'Si el lanzador no admite este botón, mantén pulsado un hueco de la pantalla de inicio, elige Widgets y busca LifeQuest. Arrastra la opción que prefieras.',
       'En Privacidad puedes mostrar hasta tres títulos de tareas o notas. Los títulos se ocultan al principio. Las notas fijadas tienen prioridad.',
-      'Toca el widget para abrir su sección. Si el resumen ya no está actualizado, abre la aplicación. Al cerrar sesión se oculta el contenido.',
+      'Toca el widget para abrir su sección. En «Tareas pendientes» y «Resumen del día», con los títulos activados, toca una tarea para completarla sin abrir la app y vuelve a tocarla para desmarcarla. Se guarda del todo al abrir LifeQuest. Si el resumen ya no está actualizado, abre la aplicación. Al cerrar sesión se oculta el contenido.',
     ],
   ),
   _Guide(

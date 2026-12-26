@@ -1,5 +1,11 @@
 # LifeQuest 1.1
 
+## Novedades de la 1.3.0
+
+- **Marcar desde el widget:** en «Tareas pendientes» y «Resumen del día», toca una tarea para completarla sin abrir la app. Tócala otra vez para desmarcarla.
+- **Botón «Hecho»** en los avisos de una tarea.
+- Avisos con textos que van cambiando y tu racha, y uno para volver si pasan tres días.
+
 ## Novedades de la 1.2.0
 
 - **Escáner en directo:** apunta la cámara al QR de tu amigo y se lee solo. La primera vez el teléfono puede tardar un momento en descargar el escáner.

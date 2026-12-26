@@ -40,6 +40,7 @@ import 'cosmetics.dart';
 import 'reminders.dart';
 import 'welcome.dart';
 import 'integrations.dart';
+import 'quick_done.dart';
 import 'lifequest_ai_page.dart';
 import 'phone.dart';
 import 'achievements.dart';
@@ -362,6 +363,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   Future<void> watchWidgets() async {
     if (!androidPhone) return;
     try {
+      await HomeWidget.registerInteractivityCallback(widgetAction);
+    } catch (_) {}
+    try {
       if (!checkedLaunch) {
         checkedLaunch = true;
         final initial = await HomeWidget.initiallyLaunchedFromHomeWidget();
@@ -508,7 +512,42 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       refreshReminders();
     }
     setState(() {});
+    notices = notices.then((_) => applyPending());
     if (!local) sync();
+  }
+
+  /// Aplica lo marcado como hecho desde los widgets y los avisos.
+  Future<void> applyPending() async {
+    if (!androidPhone || !mounted || damaged || loggingOut || loadingAccount) {
+      return;
+    }
+    try {
+      final mine = readMarks(
+        await HomeWidget.getWidgetData<String>(marksKey),
+      ).where((m) => m.space == space).toList();
+      if (mine.isEmpty || !mounted || loggingOut) return;
+      var count = 0;
+      var earned = <Achievement>[];
+      change(() {
+        count = applyMarks(g, mine, now).length;
+        if (count > 0) earned = collectAchievements(g, now);
+      });
+      await persist();
+      // Lo apuntado mientras tanto se conserva para la próxima vez.
+      final left = readMarks(
+        await HomeWidget.getWidgetData<String>(marksKey),
+      ).where((m) => !mine.contains(m));
+      await HomeWidget.saveWidgetData<String>(marksKey, writeMarks(left));
+      if (count == 0 || !mounted) return;
+      playSound(widget.prefs, earned.isNotEmpty ? 'trophy' : 'done');
+      message(
+        count == 1
+            ? 'Tarea completada desde fuera de la app.'
+            : '$count tareas completadas desde fuera de la app.',
+      );
+    } catch (_) {
+      debugPrint('Pending marks unavailable');
+    }
   }
 
   @override
@@ -540,6 +579,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       } catch (_) {
         debugPrint('Defaults unavailable');
       }
+      // Antes de redibujar los widgets, para no perder lo marcado en ellos.
+      await applyPending();
       if (!mounted || loggingOut) return;
       try {
         await QuestWidget.update(g, widget.prefs, space);
@@ -556,6 +597,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           reviewMinute: widget.prefs.getInt('evening-$space') ?? 1350,
           showTitle: widget.prefs.getBool('review-names-$space') ?? true,
         );
+        await Reminders.comeback(g, enabled: enabled);
       } catch (_) {
         if (enabled)
           message(
@@ -1824,8 +1866,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     loggingOut = true;
     try {
       await notices.timeout(const Duration(seconds: 20));
-      if (widget.prefs.getBool('reminders-$space') ?? false)
+      if (widget.prefs.getBool('reminders-$space') ?? false) {
         await Reminders.refresh(g, enabled: false);
+        await Reminders.comeback(g, enabled: false);
+      }
       try {
         await QuestWidget.clear();
       } on MissingPluginException {}

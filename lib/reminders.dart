@@ -5,10 +5,34 @@ import 'package:timezone/timezone.dart' as tz;
 
 import 'model.dart';
 import 'phone.dart' show androidPhone, phone;
+import 'quick_done.dart' show notificationAction;
 
 import 'package:flutter/services.dart' show PlatformException;
 
-typedef Alert = ({tz.TZDateTime when, String title, String body});
+/// [done] es «día|tarea» cuando el aviso permite marcarla desde fuera.
+typedef Alert = ({tz.TZDateTime when, String title, String body, String? done});
+
+/// Número estable para que un aviso no cambie de texto cada vez que se
+/// reprograma.
+int _seed(String id, DateTime day) =>
+    id.codeUnits.fold(day.day + day.month, (a, b) => a + b);
+
+String? _doneFor(Game game, Quest q, DateTime day) =>
+    !q.medication && game.checked(q, day) ? '${dayKey(day)}|${q.id}' : null;
+
+/// Títulos que van rotando para que los avisos no suenen siempre igual.
+String _taskTitle(Quest q, DateTime day) {
+  final options = [
+    'Es la hora',
+    '¡A por ello!',
+    '+${q.xp} XP te esperan',
+    'Tu yo de mañana te lo agradecerá',
+    'Un paso más en tu aventura',
+    'Venga, que tú puedes',
+    'Misión disponible',
+  ];
+  return options[_seed(q.id, day) % options.length];
+}
 
 /// Same criterion as Game.completeDay. An optional quest cannot put a
 /// streak at risk, even if it is the only item left on the list.
@@ -17,6 +41,8 @@ Alert _eveningReview(
   int requiredCount,
   tz.TZDateTime when, {
   required bool showTitle,
+  required int streak,
+  required String? done,
 }) {
   final q = left.first;
   final title = q.title.trim().replaceAll(RegExp(r'\s+'), ' ');
@@ -31,10 +57,16 @@ Alert _eveningReview(
       : left.length == requiredCount
       ? 'Aún no has completado ninguna de las ${left.length} tareas que cuentan para tu racha.'
       : 'Te faltan ${left.length} tareas para completar la racha de hoy.';
+  final options = left.length == 1
+      ? ['¡Solo queda una!', 'El último empujón', 'Una más y lo tienes']
+      : ['Tu racha de hoy', 'Aún estás a tiempo', 'Que no se apague la llama'];
   return (
     when: when,
-    title: left.length == 1 ? '¡Solo queda una!' : 'Tu racha de hoy',
+    title: streak >= 2
+        ? '🔥 Tu racha de $streak días está en juego'
+        : options[_seed(q.id, when) % options.length],
     body: message,
+    done: left.length == 1 ? done : null,
   );
 }
 
@@ -71,6 +103,9 @@ List<Alert> reminderPlan(
           due.where((q) => q.required).length,
           evening,
           showTitle: showTitle,
+          // Solo se conoce la racha que hay en juego el propio día.
+          streak: i == 0 ? game.streak(day) : 0,
+          done: _doneFor(game, left.first, day),
         ),
       );
     }
@@ -100,10 +135,11 @@ List<Alert> reminderPlan(
       if (at.isAfter(now))
         items.add((
           when: at,
-          title: 'LifeQuest',
+          title: q.medication ? 'LifeQuest' : _taskTitle(q, day),
           body: q.medication
               ? 'Tienes un registro personal pendiente.'
               : q.title,
+          done: _doneFor(game, q, day),
         ));
     }
   }
@@ -123,21 +159,29 @@ class Reminders {
     if (!supported || ready) return;
     tzdata.initializeTimeZones();
     tz.setLocalLocation(tz.getLocation('Europe/Madrid'));
-    final initialized = await plugin.initialize(
-      const InitializationSettings(
-        android: AndroidInitializationSettings('lifequest_icon_monochrome'),
-        iOS: DarwinInitializationSettings(
-          requestAlertPermission: false,
-          requestBadgePermission: false,
-          requestSoundPermission: false,
-        ),
-        macOS: DarwinInitializationSettings(
-          requestAlertPermission: false,
-          requestBadgePermission: false,
-          requestSoundPermission: false,
-        ),
+    const settings = InitializationSettings(
+      android: AndroidInitializationSettings('lifequest_icon_monochrome'),
+      iOS: DarwinInitializationSettings(
+        requestAlertPermission: false,
+        requestBadgePermission: false,
+        requestSoundPermission: false,
+      ),
+      macOS: DarwinInitializationSettings(
+        requestAlertPermission: false,
+        requestBadgePermission: false,
+        requestSoundPermission: false,
       ),
     );
+    bool? initialized;
+    try {
+      initialized = await plugin.initialize(
+        settings,
+        onDidReceiveBackgroundNotificationResponse: notificationAction,
+      );
+    } catch (_) {
+      // Sin el botón «Hecho», pero los avisos siguen funcionando.
+      initialized = await plugin.initialize(settings);
+    }
     if (initialized == false) throw StateError('notification initialization');
     ready = true;
   }
@@ -186,6 +230,53 @@ class Reminders {
     iOS: DarwinNotificationDetails(),
     macOS: DarwinNotificationDetails(),
   );
+
+  static const doneAction = 'done';
+  static const comebackId = 200;
+
+  /// Saca el día y la tarea de la carga de un aviso con botón.
+  static ({String id, String day})? donePayload(String? payload) {
+    final parts = payload?.split('|') ?? const <String>[];
+    if (parts.length < 3) return null;
+    return (day: parts[1], id: parts.sublist(2).join('|'));
+  }
+
+  static NotificationDetails detailsFor(Alert item) => item.done == null
+      ? details
+      : const NotificationDetails(
+          android: AndroidNotificationDetails(
+            'lifequest_reminders',
+            'Recordatorios',
+            importance: Importance.high,
+            priority: Priority.high,
+            actions: [AndroidNotificationAction(doneAction, 'Hecho ✓')],
+          ),
+          iOS: DarwinNotificationDetails(),
+          macOS: DarwinNotificationDetails(),
+        );
+
+  /// Aviso para volver si pasan tres días sin abrir la app. Se mueve hacia
+  /// delante cada vez que se abre.
+  static Future<void> comeback(Game g, {required bool enabled}) async {
+    if (!supported) return;
+    await init();
+    if (!ready) return;
+    if (!enabled || g.quests.isEmpty || !await allowed()) {
+      await plugin.cancel(comebackId);
+      return;
+    }
+    final now = tz.TZDateTime.now(tz.local);
+    await plugin.zonedSchedule(
+      comebackId,
+      '¿Seguimos la aventura?',
+      'Hace unos días que no pasas. Entra y suma XP antes de que acabe el pase.',
+      tz.TZDateTime(now.location, now.year, now.month, now.day + 3, 18),
+      details,
+      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      uiLocalNotificationDateInterpretation:
+          UILocalNotificationDateInterpretation.absoluteTime,
+    );
+  }
 
   static Future<bool> precise() async =>
       androidPhone && await android?.canScheduleExactNotifications() == true;
@@ -240,7 +331,8 @@ class Reminders {
       final id = index + 1;
       final previous = old[id];
       String payload() =>
-          'lq:${item.when.millisecondsSinceEpoch}:$exact:${now.location.name}';
+          'lq:${item.when.millisecondsSinceEpoch}:$exact:${now.location.name}'
+          '${item.done == null ? '' : '|${item.done}'}';
       if (previous?.payload == payload() &&
           previous?.title == item.title &&
           previous?.body == item.body)
@@ -250,7 +342,7 @@ class Reminders {
         item.title,
         item.body,
         item.when,
-        details,
+        detailsFor(item),
         payload: payload(),
         androidScheduleMode: exact
             ? AndroidScheduleMode.exactAllowWhileIdle

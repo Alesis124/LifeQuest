@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -205,13 +206,23 @@ void main() {
   ) async {
     t.binding.platformDispatcher.textScaleFactorTestValue = 2.0;
     addTearDown(t.binding.platformDispatcher.clearTextScaleFactorTestValue);
-    await sample(t, const Size(320, 640));
-    for (int i = 0; i < 5; i++) {
-      expect(section(t), i);
-      expect(t.takeException(), isNull);
-      if (i < 4) await drag(t, -154);
+    // Si algo se desborda, el registro dice qué widget es y en qué línea.
+    final report = FlutterError.onError!;
+    FlutterError.onError = (details) {
+      debugPrint(details.toString());
+      report(details);
+    };
+    try {
+      await sample(t, const Size(320, 640));
+      for (int i = 0; i < 5; i++) {
+        expect(section(t), i);
+        expect(t.takeException(), isNull, reason: 'sección $i');
+        if (i < 4) await drag(t, -154);
+      }
+      await closeApp(t);
+    } finally {
+      FlutterError.onError = report;
     }
-    await closeApp(t);
   });
 
   testWidgets('El manual lleva directamente a Accesibilidad', (t) async {
