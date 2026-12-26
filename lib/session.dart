@@ -37,6 +37,8 @@ class LifeUser {
   final PortableSession? _client;
   String? _name;
   String? get displayName => _sdk?.displayName ?? _name;
+  /// Foto de la cuenta de Google, si la hay.
+  String? get photo => _sdk?.photoURL;
   Future<String?> token({bool force = false}) async {
     if (_client != null) return _client.token(this, force: force);
     return _sdk!.getIdToken(force);

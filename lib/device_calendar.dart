@@ -1,13 +1,16 @@
 import 'dart:async';
 import 'dart:convert';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
 import 'model.dart';
 import 'style.dart';
 import 'phone.dart';
 import 'calendar_link.dart';
 import 'event_editor.dart';
+import 'calendar_memory.dart';
 import 'identity.dart' show localGoogleKey;
 
 class DeviceCalendar extends StatefulWidget {
@@ -148,7 +151,10 @@ class DeviceCalendarState extends State<DeviceCalendar>
   Future<void> persist(_Calendar source) async {
     if (!await widget.prefs.setString(source.linkKey, jsonEncode(source.links)))
       throw StateError('storage');
+    remember();
   }
+
+  void remember() => unawaited(rememberCalendars(widget.prefs, widget.scope));
 
   Quest? quest(String id) =>
       widget.game.quests.where((q) => q.id == id).firstOrNull;
@@ -208,7 +214,16 @@ class DeviceCalendarState extends State<DeviceCalendar>
   @override
   void didUpdateWidget(DeviceCalendar oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.day.month != oldWidget.day.month ||
+    // La selección puede recuperarse del servidor después de abrir Agenda.
+    var restored = false;
+    if (sources.isEmpty && widget.prefs.getString(key) != null) {
+      try {
+        readSelection(selectedCalendars(widget.prefs, widget.scope));
+        restored = sources.isNotEmpty;
+      } catch (_) {}
+    }
+    if (restored ||
+        widget.day.month != oldWidget.day.month ||
         widget.day.year != oldWidget.day.year ||
         widget.revision != oldWidget.revision) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -284,6 +299,7 @@ class DeviceCalendarState extends State<DeviceCalendar>
     if (!mounted) return;
     readSelection(choice);
     publishDays();
+    remember();
     if (choice.isEmpty) {
       await watch(false);
       message('Se conservan las tareas y los eventos originales.');
@@ -453,6 +469,7 @@ class DeviceCalendarState extends State<DeviceCalendar>
     };
     if (!await prefs.setString(recordKey, jsonEncode(c.links)))
       throw StateError('storage');
+    remember();
   }
 
   Future<void> syncLinks(_Calendar c) async {
@@ -878,6 +895,16 @@ class DeviceCalendarState extends State<DeviceCalendar>
                   icon: const Icon(Icons.add_link),
                   label: const Text('Vincular una tarea'),
                 ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Felicitar en los cumpleaños'),
+                value: widget.prefs.getBool(birthdaysKey(widget.scope)) ?? true,
+                onChanged: (v) async {
+                  await widget.prefs.setBool(birthdaysKey(widget.scope), v);
+                  remember();
+                  if (mounted) setState(() {});
+                },
+              ),
               Wrap(
                 alignment: WrapAlignment.spaceBetween,
                 children: [

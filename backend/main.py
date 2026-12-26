@@ -38,6 +38,7 @@ def db():
             schema(c)
             avatars.schema(c)
             c.execute('CREATE TABLE IF NOT EXISTS profile_bios(uid TEXT PRIMARY KEY REFERENCES profiles(uid) ON DELETE CASCADE, bio TEXT NOT NULL)')
+            c.execute('CREATE TABLE IF NOT EXISTS user_settings(uid TEXT PRIMARY KEY REFERENCES profiles(uid) ON DELETE CASCADE, data TEXT NOT NULL)')
         yield c
 
 def bridged_code(old):
@@ -75,6 +76,7 @@ class ProfileChange(Name):
     bio: str | None = Field(default=None, max_length=160)
 
 class Visibility(BaseModel):visible:bool
+class Settings(BaseModel):settings:dict
 class Snapshot(BaseModel):
     only_empty:bool=False
     revision:int=Field(ge=0,strict=True)
@@ -106,6 +108,41 @@ def profile(uid=Depends(identity)):
                 row=c.execute(get,(uid,)).fetchone()
         about=c.execute('SELECT bio FROM profile_bios WHERE uid=?',(uid,)).fetchone()
         return {**dict(row), 'bio':about[0] if about else ''}
+def name_problem(c, name, uid):
+    if not re.fullmatch(r'[A-Za-z0-9_]{3,32}',name) or re.fullmatch(r'user_[0-9a-f]{12}',name,re.I):
+        return 'invalid'
+    if re.fullmatch(r'L0[0-9a-f]{10}',name,re.I):
+        return 'taken'
+    if c.execute('SELECT 1 FROM profiles WHERE (name=? COLLATE NOCASE OR code=? COLLATE NOCASE) AND uid<>? UNION ALL SELECT 1 FROM friend_aliases WHERE code=? AND uid<>?',(name,name,uid,name,uid)).fetchone():
+        return 'taken'
+    return None
+
+@app.get('/username/{name}')
+def username(name:str,uid=Depends(identity)):
+    with db() as c:
+        problem = name_problem(c, name, uid)
+    return {'valid': problem != 'invalid', 'available': problem is None}
+
+@app.get('/settings')
+def read_settings(uid=Depends(identity)):
+    with db() as c:
+        row = c.execute('SELECT data FROM user_settings WHERE uid=?',(uid,)).fetchone()
+    return {'settings': json.loads(row[0]) if row else {}}
+
+@app.put('/settings')
+def write_settings(v:Settings,uid=Depends(identity)):
+    """Preferencias de la app que deben sobrevivir a una reinstalación."""
+    try:
+        data = json.dumps(v.settings,ensure_ascii=False,allow_nan=False,separators=(',',':'))
+        size = len(data.encode('utf8'))
+    except (ValueError,RecursionError):
+        raise HTTPException(422,'Invalid settings')
+    if size > 100_000:
+        raise HTTPException(413,'Settings too large')
+    with db() as c:
+        c.execute('INSERT INTO user_settings(uid,data) VALUES(?,?) ON CONFLICT(uid) DO UPDATE SET data=excluded.data',(uid,data))
+    return {'ok':True}
+
 @app.put('/profile')
 def rename(v:ProfileChange, uid=Depends(identity)):
     bio = getattr(v, 'bio', None)
@@ -119,11 +156,10 @@ def rename(v:ProfileChange, uid=Depends(identity)):
         if not current:
             raise HTTPException(404,'Profile unavailable')
         if current[0] != v.name:
-            if not re.fullmatch(r'[A-Za-z0-9_]{3,32}',v.name) or re.fullmatch(r'user_[0-9a-f]{12}',v.name,re.I):
+            problem = name_problem(c, v.name, uid)
+            if problem == 'invalid':
                 raise HTTPException(422,'Invalid username')
-            if re.fullmatch(r'L0[0-9a-f]{10}',v.name,re.I):
-                raise HTTPException(409,'Name taken')
-            if c.execute('SELECT 1 FROM profiles WHERE code=? COLLATE NOCASE AND uid<>? UNION ALL SELECT 1 FROM friend_aliases WHERE code=? AND uid<>?',(v.name,uid,v.name,uid)).fetchone():
+            if problem == 'taken':
                 raise HTTPException(409,'Name taken')
             try:
                 c.execute('UPDATE profiles SET name=? WHERE uid=?',(v.name,uid))

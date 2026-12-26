@@ -1,13 +1,19 @@
+import 'dart:async';
+
+import 'onboarding.dart';
 import 'session.dart';
 import 'device_access.dart';
 import 'api.dart';
+
 import 'package:flutter_svg/flutter_svg.dart';
-import 'avatar.dart';
+
 export 'ranking.dart' show SocialPage;
+
 import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+
 import 'google_access.dart';
 import 'phone.dart' show androidPhone;
 import 'spark.dart';
@@ -198,17 +204,79 @@ class _WelcomeProfileState extends State<WelcomeProfile> {
   late final TextEditingController display;
   bool busy = false;
   String? error;
+  // 0: nombre y usuario · 1: foto · 2: calendario.
+  int step = 0;
+  Timer? typing;
+  bool? available;
+  int asked = 0;
+  bool edited = false;
+
   @override
   void initState() {
     super.initState();
     display = TextEditingController(text: widget.user.displayName ?? '');
+    if (widget.user.providers.contains('google.com')) {
+      username.text = suggestUsername(
+        widget.user.displayName,
+        widget.user.email,
+      );
+      _findFree(username.text);
+    }
   }
 
   @override
   void dispose() {
+    typing?.cancel();
     username.dispose();
     display.dispose();
     super.dispose();
+  }
+
+  /// `null` si no se pudo preguntar: se comprobará al guardar.
+  Future<bool?> _isFree(String name) async {
+    try {
+      final answer = await api(
+        '/username/${Uri.encodeComponent(name)}',
+        expectedUser: widget.user.uid,
+      );
+      return answer['available'] as bool?;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Si el sugerido está ocupado, prueba con un número detrás.
+  Future<void> _findFree(String base) async {
+    final turn = ++asked;
+    for (var i = 1; i <= 6; i++) {
+      final name = i == 1 ? base : '$base$i';
+      final free = await _isFree(name);
+      if (!mounted || turn != asked || edited || free == null) return;
+      if (free) {
+        setState(() {
+          username.text = name;
+          available = true;
+        });
+        return;
+      }
+    }
+    setState(() => available = false);
+  }
+
+  void _typed(String value) {
+    edited = true;
+    typing?.cancel();
+    final turn = ++asked;
+    final name = value.trim().replaceFirst(RegExp(r'^@'), '');
+    setState(() {
+      available = null;
+      error = null;
+    });
+    if (usernameError(name) != null) return;
+    typing = Timer(const Duration(milliseconds: 500), () async {
+      final free = await _isFree(name);
+      if (mounted && turn == asked) setState(() => available = free);
+    });
   }
 
   Future<void> save() async {
@@ -235,7 +303,9 @@ class _WelcomeProfileState extends State<WelcomeProfile> {
         body: {'name': name},
         expectedUser: widget.user.uid,
       );
-      if (mounted) widget.onDone();
+      typing?.cancel();
+      asked++;
+      if (mounted) setState(() => step = 1);
     } catch (e) {
       debugPrint('LifeQuest onboarding failed at $stage: ${apiDiagnostic(e)}');
       if (mounted) setState(() => error = apiErrorMessage(e));
@@ -243,6 +313,66 @@ class _WelcomeProfileState extends State<WelcomeProfile> {
       if (mounted) setState(() => busy = false);
     }
   }
+
+  Widget _names(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text(
+        'Vamos a configurar',
+        textAlign: TextAlign.center,
+        style: Theme.of(context).textTheme.headlineSmall,
+      ),
+      const SizedBox(height: 12),
+      const Text(
+        'Elige cómo te encontrarán tus amigos.',
+        textAlign: TextAlign.center,
+      ),
+      const SizedBox(height: 24),
+      TextField(
+        controller: display,
+        enabled: !busy,
+        maxLength: 64,
+        textCapitalization: TextCapitalization.words,
+        decoration: const InputDecoration(labelText: 'Tu nombre'),
+      ),
+      const SizedBox(height: 16),
+      TextField(
+        controller: username,
+        enabled: !busy,
+        maxLength: 32,
+        autocorrect: false,
+        onChanged: _typed,
+        decoration: InputDecoration(
+          labelText: 'Nombre de usuario único',
+          prefixText: '@',
+          helperText: available == true
+              ? 'Disponible'
+              : 'Será visible en la clasificación.',
+          errorText: available == false
+              ? 'Ese nombre de usuario ya está ocupado.'
+              : null,
+        ),
+      ),
+      const SizedBox(height: 16),
+      if (error != null) ...[
+        Text(
+          error!,
+          style: TextStyle(color: Theme.of(context).colorScheme.error),
+        ),
+        const SizedBox(height: 12),
+      ],
+      FilledButton(
+        onPressed: busy || available == false ? null : save,
+        child: const Text('Continuar'),
+      ),
+      const SizedBox(height: 12),
+      TextButton(
+        onPressed: busy ? null : () => LifeSession.signOut(),
+        child: const Text('Cerrar sesión'),
+      ),
+      if (busy) const LinearProgressIndicator(),
+    ],
+  );
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -264,64 +394,22 @@ class _WelcomeProfileState extends State<WelcomeProfile> {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  'LifeQuest',
+                  'Paso ${step + 1} de ${androidPhone ? 3 : 2}',
                   textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.headlineMedium,
-                ),
-                const SizedBox(height: 32),
-                Text(
-                  'Comienza tu aventura',
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.headlineSmall,
-                ),
-                const SizedBox(height: 12),
-                const Text(
-                  'Elige cómo te encontrarán tus amigos.',
-                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.labelLarge,
                 ),
                 const SizedBox(height: 24),
-                const ProfilePhoto(editable: true),
-                const SizedBox(height: 24),
-                TextField(
-                  controller: display,
-                  enabled: !busy,
-                  maxLength: 64,
-                  decoration: const InputDecoration(
-                    labelText: 'Nombre de tu cuenta (opcional)',
-                  ),
-                ),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: username,
-                  enabled: !busy,
-                  maxLength: 32,
-                  autocorrect: false,
-                  decoration: const InputDecoration(
-                    labelText: 'Nombre de usuario único',
-                    prefixText: '@',
-                    helperText: 'Será visible en la clasificación.',
-                  ),
-                ),
-                const SizedBox(height: 16),
-                if (error != null) ...[
-                  Text(
-                    error!,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                ],
-                FilledButton(
-                  onPressed: busy ? null : save,
-                  child: const Text('Comenzar mi aventura'),
-                ),
-                const SizedBox(height: 12),
-                TextButton(
-                  onPressed: busy ? null : () => LifeSession.signOut(),
-                  child: const Text('Cerrar sesión'),
-                ),
-                if (busy) const LinearProgressIndicator(),
+                if (step == 0)
+                  _names(context)
+                else if (step == 1)
+                  PhotoStep(
+                    user: widget.user,
+                    onNext: () => androidPhone
+                        ? setState(() => step = 2)
+                        : widget.onDone(),
+                  )
+                else
+                  CalendarStep(uid: widget.user.uid, onDone: widget.onDone),
               ],
             ),
           ),

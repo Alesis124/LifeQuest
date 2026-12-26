@@ -90,6 +90,8 @@ const _guides = [
       'Si falta un evento, verifica que lo ves en Google Calendar en el móvil, elige su fecha en LifeQuest y pulsa Actualizar. Si el calendario es de solo lectura podrás ver sus citas, pero no añadir otras.',
       'Para compartir una tarea existente, pulsa Vincular una tarea, elige el destino y permite la escritura. Para crear una cita independiente usa Nuevo evento.',
       'Los cambios llegan a Google mediante la sincronización de Android. Si estás sin conexión, compruébalos en Google Calendar cuando vuelvas a tener red.',
+      'Con una cuenta, LifeQuest guarda en tu servidor qué calendarios elegiste y los recupera si reinstalas la app.',
+      'Con Felicitar en los cumpleaños activado, los de los próximos siete días aparecen como tareas opcionales. Se reconocen los eventos de todo el día como «Cumpleaños de Ana» o «Cumple Marcos», y todos los de un calendario de cumpleaños. Si borras una, no vuelve.',
     ],
   ),
   _Guide(
@@ -247,7 +249,7 @@ const _guides = [
       'Para pasar de la edición anterior a una cuenta nueva, pulsa Copiar datos en el perfil local. Entra en la cuenta vacía, abre Tus datos, elige Importar copia local y revisa el resumen antes de confirmar. La copia local se conserva. Para una copia de seguridad, pulsa Copiar datos y pega el contenido completo del portapapeles en un archivo privado. Compartir progreso es un resumen y no sirve para restaurar.',
       'La copia incluye tareas, progreso, texto, listas y dibujos. Guarda aparte los originales de fotos y audios. La foto de perfil, los amigos locales y los eventos locales tampoco se trasladan con esta copia.',
       'Antes de restaurar, guarda una copia de lo que ya tienes. Copia el texto del archivo, pulsa Restaurar desde el portapapeles y comprueba las cantidades antes de confirmar la sustitución.',
-      'Para recuperar las citas de Google en otro móvil, sincroniza la misma cuenta en Android y vuelve a conectar sus calendarios.',
+      'Para recuperar las citas de Google en otro móvil, sincroniza la misma cuenta en Android. LifeQuest vuelve a elegir tus calendarios al entrar; si falta alguno, conéctalo desde Agenda.',
     ],
   ),
   _Guide(

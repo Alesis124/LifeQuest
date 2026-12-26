@@ -1,83 +1,90 @@
-# LifeQuest 1.1
+# LifeQuest
 
-## Novedades de la 1.3.0
+Tus tareas y hábitos, convertidos en un juego. Cada cosa que completas da experiencia, mantiene tu racha y te hace subir de nivel. App para Android hecha con Flutter.
 
-- **Escáner de QR en directo:** apunta la cámara y se lee solo.
-- **Marcar desde el widget:** en «Tareas pendientes» y «Resumen del día», toca una tarea para completarla sin abrir la app. Tócala otra vez para desmarcarla.
-- **Botón «Hecho»** en los avisos de una tarea.
-- Avisos con textos que van cambiando y tu racha, y uno para volver si pasan tres días.
+**[Descargar la última versión](https://github.com/Alesis124/LifeQuest/releases/latest)** · [Novedades de cada versión](CHANGELOG.md)
 
-## Novedades de la 1.2.0
+| Hoy | Agenda | Notas | Perfil |
+| --- | --- | --- | --- |
+| ![Pantalla Hoy](assets/help/hoy.png) | ![Agenda](assets/help/agenda.png) | ![Notas](assets/help/notas.png) | ![Perfil](assets/help/perfil.png) |
 
-- **Escáner en directo:** apunta la cámara al QR de tu amigo y se lee solo. La primera vez el teléfono puede tardar un momento en descargar el escáner.
-- Pruebas y publicación automáticas en GitHub.
+Las capturas de esta página son vistas de la app con datos de ejemplo.
 
-## Novedades de la 1.1.2
+## Qué puedes hacer
 
-- Arreglada la lectura de códigos QR, con la cámara y desde una imagen.
+### Tareas y hábitos
 
-## Novedades de la 1.1.1
+Tareas sueltas o que se repiten (por días de la semana, del mes o cada cierto número de días), con hora, fecha límite, subtareas y registro de medicación.
 
-- El lector de QR lee mejor las fotos de otra pantalla.
-- Al abrir por primera vez pide los permisos y activa recordatorios y widgets.
-- Busca actualizaciones también al volver a la app.
+| Nueva tarea | Repetición |
+| --- | --- |
+| <img src="assets/help/tarea.png" alt="Nueva tarea" width="240"> | <img src="assets/help/habito.png" alt="Opciones de repetición" width="240"> |
 
-## Novedades de la 1.1.0
+### Progreso y amigos
 
-- **Actualizaciones:** la app avisa al abrirla cuando hay una versión nueva.
-- **Notas:** casilla al principio de cada fila, tocar el texto ya no la marca, filas reordenables y Enter en mitad de una lista sin cerrar el teclado.
-- **Amigos:** enlace y QR que abren LifeQuest o, si no está instalada, ofrecen descargarla.
-- **Perfil y pase:** días restantes, nivel general en el perfil y hasta 3 pases anteriores ordenables.
-- **Logros:** hasta 5 a la vista en el perfil, con siluetas y logros secretos.
-- **Widgets:** muestran más información al ampliarlos.
-- **Sonidos** al completar tareas y conseguir logros.
-- **Exportar** notas y tareas a JSON o CSV.
-- **Asistente:** historial de conversaciones y selección de varios borradores a la vez.
-- **Otras apps:** comparte notas con Google Keep y recibe texto desde otras aplicaciones.
+- Experiencia, nivel total y racha de días.
+- Un pase por temporada con rangos que reclamar, y logros (algunos secretos).
+- Amigos por usuario, código o QR, y clasificación del día, la semana, el mes o la temporada.
+- Imagen de tu progreso para compartir.
 
-El asistente local opcional y sus descargas están disponibles en Android ARM64, incluido el Pixel 9. El identificador de instalación es `es.alesis.lifequest`.
+<img src="assets/help/compartir.png" alt="Compartir progreso" width="240">
 
-| IA opcional | Notas | Lista de la compra |
-| --- | --- | --- |
-| ![Instalación](docs/capturas/install.png) | ![Vista de notas](docs/capturas/notas.png) | ![Editor](docs/capturas/lista.png) |
+### Agenda y Google Calendar
 
-Estas capturas corresponden a vistas de prueba de Flutter con datos de ejemplo. Consulta [las verificaciones de la versión](docs/PRUEBAS-09.md) para ver qué queda por comprobar en un teléfono físico.
+- Tus eventos de Google junto a tus tareas, de una o varias cuentas.
+- Vincula una tarea con un evento para que título y horario cambien juntos.
+- Tarea «Felicitar a…» en los cumpleaños de tus calendarios.
 
-## Empezar en el móvil
+### Notas
 
-1. Instala LifeQuest con la misma firma que la versión anterior para conservar los datos. Puedes entrar con tu cuenta o elegir trabajar en el dispositivo.
-2. Abre el icono de destellos para instalar la IA cuando quieras. Si ya tenías el modelo, pulsa **⋮ → Gestionar modelo → Buscar actualizaciones → Actualizar IA** para añadir el lenguaje.
-3. Puedes probar el asistente sin conexión una vez instalado. El mensaje admite hasta 16.000 caracteres. Revisa cada propuesta antes de crear una tarea.
+Texto, listas, audio, dibujo e imágenes, con búsqueda y notas fijadas. Puedes compartirlas con Google Keep y exportar notas y tareas a JSON o CSV.
 
-## Inicio
+### Widgets y avisos
 
-La aplicación lee los datos locales y restaura la sesión en paralelo. En Android, una cuenta reconocida con datos locales y perfil completo permite mostrar la vista guardada mientras se actualiza el perfil en segundo plano. La primera entrada de una cuenta sin datos aún requiere validación. El asistente local se consulta al abrirlo.
+Widgets de racha, tareas pendientes, notas, pase y resumen del día. Las tareas se pueden completar desde el widget o desde el aviso, sin abrir la app.
 
-## Notas
+| Widgets | Avisos |
+| --- | --- |
+| <img src="assets/help/widgets.png" alt="Widgets" width="240"> | <img src="assets/help/avisos.png" alt="Ajustes de avisos" width="240"> |
 
-Elige **Texto**, **Lista**, **Audio**, **Dibujo** o **Imagen**. El título es opcional. En el editor puedes combinar texto, una lista, una grabación, una imagen y un dibujo. Guarda la nota con **Guardar**. La chincheta coloca una nota al principio.
+### Asistente local opcional
 
-- Toca la casilla de una compra para ocultarla. Abre la nota y pulsa el contador de marcados para desplegar esas filas y poder desmarcarlas.
-- La búsqueda incluye el título, el texto y todas las filas, incluso las ocultas. Admite diferencias de mayúsculas y tildes. Las fotos y el audio se pueden buscar por el texto que añadas.
-- La grabación pide acceso al micrófono al usarlo. Se detiene al salir de la app o tras una hora. El selector de imágenes permite usar cámara o galería. El dibujo permite elegir color, deshacer y rehacer.
-- Las imágenes y los audios se guardan en los archivos privados de la app. La copia del portapapeles conserva los textos, listas y trazos. Los archivos multimedia se pierden al desinstalar y requieren conservar esta instalación. El portapapeles tampoco traslada conversaciones ni vínculos de calendario.
+Escribe tus planes con tus palabras y el asistente propone tareas que tú revisas antes de crearlas. Se descarga aparte, funciona sin conexión y está disponible en Android ARM64.
+
+### A tu gusto
+
+Temas claro y oscuro, colores, efecto cristal, texto grande, alto contraste, menos movimiento y uso con lector de pantalla.
+
+<img src="assets/help/interfaz.png" alt="Personalización" width="240">
+
+## Primeros pasos
+
+1. Instala el APK de la [última versión](https://github.com/Alesis124/LifeQuest/releases/latest). La app avisa cuando hay una nueva.
+2. Entra con Google o correo, o usa LifeQuest solo en el dispositivo. En una cuenta nueva, un asistente te ayuda a elegir usuario, foto y calendario.
+3. Crea tu primera tarea. En **Perfil › Ajustes**, el botón de ayuda abre una guía de cada función.
 
 ## Google Calendar
 
-En **Agenda** baja hasta **Google Calendar → Conectar calendario**. Elige un calendario de Google visible y con la sincronización activada en Android. Si la lista está vacía, revisa la cuenta en los ajustes de Android. Se solicita lectura al conectar y escritura al vincular la primera tarea.
+En **Agenda** pulsa **Conectar calendario** y elige calendarios visibles y sincronizados en Android. Se pide permiso de lectura al conectar y de escritura al vincular la primera tarea.
 
-- **Copiar como tarea** crea una copia independiente del evento. En una serie se copia esa aparición. En eventos de varios días se toma el día de inicio.
-- **Vincular una tarea** publica la tarea que elijas como evento y mantiene enlazados título, fecha y horario. Las tareas sin hora se exportan como eventos de todo el día. Si solo indicas un inicio se reservan 30 minutos. Se excluyen medicación, repeticiones y aplazamientos. Los puntos, subtareas y notas se quedan en LifeQuest.
-- LifeQuest comprueba los vínculos al abrir Agenda, cambiar de fecha, editar en esa vista, regresar a ella o pulsar **Actualizar**. La cuenta de Google configurada en Android se encarga del intercambio con la nube. El teléfono puede tardar en reflejar un cambio de otro dispositivo.
-- Si hay cambios simultáneos se conservan las dos versiones y se muestra un aviso. Si desaparece una de las copias, la otra se conserva. **Desvincular** mantiene ambos registros por separado. **Desconectar** pausa la sincronización del calendario elegido.
+- **Copiar como tarea** crea una copia independiente del evento.
+- **Vincular una tarea** la publica como evento y mantiene enlazados título, fecha y horario. Se excluyen medicación, repeticiones y aplazamientos.
+- Si hay cambios en los dos sitios se conservan las dos versiones y se muestra un aviso.
 
-## Distribuir la IA desde GitHub
+## Tus datos
 
-[LifeQuest-IA](https://github.com/Alesis124/LifeQuest-IA) publica los datos. Consulta la [guía de actualización](docs/IA-Android.md) y [Mis expresiones](docs/IA-Expresiones.md). Los cambios de lenguaje compatibles y las revisiones de los pesos pueden instalarse por separado desde el teléfono. Esta aplicación contiene el motor, la interfaz y el instalador.
+Sin cuenta, todo se queda en el dispositivo. Con cuenta, tu progreso se sincroniza con el servidor de LifeQuest, que también guarda qué calendarios elegiste. Las fotos y audios de las notas se guardan en los archivos privados de la app y se pierden al desinstalarla. En **Perfil › Ajustes › Tus datos** puedes hacer una copia.
 
-## Abrir en Android Studio
+## Desarrollo
 
-Abre la carpeta **LifeQuest**, donde están `pubspec.yaml`, `lib` y `android`. El modelo se puede instalar después en el teléfono. Esta edición ha usado Flutter 3.50.2, Java 21, Python 3.13, Android SDK 34 a 36, NDK 28.2.13676358 y CMake 3.22.1. La primera compilación descarga dependencias.
+| Carpeta | Contenido |
+| --- | --- |
+| `lib`, `android` | La app |
+| `backend` | Servidor en FastAPI, que se levanta con `docker-compose.yml` |
+| `test` | Pruebas de la app |
+| `docs` | Documentación y notas de pruebas |
+
+Hace falta Flutter 3.50.2, Java 21 y Python 3.13. La primera compilación descarga dependencias.
 
 ~~~powershell
 flutter pub get
@@ -86,21 +93,12 @@ flutter test
 flutter build apk --release --target-platform android-arm64
 ~~~
 
-El APK queda en `build\app\outputs\flutter-apk\app-release.apk`. Esta edición usa firma de prueba. Si recompilas en otro ordenador, su firma puede ser distinta. Conserva tus datos y utiliza tu propia firma estable para distribuir actualizaciones.
+El APK queda en `build\app\outputs\flutter-apk\app-release.apk`. Si compilas en tu ordenador, la firma será distinta de la de las versiones publicadas.
 
-## Verificaciones opcionales
+Los datos del asistente se publican en [LifeQuest-IA](https://github.com/Alesis124/LifeQuest-IA). Consulta la [guía de actualización](docs/IA-Android.md) y [Mis expresiones](docs/IA-Expresiones.md).
 
-Con Java y Python 3.13 disponibles, y el ZIP original en Descargas, las pruebas adicionales se ejecutan así.
+### Publicar una versión
 
-~~~powershell
-$zip = "$env:USERPROFILE\Downloads\LifeQuest-IA40-datos.zip"
-py -3.13 .\scripts\test_install.py $zip
-py -3.13 -m venv .venv
-& .\.venv\Scripts\python.exe -m pip install numpy==2.2.6 onnxruntime==1.23.2
-& .\.venv\Scripts\python.exe .\scripts\test_apk.py .\build\app\outputs\flutter-apk\app-release.apk $zip
-~~~
-
-La primera prueba ejecuta la clase Java del instalador. La segunda verifica la separación y ejecuta los módulos Python empaquetados con el ZIP de IA en el ordenador. Para preparar datos nuevos usa las herramientas de LifeQuest-IA.
-
-Las novedades se centran en Android. Las carpetas de escritorio, el servidor y la web precompilada se conservan como material de versiones anteriores. El historial está en `docs` y las pruebas anteriores del motor están en `pruebas40`.
-
+1. Sube la versión en `pubspec.yaml`.
+2. Añade el apartado `## Novedades de la X` en `CHANGELOG.md`.
+3. Haz push a `master`. Si pasan las pruebas, GitHub compila el APK y publica la versión.

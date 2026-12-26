@@ -154,7 +154,11 @@ jobs:
             echo "La $tag ya está publicada. Sube la versión en pubspec.yaml para publicar otra."
             exit 0
           fi
-          awk -v t="## Novedades de la $version" '{sub(/\r$/,"")} $0==t{f=1;next} f&&/^## /{exit} f' README.md > notas.md
+          awk -v t="## Novedades de la $version" '{sub(/\r$/,"")} $0==t{f=1;next} f&&/^## /{exit} f' CHANGELOG.md > notas.md
+          if ! grep -q '[^[:space:]]' notas.md; then
+            echo "Falta «## Novedades de la $version» en CHANGELOG.md."
+            exit 1
+          fi
           gh release create "$tag" "LifeQuest-$version-arm64.apk" \
             --title "LifeQuest $version" --notes-file notas.md --latest --target "$GITHUB_SHA"
 

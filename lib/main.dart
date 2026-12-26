@@ -24,6 +24,8 @@ import 'progress_share.dart';
 import 'tools_pages.dart';
 import 'firebase_options.dart';
 import 'account.dart';
+import 'birthdays.dart';
+import 'calendar_memory.dart';
 import 'model.dart';
 import 'editor.dart';
 import 'extras.dart';
@@ -497,6 +499,13 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         welcoming = false;
       }
       if (!mounted || loggingOut) return;
+      if (!local && await restoreCalendars(widget.prefs, space)) {
+        if (!mounted || loggingOut) return;
+        setState(() => edits++);
+        unawaited(sync());
+      }
+      if (local) unawaited(addBirthdays());
+      if (!mounted || loggingOut) return;
       if (!loadingAccount) refreshReminders();
     }
     await openIncoming();
@@ -514,6 +523,57 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     setState(() {});
     notices = notices.then((_) => applyPending());
     if (!local) sync();
+    // Con cuenta se miran después de sincronizar, sobre los datos al día.
+    if (local) unawaited(addBirthdays());
+  }
+
+  String? _birthdayStamp;
+  DateTime? _birthdayScan;
+
+  /// Crea «Felicitar a…» para los cumpleaños de tus calendarios.
+  Future<void> addBirthdays() async {
+    if (!androidPhone || !mounted || damaged || loggingOut || loadingAccount) {
+      return;
+    }
+    final today = now;
+    final stamp =
+        '${dayKey(today)}|${widget.prefs.getBool(birthdaysKey(space))}|'
+        '${widget.prefs.getString(selectionKey(space))}';
+    if (stamp == _birthdayStamp &&
+        _birthdayScan != null &&
+        today.difference(_birthdayScan!).inMinutes < 15) {
+      return;
+    }
+    _birthdayStamp = stamp;
+    _birthdayScan = today;
+    final found = await upcomingBirthdays(widget.prefs, space, today);
+    if (found.isEmpty || !mounted || loggingOut || (!local && dirty)) return;
+    final seenKey = 'lq-bdays-$space';
+    final seen = widget.prefs.getStringList(seenKey) ?? [];
+    // Lo que ya creaste o borraste no vuelve.
+    final fresh = [
+      for (final q in found)
+        if (!seen.contains(q.id) &&
+            !g.quests.any(
+              (x) =>
+                  x.id == q.id ||
+                  x.start == q.start &&
+                      x.title.toLowerCase() == q.title.toLowerCase(),
+            ))
+          q,
+    ];
+    final next = {...seen, for (final q in found) q.id}.toList();
+    await widget.prefs.setStringList(
+      seenKey,
+      next.length > 200 ? next.sublist(next.length - 200) : next,
+    );
+    if (fresh.isEmpty || !mounted || loggingOut) return;
+    change(() => g.quests.addAll(fresh));
+    message(
+      fresh.length == 1
+          ? '🎂 ${fresh.first.title}: añadido a tus tareas.'
+          : '🎂 ${fresh.length} cumpleaños añadidos a tus tareas.',
+    );
   }
 
   /// Aplica lo marcado como hecho desde los widgets y los avisos.
@@ -690,7 +750,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       } else if (first) {
         await persist();
       }
-      if (mounted && !dirty) syncStatus = 'Sincronizado';
+      if (mounted && !dirty) {
+        syncStatus = 'Sincronizado';
+        unawaited(addBirthdays());
+      }
     } catch (e) {
       syncStatus = e is StateError && e.message == 'older-state'
           ? 'El servidor tiene una versión anterior. Se conserva tu copia.'
@@ -1723,10 +1786,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     }
   }
 
-  Widget showcaseEditor() => ShowcasePage(
-    read: () => g,
-    change: (edit) => change(() => edit(g)),
-  );
+  Widget showcaseEditor() =>
+      ShowcasePage(read: () => g, change: (edit) => change(() => edit(g)));
 
   int profileVersion = 0;
   Color get frameColor => profileRing(context, g);
@@ -1759,9 +1820,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
             ),
           ),
           onEdit: () async {
-            await Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => showcaseEditor()),
-            );
+            await Navigator.of(
+              context,
+            ).push(MaterialPageRoute(builder: (_) => showcaseEditor()));
           },
         ),
         const SizedBox(height: 10),
@@ -1971,9 +2032,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   }
 
   Widget exportButton(BuildContext ctx) => TextButton.icon(
-    onPressed: () => Navigator.of(ctx).push(
-      MaterialPageRoute<void>(builder: (_) => ExportPage(read: () => g)),
-    ),
+    onPressed: () => Navigator.of(
+      ctx,
+    ).push(MaterialPageRoute<void>(builder: (_) => ExportPage(read: () => g))),
     icon: const Icon(Icons.table_view_outlined),
     label: const Text('Exportar a Excel o JSON'),
   );
@@ -2319,7 +2380,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                 'Actividad y privacidad',
                 Icons.storage_rounded,
                 'Tus datos',
-                local ? 'Copiar, restaurar y exportar' : 'Sincronizar y exportar',
+                local
+                    ? 'Copiar, restaurar y exportar'
+                    : 'Sincronizar y exportar',
                 'seguridad copia exportar importar respaldo excel csv json',
                 () => push(dataPage()),
               ),
