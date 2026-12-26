@@ -147,7 +147,7 @@ const _guides = [
       'Con sesión iniciada, pulsa Mi código en Perfil o Ranking. Puedes copiar las 12 letras y números o compartir el QR. En Añadir amigo, escribe el @usuario o pega el código con o sin espacios. También puedes leer un QR y revisar el código antes de enviar la solicitud. Se admiten los códigos anteriores de 10 caracteres.',
       'Acepta o rechaza solicitudes en Perfil. En Ranking compara los XP de hoy, la semana, el mes o la temporada. A igualdad de XP se comparte puesto. En Compartir mis estadísticas con amigos decides quién ve tu progreso.',
       'En modo local, abre Mi tarjeta. Tu código tiene 12 letras y números. El QR de tu perfil local incluye tu usuario, niveles, temporada, fecha e identificador de amistad del dispositivo.',
-      'Si estáis juntos, pulsa Añadir amigo y usa Fotografiar QR. Si está lejos, pídele que pulse Compartir QR y abre la imagen con Leer QR de una imagen. Comprueba el usuario antes de confirmar.',
+      'Si estáis juntos, pulsa Añadir amigo y usa Escanear QR. Si está lejos, pídele que pulse Compartir QR y abre la imagen con Leer QR de una imagen. Comprueba el usuario antes de confirmar.',
       'Para usar el código local sin cámara, conectaos a la misma Wi-Fi de confianza. Tu amigo debe activar Visible por Wi-Fi y dejar la tarjeta abierta. Tienes dos minutos para introducir el código y pulsar Revisar tarjeta.',
       'Si la red aísla los móviles o impide encontrarlos, usa el QR. El código local se asocia a la instalación y cambia si la eliminas.',
       'Cada tarjeta muestra el progreso al compartirla. Para actualizar los niveles, importa una tarjeta más reciente del mismo dispositivo. Para que ambos os veáis, intercambiad las dos tarjetas.',

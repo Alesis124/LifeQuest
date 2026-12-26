@@ -33,6 +33,9 @@ android {
     // Distribute ARM64 libraries compressed. Android unpacks them at install time.
     packaging { jniLibs { useLegacyPackaging = true } }
 
+    // GitHub Actions firma con la misma clave que el PC (guardada como secreto).
+    System.getenv("LIFEQUEST_KEYSTORE")?.let { signingConfigs.getByName("debug").storeFile = file(it) }
+
     buildTypes {
         release {
             isMinifyEnabled = false
@@ -63,6 +66,7 @@ chaquopy {
 
 dependencies {
     implementation("com.google.zxing:core:3.5.3")
+    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.23.2")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 }

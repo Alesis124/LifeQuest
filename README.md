@@ -1,5 +1,10 @@
 # LifeQuest 1.1
 
+## Novedades de la 1.2.0
+
+- **Escáner en directo:** apunta la cámara al QR de tu amigo y se lee solo. La primera vez el teléfono puede tardar un momento en descargar el escáner.
+- Pruebas y publicación automáticas en GitHub.
+
 ## Novedades de la 1.1.2
 
 - Arreglada la lectura de códigos QR, con la cámara y desde una imagen.

@@ -1,0 +1,181 @@
+name: LifeQuest
+
+# En cada subida: pruebas del servidor, pruebas de la app y APK.
+# Con una etiqueta v1.2.3: además publica la versión en Releases.
+# Los registros quedan en la rama ci-resultados.
+
+on:
+  push:
+    branches: [master]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER_VERSION: '3.50.2'
+  TZ: Europe/Madrid
+  # Huella SHA-256 de la clave con la que están firmadas las versiones 1.1.x.
+  FIRMA: 18fcb9f0202f803937240ab6e8e935308ea549f25e82fcc5a7e15349d38c83a3
+
+jobs:
+  servidor:
+    name: Pruebas del servidor
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Probar
+        shell: bash
+        run: |
+          cd backend
+          pip install -r requirements.txt pytest httpx
+          python -m pytest -q 2>&1 | tee ../servidor.log
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: log-servidor
+          path: servidor.log
+
+  app:
+    name: Pruebas de la app
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: Analizar
+        shell: bash
+        run: |
+          flutter pub get 2>&1 | tee analisis.log
+          flutter analyze --no-fatal-infos --no-fatal-warnings 2>&1 | tee -a analisis.log
+      - name: Probar
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: flutter test -r expanded 2>&1 | tee pruebas.log
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: log-app
+          path: |
+            analisis.log
+            pruebas.log
+
+  apk:
+    name: Compilar APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: Clave de firma
+        shell: bash
+        env:
+          CLAVE: ${{ secrets.LIFEQUEST_KEYSTORE }}
+        run: |
+          if [ -n "$CLAVE" ]; then
+            printf '%s' "$CLAVE" | base64 -di > "$RUNNER_TEMP/firma.keystore"
+            echo "LIFEQUEST_KEYSTORE=$RUNNER_TEMP/firma.keystore" >> "$GITHUB_ENV"
+          elif [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            echo "Falta el secreto LIFEQUEST_KEYSTORE."
+            exit 1
+          fi
+      - name: Compilar
+        shell: bash
+        run: flutter build apk --release --target-platform android-arm64 2>&1 | tee compilacion.log
+      - name: Comprobar la firma
+        shell: bash
+        run: |
+          apksigner="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner"
+          "$apksigner" verify --print-certs build/app/outputs/flutter-apk/app-release.apk | tee firma.txt
+          if [ -n "$LIFEQUEST_KEYSTORE" ] && ! grep -qi "$FIRMA" firma.txt; then
+            echo "La firma no es la de las versiones anteriores." | tee -a compilacion.log
+            exit 1
+          fi
+      - name: Nombrar APK
+        shell: bash
+        run: |
+          version="$(sed -n 's/^version: *\([^+]*\)+.*/\1/p' pubspec.yaml)"
+          cp build/app/outputs/flutter-apk/app-release.apk "LifeQuest-$version-arm64.apk"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: apk
+          path: LifeQuest-*-arm64.apk
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: log-apk
+          path: compilacion.log
+
+  publicar:
+    name: Publicar versión
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [servidor, app, apk]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v7
+        with:
+          name: apk
+      - name: Crear release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          if [ ! -f "LifeQuest-$version-arm64.apk" ]; then
+            echo "La etiqueta $GITHUB_REF_NAME no coincide con la versión de pubspec.yaml."
+            exit 1
+          fi
+          awk -v t="## Novedades de la $version" '{sub(/\r$/,"")} $0==t{f=1;next} f&&/^## /{exit} f' README.md > notas.md
+          gh release create "$GITHUB_REF_NAME" "LifeQuest-$version-arm64.apk" \
+            --title "LifeQuest $version" --notes-file notas.md --latest --verify-tag
+
+  informe:
+    name: Guardar resultados
+    if: always() && github.event_name == 'push'
+    needs: [servidor, app, apk]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        continue-on-error: true
+        with:
+          pattern: log-*
+          merge-multiple: true
+          path: informe
+      - name: Subir a ci-resultados
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SERVIDOR: ${{ needs.servidor.result }}
+          APP: ${{ needs.app.result }}
+          APK: ${{ needs.apk.result }}
+        run: |
+          mkdir -p informe
+          cd informe
+          printf '%s %s\nservidor=%s app=%s apk=%s\n' "$GITHUB_SHA" "$GITHUB_REF_NAME" "$SERVIDOR" "$APP" "$APK" > resumen.txt
+          git init -q -b ci-resultados
+          git add .
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Resultados de $GITHUB_SHA"
+          git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" ci-resultados

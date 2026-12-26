@@ -11,6 +11,9 @@ import android.os.Looper
 import android.content.pm.PackageManager
 import com.chaquo.python.Python
 import com.chaquo.python.android.AndroidPlatform
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -222,6 +225,18 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    /** Escáner en directo de Google Play. Devuelve "" si se cierra sin leer nada. */
+    private fun scanQr(result:MethodChannel.Result){
+        val options = GmsBarcodeScannerOptions.Builder()
+            .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
+            .enableAutoZoom()
+            .build()
+        GmsBarcodeScanning.getClient(this, options).startScan()
+            .addOnSuccessListener { code -> result.success(code.rawValue ?: "") }
+            .addOnCanceledListener { result.success("") }
+            .addOnFailureListener { e -> result.error("scanner", e.message, null) }
+    }
+
     @Suppress("DEPRECATION")
     private fun handle(call:MethodCall,result:MethodChannel.Result){
         try {
@@ -255,6 +270,7 @@ class MainActivity : FlutterActivity() {
                 }
                 "takeIncoming" -> result.success(takeIncoming())
                 "welcome" -> welcome(result)
+                "scanQr" -> scanQr(result)
                 "allowInstalls" -> {
                     if (android.os.Build.VERSION.SDK_INT >= 26) startActivity(Intent(
                         Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))

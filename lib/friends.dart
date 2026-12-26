@@ -663,6 +663,29 @@ class _AddFriendState extends State<_AddFriend> {
     }
   }
 
+  /// Escáner en directo; si el teléfono no lo tiene, se hace una foto.
+  Future<void> scanQr() async {
+    if (reading) return;
+    setState(() {
+      reading = true;
+      error = null;
+    });
+    String? found;
+    var available = true;
+    try {
+      found = await appChannel.invokeMethod<String>('scanQr');
+    } catch (_) {
+      available = false;
+    }
+    if (!mounted) return;
+    setState(() => reading = false);
+    if (!available) {
+      await readQr(ImageSource.camera);
+    } else if (found != null && found.isNotEmpty) {
+      apply(found);
+    }
+  }
+
   Future<void> readQr(ImageSource source) async {
     if (reading) return;
     setState(() {
@@ -759,8 +782,8 @@ class _AddFriendState extends State<_AddFriend> {
             if (androidPhone) ...[
               const SizedBox(height: 10),
               OutlinedButton.icon(
-                onPressed: reading ? null : () => readQr(ImageSource.camera),
-                label: const Text('Fotografiar QR'),
+                onPressed: reading ? null : scanQr,
+                label: const Text('Escanear QR'),
                 icon: const Icon(Icons.qr_code_scanner),
               ),
               TextButton.icon(
