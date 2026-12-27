@@ -1,6 +1,8 @@
+import 'a11y.dart';
 import 'package:material_ui/material_ui.dart';
 import 'model.dart';
 import 'agenda_picker.dart';
+import 'i18n.dart';
 
 class QuestEditor extends StatefulWidget {
   final DateTime date;
@@ -93,13 +95,23 @@ class _QuestEditorState extends State<QuestEditor> {
     bool validTime(String s) =>
         s.isEmpty || RegExp(r'^([01]\d|2[0-3]):[0-5]\d$').hasMatch(s);
     if (title.text.trim().isEmpty) {
-      setState(() => error = 'Escribe el nombre de la tarea.');
+      setState(
+        () => error = tr(
+          'Escribe el nombre de la tarea.',
+          'Write the task name.',
+        ),
+      );
       return;
     }
     if (time.text.isNotEmpty &&
         deadline.text.isNotEmpty &&
         deadline.text.compareTo(time.text) < 0) {
-      setState(() => error = 'La hora límite debe ser posterior al inicio.');
+      setState(
+        () => error = tr(
+          'La hora límite debe ser posterior al inicio.',
+          'The deadline must be after the start time.',
+        ),
+      );
       return;
     }
     if (frequency != 'once' &&
@@ -108,7 +120,12 @@ class _QuestEditorState extends State<QuestEditor> {
         !months.any(
           (m) => dates.any((day) => DateTime(2024, m, day).month == m),
         )) {
-      setState(() => error = 'Ese día no existe en los meses elegidos.');
+      setState(
+        () => error = tr(
+          'Ese día no existe en los meses elegidos.',
+          'That day does not exist in the chosen months.',
+        ),
+      );
       return;
     }
     if (title.text.trim().length > 512 ||
@@ -121,8 +138,10 @@ class _QuestEditorState extends State<QuestEditor> {
             ((int.tryParse(interval.text) ?? 0) < 1 ||
                 (int.tryParse(interval.text) ?? 0) > 1000000)) {
       setState(
-        () => error =
-            'Comprueba nombre, fechas AAAA-MM-DD, horas HH:mm e intervalo.',
+        () => error = tr(
+          'Comprueba nombre, fechas AAAA-MM-DD, horas HH:mm e intervalo.',
+          'Check the name, YYYY-MM-DD dates, HH:mm times and interval.',
+        ),
       );
       return;
     }
@@ -157,11 +176,11 @@ class _QuestEditorState extends State<QuestEditor> {
 
   String get dateLabel {
     final d = DateTime.tryParse(start.text);
-    if (d == null) return 'Elegir fecha';
-    if (dayKey(d) == dayKey(DateTime.now())) return 'Hoy';
+    if (d == null) return tr('Elegir fecha', 'Choose date');
+    if (dayKey(d) == dayKey(DateTime.now())) return tr('Hoy', 'Today');
     final now = DateTime.now();
     if (dayKey(d) == dayKey(DateTime(now.year, now.month, now.day + 1)))
-      return 'Mañana';
+      return tr('Mañana', 'Tomorrow');
     return '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
   }
 
@@ -218,7 +237,7 @@ class _QuestEditorState extends State<QuestEditor> {
       ),
       if (c.text.isNotEmpty)
         IconButton(
-          tooltip: 'Quitar $label',
+          tooltip: tr('Quitar $label', 'Remove $label'),
           onPressed: () => setState(() => c.clear()),
           icon: const Icon(Icons.close),
         ),
@@ -235,12 +254,14 @@ class _QuestEditorState extends State<QuestEditor> {
     final actions = <Widget>[
       TextButton(
         onPressed: () => Navigator.pop(context),
-        child: const Text('Cancelar'),
+        child: Text(tr('Cancelar', 'Cancel')),
       ),
       FilledButton(
         onPressed: save,
         child: Text(
-          widget.existing == null ? 'Crear tarea' : 'Guardar cambios',
+          widget.existing == null
+              ? tr('Crear tarea', 'Create task')
+              : tr('Guardar cambios', 'Save changes'),
         ),
       ),
     ];
@@ -275,8 +296,8 @@ class _QuestEditorState extends State<QuestEditor> {
                         padding: const EdgeInsets.only(bottom: 18),
                         child: Text(
                           widget.existing == null
-                              ? 'Nueva tarea'
-                              : 'Editar tarea',
+                              ? tr('Nueva tarea', 'New task')
+                              : tr('Editar tarea', 'Edit task'),
                           style: Theme.of(context).textTheme.headlineSmall,
                         ),
                       ),
@@ -286,9 +307,12 @@ class _QuestEditorState extends State<QuestEditor> {
                       textCapitalization: TextCapitalization.sentences,
                       textInputAction: TextInputAction.done,
                       onSubmitted: (_) => save(),
-                      decoration: const InputDecoration(
-                        labelText: '¿Qué tienes que hacer?',
-                        hintText: 'Ej. Comprar pan',
+                      decoration: InputDecoration(
+                        labelText: tr(
+                          '¿Qué tienes que hacer?',
+                          'What do you have to do?',
+                        ),
+                        hintText: tr('Ej. Comprar pan', 'E.g. Buy bread'),
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -297,7 +321,10 @@ class _QuestEditorState extends State<QuestEditor> {
                       runSpacing: 4,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        for (final (i, label) in ['Hoy', 'Mañana'].indexed)
+                        for (final (i, label) in [
+                          tr('Hoy', 'Today'),
+                          tr('Mañana', 'Tomorrow'),
+                        ].indexed)
                           ChoiceChip(
                             key: ValueKey('task-date-$i'),
                             showCheckmark: false,
@@ -316,11 +343,14 @@ class _QuestEditorState extends State<QuestEditor> {
                             Icons.calendar_today_outlined,
                             size: 16,
                           ),
-                          selected: dateLabel != 'Hoy' && dateLabel != 'Mañana',
+                          selected:
+                              dateLabel != tr('Hoy', 'Today') &&
+                              dateLabel != tr('Mañana', 'Tomorrow'),
                           showCheckmark: false,
                           label: Text(
-                            dateLabel == 'Hoy' || dateLabel == 'Mañana'
-                                ? 'Otra fecha'
+                            dateLabel == tr('Hoy', 'Today') ||
+                                    dateLabel == tr('Mañana', 'Tomorrow')
+                                ? tr('Otra fecha', 'Another date')
                                 : dateLabel,
                           ),
                           onSelected: (_) => pickDate(start),
@@ -329,12 +359,14 @@ class _QuestEditorState extends State<QuestEditor> {
                           avatar: const Icon(Icons.schedule, size: 18),
                           onPressed: () => pickTime(time),
                           label: Text(
-                            time.text.isEmpty ? 'Añadir hora' : time.text,
+                            time.text.isEmpty
+                                ? tr('Añadir hora', 'Add time')
+                                : time.text,
                           ),
                         ),
                         if (time.text.isNotEmpty)
                           IconButton(
-                            tooltip: 'Quitar hora',
+                            tooltip: tr('Quitar hora', 'Remove time'),
                             onPressed: () => setState(() => time.clear()),
                             icon: const Icon(Icons.close),
                           ),
@@ -351,28 +383,30 @@ class _QuestEditorState extends State<QuestEditor> {
                           widget.startRepeat ||
                           widget.existing != null ||
                           widget.suggestion?.frequency == "repeat",
-                      title: const Text('Más opciones'),
+                      title: Text(tr('Más opciones', 'More options')),
                       shape: const Border(),
                       collapsedShape: const Border(),
                       children: [
                         DropdownButtonFormField<String>(
                           isExpanded: true,
                           initialValue: frequency,
-                          decoration: const InputDecoration(
-                            labelText: 'Repetir',
+                          decoration: InputDecoration(
+                            labelText: tr('Repetir', 'Repeat'),
                           ),
-                          items: const [
+                          items: [
                             DropdownMenuItem(
                               value: 'once',
-                              child: Text('No repetir'),
+                              child: Text(tr('No repetir', 'Do not repeat')),
                             ),
                             DropdownMenuItem(
                               value: 'repeat',
-                              child: Text('Personalizar días'),
+                              child: Text(
+                                tr('Personalizar días', 'Custom days'),
+                              ),
                             ),
                             DropdownMenuItem(
                               value: 'interval',
-                              child: Text('Cada N días'),
+                              child: Text(tr('Cada N días', 'Every N days')),
                             ),
                           ],
                           onChanged: (v) => setState(() => frequency = v!),
@@ -380,15 +414,21 @@ class _QuestEditorState extends State<QuestEditor> {
                         const SizedBox(height: 12),
                         if (frequency != 'once') ...[
                           if (frequency == 'interval')
-                            field(interval, 'Intervalo en días'),
+                            field(
+                              interval,
+                              tr('Intervalo en días', 'Interval in days'),
+                            ),
                           if (frequency == "repeat")
                             Wrap(
                               spacing: 6,
                               children: [
-                                for (final preset in const [
-                                  ('Toda la semana', <int>[]),
-                                  ('Lunes a viernes', [1, 2, 3, 4, 5]),
-                                  ('Fin de semana', [6, 7]),
+                                for (final preset in [
+                                  (tr('Toda la semana', 'Every day'), <int>[]),
+                                  (
+                                    tr('Lunes a viernes', 'Monday to Friday'),
+                                    [1, 2, 3, 4, 5],
+                                  ),
+                                  (tr('Fin de semana', 'Weekend'), [6, 7]),
                                 ])
                                   ActionChip(
                                     label: Text(preset.$1),
@@ -399,34 +439,46 @@ class _QuestEditorState extends State<QuestEditor> {
                               ],
                             ),
                           const SizedBox(height: 8),
-                          const Text('Días de semana (vacío = todos)'),
+                          Text(
+                            tr(
+                              'Días de semana (vacío = todos)',
+                              'Weekdays (empty = all)',
+                            ),
+                          ),
                           chips(List.generate(7, (i) => i + 1), days, [
-                            'L',
-                            'M',
-                            'X',
-                            'J',
-                            'V',
-                            'S',
-                            'D',
+                            tr('L', 'Mon'),
+                            tr('M', 'Tue'),
+                            tr('X', 'Wed'),
+                            tr('J', 'Thu'),
+                            tr('V', 'Fri'),
+                            tr('S', 'Sat'),
+                            tr('D', 'Sun'),
                           ]),
                           const SizedBox(height: 12),
-                          const Text('Meses (vacío = todos)'),
+                          Text(
+                            tr('Meses (vacío = todos)', 'Months (empty = all)'),
+                          ),
                           chips(List.generate(12, (i) => i + 1), months, [
-                            'Ene',
+                            tr('Ene', 'Jan'),
                             'Feb',
                             'Mar',
-                            'Abr',
+                            tr('Abr', 'Apr'),
                             'May',
                             'Jun',
                             'Jul',
-                            'Ago',
+                            tr('Ago', 'Aug'),
                             'Sep',
                             'Oct',
                             'Nov',
-                            'Dic',
+                            tr('Dic', 'Dec'),
                           ]),
                           const SizedBox(height: 12),
-                          const Text('Días del mes (vacío = todos)'),
+                          Text(
+                            tr(
+                              'Días del mes (vacío = todos)',
+                              'Days of the month (empty = all)',
+                            ),
+                          ),
                           chips(
                             List.generate(31, (i) => i + 1),
                             dates,
@@ -435,27 +487,31 @@ class _QuestEditorState extends State<QuestEditor> {
                           const SizedBox(height: 12),
                         ],
                         pickerRow(
-                          'Fecha de fin',
+                          tr('Fecha de fin', 'End date'),
                           end,
                           () => pickDate(end),
                           Icons.event_outlined,
                         ),
                         const SizedBox(height: 12),
                         pickerRow(
-                          'Hora límite',
+                          tr('Hora límite', 'Deadline'),
                           deadline,
                           () => pickTime(deadline),
                           Icons.schedule,
                         ),
                         SwitchListTile(
                           contentPadding: EdgeInsets.zero,
-                          title: const Text('Cuenta para la racha'),
+                          title: Text(
+                            tr('Cuenta para la racha', 'Counts for the streak'),
+                          ),
                           value: required,
                           onChanged: (v) => setState(() => required = v),
                         ),
                         SwitchListTile(
                           contentPadding: EdgeInsets.zero,
-                          title: const Text('Registro de medicación'),
+                          title: Text(
+                            tr('Registro de medicación', 'Medication log'),
+                          ),
                           value: medication,
                           onChanged: (v) => setState(() => medication = v),
                         ),
@@ -463,8 +519,8 @@ class _QuestEditorState extends State<QuestEditor> {
                           DropdownButtonFormField<int>(
                             isExpanded: true,
                             initialValue: xp,
-                            decoration: const InputDecoration(
-                              labelText: 'Experiencia',
+                            decoration: InputDecoration(
+                              labelText: tr('Experiencia', 'Experience'),
                             ),
                             items: [
                               for (final x in {10, 25, 50, 100, xp})
@@ -475,16 +531,25 @@ class _QuestEditorState extends State<QuestEditor> {
                             ],
                             onChanged: (v) => setState(() => xp = v!),
                           ),
-                        field(items, 'Subtareas: una por línea', lines: 3),
+                        field(
+                          items,
+                          tr(
+                            'Subtareas: una por línea',
+                            'Subtasks: one per line',
+                          ),
+                          lines: 3,
+                        ),
                       ],
                     ),
                     if (error != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 8),
-                        child: Text(
-                          error!,
-                          style: TextStyle(
-                            color: Theme.of(context).colorScheme.error,
+                      Announce(
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Text(
+                            error!,
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.error,
+                            ),
                           ),
                         ),
                       ),

@@ -1,3 +1,4 @@
+import 'a11y.dart';
 import 'section_navigation.dart';
 import 'session.dart';
 import 'device_access.dart';
@@ -47,6 +48,7 @@ import 'quick_done.dart';
 import 'lifequest_ai_page.dart';
 import 'phone.dart';
 import 'achievements.dart';
+import 'background.dart';
 import 'showcase.dart';
 import 'sounds.dart';
 import 'export.dart';
@@ -57,6 +59,8 @@ import 'note_share.dart';
 import 'notes.dart';
 import 'device_calendar.dart';
 import 'agenda_picker.dart';
+import 'i18n.dart';
+import 'language.dart';
 export 'editor.dart';
 
 Future<void> _restoreAccount() async {
@@ -73,7 +77,7 @@ Future<void> _restoreAccount() async {
     throw StateError('Proyecto de Firebase inesperado');
   }
   try {
-    await FirebaseAuth.instance.setLanguageCode('es');
+    await FirebaseAuth.instance.setLanguageCode(appLanguage);
   } catch (_) {}
 }
 
@@ -87,6 +91,7 @@ Future<void> main() async {
     await Future.wait<void>([
       SharedPreferences.getInstance().then<void>((value) {
         prefs = value;
+        loadLanguage(value);
       }),
       if (!local) _restoreAccount(),
     ]);
@@ -105,7 +110,7 @@ Future<void> main() async {
                   Text(apiErrorMessage(e)),
                   FilledButton(
                     onPressed: main,
-                    child: const Text('Reintentar'),
+                    child: Text(tr('Reintentar', 'Retry')),
                   ),
                   TextButton(
                     onPressed: () async => runApp(
@@ -115,7 +120,7 @@ Future<void> main() async {
                         protect: androidPhone,
                       ),
                     ),
-                    child: const Text('Abrir perfil local'),
+                    child: Text(tr('Abrir perfil local', 'Open local profile')),
                   ),
                 ],
               ),
@@ -174,6 +179,43 @@ class _LifeQuestState extends State<LifeQuest> {
       setState(() => signedOut = false);
   }
 
+  @override
+  void initState() {
+    super.initState();
+    appLanguage = savedLanguage(prefs);
+    languageNotifier.value = appLanguage;
+    languageNotifier.addListener(languageChanged);
+    unawaited(tellPhoneLanguage());
+  }
+
+  @override
+  void dispose() {
+    languageNotifier.removeListener(languageChanged);
+    super.dispose();
+  }
+
+  void languageChanged() {
+    if (!mounted) return;
+    setState(() {});
+    repaintAll(context);
+    unawaited(tellPhoneLanguage());
+    if (!widget.local && !portableAuth) {
+      unawaited(
+        Future<void>(
+          () => FirebaseAuth.instance.setLanguageCode(appLanguage),
+        ).catchError((Object _) {}),
+      );
+    }
+  }
+
+  /// Los avisos y diálogos de Android salen en el mismo idioma que la app.
+  Future<void> tellPhoneLanguage() async {
+    if (!androidPhone) return;
+    try {
+      await appChannel.invokeMethod<void>('language', appLanguage);
+    } catch (_) {}
+  }
+
   static const modeKey = 'lifequest-appearance';
   late ThemeMode mode =
       ThemeMode.values
@@ -193,6 +235,7 @@ class _LifeQuestState extends State<LifeQuest> {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
+    scaffoldMessengerKey: appMessenger,
     title: 'LifeQuest',
     debugShowCheckedModeBanner: false,
     theme: lifeTheme(
@@ -212,8 +255,8 @@ class _LifeQuestState extends State<LifeQuest> {
       ),
     ),
     themeMode: mode,
-    locale: const Locale('es', 'ES'),
-    supportedLocales: const [Locale('es', 'ES')],
+    locale: english ? const Locale('en') : const Locale('es', 'ES'),
+    supportedLocales: const [Locale('es', 'ES'), Locale('en')],
     localizationsDelegates: GlobalMaterialLocalizations.delegates,
     builder: (c, w) =>
         MediaQuery(data: accessMedia(MediaQuery.of(c), prefs), child: w!),
@@ -304,17 +347,17 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       storageError = false,
       pendingOnly = false,
       loggingOut = false;
-  String syncStatus = 'Conectando…', query = '';
+  String syncStatus = tr('Conectando…', 'Connecting…'), query = '';
   final taskSearch = TextEditingController(),
       noteSearch = TextEditingController();
   Future<void> notices = Future.value();
-  static const labels = [
-    'Hoy',
-    'Agenda',
-    'Notas',
-    'Temporada',
-    'Clasificación',
-    'Perfil',
+  static List<String> get labels => [
+    tr('Hoy', 'Today'),
+    tr('Agenda', 'Calendar'),
+    tr('Notas', 'Notes'),
+    tr('Temporada', 'Season'),
+    tr('Clasificación', 'Ranking'),
+    tr('Perfil', 'Profile'),
   ];
   static const icons = [
     Icons.home_rounded,
@@ -397,7 +440,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         change(() => g.notes.add(memo.encode()));
         Navigator.of(context).popUntil((r) => r.isFirst);
         go(2);
-        message('Nota guardada en LifeQuest.');
+        message(tr('Nota guardada en LifeQuest.', 'Note saved in LifeQuest.'));
         return;
       }
       if (value == null) return;
@@ -443,6 +486,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    languageNotifier.addListener(languageChanged);
     cache = QuestCache(widget.prefs, space);
     loadingAccount = !local && cache.raw == null;
     try {
@@ -478,6 +522,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     }
     if (state == AppLifecycleState.resumed) {
       resume();
+      unawaited(UpdateTask.current?.resume() ?? Future<void>.value());
       if (!welcoming) {
         openIncoming().then((_) {
           if (mounted && !loggingOut) checkForUpdate(context);
@@ -572,8 +617,14 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     change(() => g.quests.addAll(fresh));
     message(
       fresh.length == 1
-          ? '🎂 ${fresh.first.title}: añadido a tus tareas.'
-          : '🎂 ${fresh.length} cumpleaños añadidos a tus tareas.',
+          ? tr(
+              '🎂 ${fresh.first.title}: añadido a tus tareas.',
+              '🎂 ${fresh.first.title}: added to your tasks.',
+            )
+          : tr(
+              '🎂 ${fresh.length} cumpleaños añadidos a tus tareas.',
+              '🎂 ${fresh.length} birthdays added to your tasks.',
+            ),
     );
   }
 
@@ -623,8 +674,14 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     });
     message(
       fresh.isEmpty
-          ? 'Un reto se ha cancelado y se ha quitado de tus tareas.'
-          : 'Reto aceptado: ya está en tus tareas.',
+          ? tr(
+              'Un reto se ha cancelado y se ha quitado de tus tareas.',
+              'A challenge was cancelled and has been removed from your tasks.',
+            )
+          : tr(
+              'Reto aceptado: ya está en tus tareas.',
+              'Challenge accepted: it is now in your tasks.',
+            ),
     );
   }
 
@@ -688,8 +745,14 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       playSound(widget.prefs, earned.isNotEmpty ? 'trophy' : 'done');
       message(
         count == 1
-            ? 'Tarea completada desde fuera de la app.'
-            : '$count tareas completadas desde fuera de la app.',
+            ? tr(
+                'Tarea completada desde fuera de la app.',
+                'Task completed from outside the app.',
+              )
+            : tr(
+                '$count tareas completadas desde fuera de la app.',
+                '$count tasks completed from outside the app.',
+              ),
       );
     } catch (_) {
       debugPrint('Pending marks unavailable');
@@ -699,6 +762,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    languageNotifier.removeListener(languageChanged);
     widgetLink?.cancel();
     pageFocus.dispose();
     eventDays.dispose();
@@ -707,6 +771,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     timer?.cancel();
     soon?.cancel();
     super.dispose();
+  }
+
+  void languageChanged() {
+    if (mounted && !damaged) unawaited(refreshReminders());
   }
 
   void message(String s, {SnackBarAction? action}) {
@@ -747,7 +815,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       } catch (_) {
         if (enabled)
           message(
-            'No se han podido programar los avisos. Revisa los permisos.',
+            tr(
+              'No se han podido programar los avisos. Revisa los permisos.',
+              'Could not schedule the reminders. Check the permissions.',
+            ),
           );
       }
     });
@@ -795,7 +866,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     final stamp = edits;
     final sent = dirty ? g.encode() : null;
     setState(() {
-      syncStatus = 'Pendiente de sincronizar';
+      syncStatus = tr('Pendiente de sincronizar', 'Waiting to sync');
     });
     try {
       final remote = sent != null
@@ -837,7 +908,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         await persist();
       }
       if (mounted && !dirty) {
-        syncStatus = 'Sincronizado';
+        syncStatus = tr('Sincronizado', 'Synced');
         unawaited(addBirthdays());
         // Lo que no se pudo crear con cambios pendientes, ahora sí.
         if (_duelsLoaded) adoptDuels(duels);
@@ -845,7 +916,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       }
     } catch (e) {
       syncStatus = e is StateError && e.message == 'older-state'
-          ? 'El servidor tiene una versión anterior. Se conserva tu copia.'
+          ? tr(
+              'El servidor tiene una versión anterior. Se conserva tu copia.',
+              'The server has an older version. Your copy is kept.',
+            )
           : apiErrorMessage(e);
     } finally {
       if (mounted && dirty && stamp != edits) {
@@ -873,8 +947,11 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     });
     message(
       q.due(now)
-          ? 'Tarea creada para hoy.'
-          : 'Tarea creada desde el ${q.start}.',
+          ? tr('Tarea creada para hoy.', 'Task created for today.')
+          : tr(
+              'Tarea creada desde el ${q.start}.',
+              'Task created from ${q.start}.',
+            ),
     );
   }
 
@@ -907,8 +984,11 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     });
     message(
       drafts.length == 1
-          ? 'Tarea añadida.'
-          : '${drafts.length} tareas añadidas.',
+          ? tr('Tarea añadida.', 'Task added.')
+          : tr(
+              '${drafts.length} tareas añadidas.',
+              '${drafts.length} tasks added.',
+            ),
     );
   }
 
@@ -918,11 +998,18 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   void complete(Quest q, DateTime d) {
     if (!g.quests.contains(q) || !g.due(d).contains(q)) return;
     if (dayKey(d).compareTo(dayKey(now)) > 0) {
-      message('Podrás completarla cuando llegue ese día.');
+      message(
+        tr(
+          'Podrás completarla cuando llegue ese día.',
+          'You will be able to complete it when that day arrives.',
+        ),
+      );
       return;
     }
     if (!g.done(q, d) && !g.checked(q, d)) {
-      message('Completa las subtareas primero.');
+      message(
+        tr('Completa las subtareas primero.', 'Complete the subtasks first.'),
+      );
       return;
     }
     final today = dayKey(d) == dayKey(now);
@@ -936,7 +1023,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     });
     if (g.done(q, d) == checked) return;
     if (checked) {
-      message('Tarea pendiente de nuevo.');
+      message(tr('Tarea pendiente de nuevo.', 'Task pending again.'));
       return;
     }
     ScaffoldMessenger.of(context).removeCurrentSnackBar();
@@ -954,8 +1041,14 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       trophy: earned.isEmpty
           ? null
           : earned.length == 1
-          ? '¡Logro: ${earned.first.name}!'
-          : '¡${earned.length} logros nuevos!',
+          ? tr(
+              '¡Logro: ${earned.first.name}!',
+              'Achievement: ${earned.first.name}!',
+            )
+          : tr(
+              '¡${earned.length} logros nuevos!',
+              '${earned.length} new achievements!',
+            ),
       days: ignited ? g.streak(now) : null,
       left: affectsStreak && !ignited
           ? g.due(now).where((q) => q.required && !g.done(q, now)).length
@@ -967,15 +1060,26 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     if (v == 'move') {
       final target = DateTime(d.year, d.month, d.day + 1);
       if (q.due(target) || g.due(target).contains(q)) {
-        message('Ya tienes esa tarea al día siguiente.');
+        message(
+          tr(
+            'Ya tienes esa tarea al día siguiente.',
+            'You already have that task on the next day.',
+          ),
+        );
         return;
       }
       bool moved = false;
       change(() => moved = g.moveTo(q, d, target));
       message(
         moved
-            ? 'Pospuesta al ${pretty(target)}.'
-            : 'No se puede mover a esa fecha.',
+            ? tr(
+                'Pospuesta al ${pretty(target)}.',
+                'Postponed to ${pretty(target)}.',
+              )
+            : tr(
+                'No se puede mover a esa fecha.',
+                'It cannot be moved to that date.',
+              ),
       );
       return;
     }
@@ -986,7 +1090,12 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       );
       if (edit != null && mounted) {
         if (!g.quests.contains(q)) {
-          message('La tarea ha cambiado. Ábrela de nuevo.');
+          message(
+            tr(
+              'La tarea ha cambiado. Ábrela de nuevo.',
+              'The task has changed. Open it again.',
+            ),
+          );
           return;
         }
         change(() => g.updateQuest(q, edit));
@@ -994,11 +1103,17 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       return;
     }
     if (!await confirm(
-          'Eliminar tarea',
+          tr('Eliminar tarea', 'Delete task'),
           q.frequency == 'once'
-              ? '¿Quieres quitar «${q.title}»?'
-              : 'Se quitará «${q.title}» de todos los días. Se conservará la experiencia ganada.',
-          'Eliminar',
+              ? tr(
+                  '¿Quieres quitar «${q.title}»?',
+                  'Do you want to remove «${q.title}»?',
+                )
+              : tr(
+                  'Se quitará «${q.title}» de todos los días. Se conservará la experiencia ganada.',
+                  '«${q.title}» will be removed from every day. The experience earned is kept.',
+                ),
+          tr('Eliminar', 'Delete'),
         ) ||
         !mounted ||
         !g.quests.contains(q))
@@ -1006,9 +1121,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     final i = g.quests.indexOf(q);
     change(() => g.quests.remove(q));
     message(
-      'Tarea eliminada.',
+      tr('Tarea eliminada.', 'Task deleted.'),
       action: SnackBarAction(
-        label: 'Deshacer',
+        label: tr('Deshacer', 'Undo'),
         onPressed: () {
           if (!g.quests.any((x) => x.id == q.id))
             change(() => g.quests.insert(i.clamp(0, g.quests.length), q));
@@ -1027,7 +1142,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(c, false),
-              child: const Text('Cancelar'),
+              child: Text(tr('Cancelar', 'Cancel')),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(c, true),
@@ -1041,9 +1156,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     final done = g.done(q, d), items = g.checks[g.key(q, d)] ?? [];
     final meta = [
       if (q.time.isNotEmpty) q.time,
-      if (q.deadline.isNotEmpty) 'hasta ${q.deadline}',
-      if (q.frequency != 'once') 'Recurrente',
-      if (q.medication) 'Medicación',
+      if (q.deadline.isNotEmpty)
+        tr('hasta ${q.deadline}', 'until ${q.deadline}'),
+      if (q.frequency != 'once') tr('Recurrente', 'Recurring'),
+      if (q.medication) tr('Medicación', 'Medication'),
       '+${q.xp} XP',
     ];
     return Column(
@@ -1062,8 +1178,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                       Tooltip(
                         excludeFromSemantics: true,
                         message: done
-                            ? 'Marcar como pendiente'
-                            : 'Completar tarea',
+                            ? tr('Marcar como pendiente', 'Mark as pending')
+                            : tr('Completar tarea', 'Complete task'),
                         child: Pulse(
                           key: ValueKey((q.id, dayKey(d))),
                           value: done,
@@ -1073,9 +1189,17 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                             semanticLabel: [
                               q.title,
                               ...meta,
-                              q.required ? 'Cuenta para la racha' : 'Opcional',
+                              q.required
+                                  ? tr(
+                                      'Cuenta para la racha',
+                                      'Counts for the streak',
+                                    )
+                                  : tr('Opcional', 'Optional'),
                               if (q.items.isNotEmpty)
-                                '${items.length} de ${q.items.length} subtareas',
+                                tr(
+                                  '${items.length} de ${q.items.length} subtareas',
+                                  '${items.length} of ${q.items.length} subtasks',
+                                ),
                             ].join(', '),
                             value: done,
                             shape: const CircleBorder(),
@@ -1123,21 +1247,21 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                 ),
               ),
               PopupMenuButton<String>(
-                tooltip: 'Opciones de ${q.title}',
+                tooltip: tr('Opciones de ${q.title}', 'Options for ${q.title}'),
                 onSelected: (v) => manage(v, q, d),
                 itemBuilder: (_) => [
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'edit',
-                    child: Text('Editar tarea'),
+                    child: Text(tr('Editar tarea', 'Edit task')),
                   ),
                   if (!done && !q.medication)
-                    const PopupMenuItem(
+                    PopupMenuItem(
                       value: 'move',
-                      child: Text('Posponer un día'),
+                      child: Text(tr('Posponer un día', 'Postpone one day')),
                     ),
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'remove',
-                    child: Text('Eliminar tarea'),
+                    child: Text(tr('Eliminar tarea', 'Delete task')),
                   ),
                 ],
               ),
@@ -1147,7 +1271,12 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         if (q.items.isNotEmpty)
           ExpansionTile(
             tilePadding: const EdgeInsets.only(left: 14),
-            title: Text('Subtareas · ${items.length}/${q.items.length}'),
+            title: Text(
+              tr(
+                'Subtareas · ${items.length}/${q.items.length}',
+                'Subtasks · ${items.length}/${q.items.length}',
+              ),
+            ),
             children: [
               for (var i = 0; i < q.items.length; i++)
                 CheckboxListTile(
@@ -1181,11 +1310,15 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                 child: Semantics(
                   container: true,
                   header: true,
-                  child: Text(
-                    tab == 0 ? 'Misiones de hoy' : 'Tareas del día',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 19,
+                  child: Heading(
+                    Text(
+                      tab == 0
+                          ? tr('Misiones de hoy', 'Today\'s quests')
+                          : tr('Tareas del día', 'Tasks of the day'),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 19,
+                      ),
                     ),
                   ),
                 ),
@@ -1193,7 +1326,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
               Semantics(
                 container: true,
                 excludeSemantics: true,
-                label: '$done de ${list.length} tareas completadas',
+                label: tr(
+                  '$done de ${list.length} tareas completadas',
+                  '$done of ${list.length} tasks completed',
+                ),
                 child: Pulse(
                   value: done,
                   child: Text(
@@ -1206,7 +1342,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                 ),
               ),
               IconButton(
-                tooltip: pendingOnly ? 'Mostrar todas' : 'Solo pendientes',
+                tooltip: pendingOnly
+                    ? tr('Mostrar todas', 'Show all')
+                    : tr('Solo pendientes', 'Pending only'),
                 onPressed: () => setState(() => pendingOnly = !pendingOnly),
                 icon: Icon(
                   pendingOnly ? Icons.filter_alt : Icons.filter_alt_outlined,
@@ -1220,9 +1358,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
             TextFormField(
               controller: taskSearch,
               onChanged: (v) => setState(() => query = v),
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 prefixIcon: Icon(Icons.search),
-                hintText: 'Buscar tarea',
+                hintText: tr('Buscar tarea', 'Search task'),
               ),
             ),
           if (list.isNotEmpty)
@@ -1258,32 +1396,40 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                     size: 42,
                   ),
                   const SizedBox(height: 12),
-                  Text(
-                    list.isEmpty
-                        ? 'Tu agenda está libre'
-                        : query.isNotEmpty
-                        ? 'Sin coincidencias'
-                        : '¡Todo completado!',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
+                  Heading(
+                    Text(
+                      list.isEmpty
+                          ? tr('Tu agenda está libre', 'Your schedule is free')
+                          : query.isNotEmpty
+                          ? tr('Sin coincidencias', 'No matches')
+                          : tr('¡Todo completado!', 'All done!'),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 7),
                   Text(
                     list.isEmpty
-                        ? 'Empieza con una tarea sencilla.'
+                        ? tr(
+                            'Empieza con una tarea sencilla.',
+                            'Start with a simple task.',
+                          )
                         : query.isNotEmpty
-                        ? 'Prueba con otro nombre.'
-                        : 'No hay tareas pendientes.',
+                        ? tr('Prueba con otro nombre.', 'Try another name.')
+                        : tr(
+                            'No hay tareas pendientes.',
+                            'There are no pending tasks.',
+                          ),
                     style: TextStyle(color: context.lq.subtle),
                   ),
                   const SizedBox(height: 15),
                   OutlinedButton.icon(
                     onPressed: () => create(),
                     icon: const Icon(Icons.add),
-                    label: const Text('Crear tarea'),
+                    label: Text(tr('Crear tarea', 'Create task')),
                   ),
                 ],
               ),
@@ -1311,7 +1457,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                   value: visits,
                   highlight: g.completeDay(now),
                   child: Text(
-                    '$visits ${visits == 1 ? "día" : "días"} de racha',
+                    tr(
+                      '$visits ${visits == 1 ? "día" : "días"} de racha',
+                      '$visits ${visits == 1 ? "day" : "day"} streak',
+                    ),
                     style: const TextStyle(
                       fontWeight: FontWeight.w800,
                       fontSize: 18,
@@ -1324,10 +1473,13 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           const SizedBox(height: 8),
           Text(
             g.rest(now)
-                ? 'Día libre para tu racha'
+                ? tr('Día libre para tu racha', 'Free day for your streak')
                 : g.completeDay(now)
-                ? '¡Objetivos cumplidos!'
-                : 'Completa tus tareas para sumar un día.',
+                ? tr('¡Objetivos cumplidos!', 'Goals met!')
+                : tr(
+                    'Completa tus tareas para sumar un día.',
+                    'Complete your tasks to add a day.',
+                  ),
             style: TextStyle(fontSize: 13, color: context.lq.subtle),
           ),
           const SizedBox(height: 8),
@@ -1345,10 +1497,16 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                   child: Text(
                     [
                       run.shields == 1
-                          ? '1 protector'
-                          : '${run.shields} protectores',
+                          ? tr('1 protector', '1 shield')
+                          : tr(
+                              '${run.shields} protectores',
+                              '${run.shields} shields',
+                            ),
                       if (run.shields < shieldMax)
-                        'otro en ${run.toNext} ${run.toNext == 1 ? "día" : "días"}',
+                        tr(
+                          'otro en ${run.toNext} ${run.toNext == 1 ? "día" : "días"}',
+                          'another in ${run.toNext} ${run.toNext == 1 ? "day" : "days"}',
+                        ),
                     ].join(' · '),
                     style: TextStyle(fontSize: 13, color: context.lq.subtle),
                   ),
@@ -1380,20 +1538,20 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       container: true,
       button: true,
       label: [
-        if (active) 'Hoy',
+        if (active) tr('Hoy', 'Today'),
         pretty(d),
         if (done)
-          'Racha conseguida'
+          tr('Racha conseguida', 'Streak earned')
         else if (shielded)
-          'Salvado con un protector'
+          tr('Salvado con un protector', 'Saved with a shield')
         else if (g.rest(d))
-          'Día de descanso'
+          tr('Día de descanso', 'Rest day')
         else if (dayKey(d).compareTo(dayKey(now)) <= 0)
-          'Racha sin completar'
+          tr('Racha sin completar', 'Streak not completed')
         else
-          'Con tareas',
+          tr('Con tareas', 'With tasks'),
       ].join(', '),
-      hint: 'Abrir en Agenda',
+      hint: tr('Abrir en Agenda', 'Open in Calendar'),
       child: Tooltip(
         message: pretty(d),
         excludeFromSemantics: true,
@@ -1493,19 +1651,22 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         'Concentración': FocusTimer(widget.prefs, space),
         'Agenda': insight(
           Icons.event_outlined,
-          'Mañana',
+          tr('Mañana', 'Tomorrow'),
           '$n ${n == 1 ? "tarea prevista" : "tareas previstas"}',
           () => go(1, tomorrow),
         ),
         'Temporada': insight(
           Icons.shield_outlined,
           season.name,
-          'Nivel $sl · ${ranks[rankIndex(sl)]} · ${season.remaining(now)}',
+          tr(
+            'Nivel $sl · ${ranks[rankIndex(sl)]} · ${season.remaining(now)}',
+            'Level $sl · ${ranks[rankIndex(sl)]} · ${season.remaining(now)}',
+          ),
           () => go(3),
         ),
         'Récord personal': insight(
           Icons.emoji_events_outlined,
-          'Mejor día',
+          tr('Mejor día', 'Best day'),
           '${g.bestDay} XP',
           () => go(5),
         ),
@@ -1532,15 +1693,20 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         Row(
           children: [
             Expanded(
-              child: Text(
-                pretty(selected) + ', ' + selected.year.toString(),
-                style: const TextStyle(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 17,
+              child: Heading(
+                Text(
+                  pretty(selected) + ', ' + selected.year.toString(),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 17,
+                  ),
                 ),
               ),
             ),
-            TextButton(onPressed: () => go(1, now), child: const Text('Hoy')),
+            TextButton(
+              onPressed: () => go(1, now),
+              child: Text(tr('Hoy', 'Today')),
+            ),
           ],
         ),
         if (androidPhone)
@@ -1591,7 +1757,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     bool conflict = false;
     Future<void> autoSave(String? value) async {
       if (!mounted || damaged || loggingOut)
-        throw StateError('Perfil no disponible');
+        throw StateError(tr('Perfil no disponible', 'Profile not available'));
       final old = expected;
       final index = slot;
       final same =
@@ -1646,7 +1812,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     }
     if (conflict)
       message(
-        'La nota cambió en otro dispositivo. Se ha conservado una copia.',
+        tr(
+          'La nota cambió en otro dispositivo. Se ha conservado una copia.',
+          'The note changed on another device. A copy has been kept.',
+        ),
       );
   }
 
@@ -1685,9 +1854,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
       final bar = messenger.showSnackBar(
         SnackBar(
-          content: const Text('Nota eliminada.'),
+          content: Text(tr('Nota eliminada.', 'Note deleted.')),
           action: SnackBarAction(
-            label: 'Deshacer',
+            label: tr('Deshacer', 'Undo'),
             onPressed: () => change(
               () => g.notes.insert(i.clamp(0, g.notes.length), removed),
             ),
@@ -1702,9 +1871,11 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
 
   Widget heading(String s) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 14),
-    child: Text(
-      s,
-      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 20),
+    child: Heading(
+      Text(
+        s,
+        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 20),
+      ),
     ),
   );
   Widget panel(Widget child) =>
@@ -1727,12 +1898,17 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
             ),
             const SizedBox(height: 8),
             Text(
-              ranks[rankIndex(sl)] + ' · Pase $sl',
+              ranks[rankIndex(sl)] + tr(' · Pase $sl', ' · Pass $sl'),
               style: Theme.of(
                 context,
               ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
             ),
-            Text('$seasonXp XP de temporada · Nivel total $level'),
+            Text(
+              tr(
+                '$seasonXp XP de temporada · Nivel total $level',
+                '$seasonXp season XP · Total level $level',
+              ),
+            ),
             Text(
               season.remaining(now),
               style: TextStyle(
@@ -1741,7 +1917,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                 fontSize: 16,
               ),
             ),
-            Text('Hasta ${dayKey(season.end)}'),
+            Text(
+              tr('Hasta ${dayKey(season.end)}', 'Until ${dayKey(season.end)}'),
+            ),
             const SizedBox(height: 12),
 
             TweenAnimationBuilder<double>(
@@ -1750,26 +1928,34 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                   ? Duration.zero
                   : const Duration(milliseconds: 650),
               curve: Curves.easeOutCubic,
-              builder: (c, x, _) => LinearProgressIndicator(
-                value: x,
-                minHeight: 7,
-                borderRadius: BorderRadius.circular(9),
+              builder: (c, x, _) => ExcludeSemantics(
+                child: LinearProgressIndicator(
+                  value: x,
+                  minHeight: 7,
+                  borderRadius: BorderRadius.circular(9),
+                ),
               ),
             ),
             const SizedBox(height: 6),
             Text(
-              '${pass.earned} de ${pass.needed} XP · Faltan ${pass.left} XP',
+              tr(
+                '${pass.earned} de ${pass.needed} XP · Faltan ${pass.left} XP',
+                '${pass.earned} of ${pass.needed} XP · ${pass.left} XP to go',
+              ),
             ),
             const SizedBox(height: 12),
             Text(
-              'Reclama cada insignia al alcanzar su nivel.',
+              tr(
+                'Reclama cada insignia al alcanzar su nivel.',
+                'Claim each badge when you reach its level.',
+              ),
               textAlign: TextAlign.center,
               style: TextStyle(color: context.lq.subtle),
             ),
           ],
         ),
       ),
-      heading('Rangos del pase'),
+      heading(tr('Rangos del pase', 'Pass ranks')),
       for (var i = 0; i < ranks.length; i++) rankTile(i),
     ],
   );
@@ -1816,9 +2002,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                       ),
                     ),
                     Text(
-                      'Nivel ' +
+                      tr('Nivel ', 'Level ') +
                           thresholds[i].toString() +
-                          (active ? ' · Actual' : ''),
+                          (active ? tr(' · Actual', ' · Current') : ''),
                       style: TextStyle(color: context.lq.subtle),
                     ),
                     if (!claimed && ready)
@@ -1827,7 +2013,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                           change(() => g.claimed.add(key));
                           playSound(widget.prefs, 'trophy');
                         },
-                        child: const Text('Reclamar'),
+                        child: Text(tr('Reclamar', 'Claim')),
                       ),
                   ],
                 ),
@@ -1839,7 +2025,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                   child: Icon(
                     Icons.check_circle_outline,
                     color: context.lq.mint,
-                    semanticLabel: 'Reclamado',
+                    semanticLabel: tr('Reclamado', 'Claimed'),
                   ),
                 )
               else if (!achieved)
@@ -1847,13 +2033,13 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                   Icons.lock_outline,
                   size: 19,
                   color: context.lq.subtle,
-                  semanticLabel: 'Bloqueado',
+                  semanticLabel: tr('Bloqueado', 'Locked'),
                 )
               else if (active)
                 Icon(
                   Icons.flag_rounded,
                   color: context.lq.lilac,
-                  semanticLabel: 'Rango actual',
+                  semanticLabel: tr('Rango actual', 'Current rank'),
                 ),
             ],
           ),
@@ -1867,9 +2053,19 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       await Clipboard.setData(
         ClipboardData(text: damaged ? cache.raw ?? '' : g.encode()),
       );
-      message('Copia en el portapapeles. Guárdala en un archivo privado.');
+      message(
+        tr(
+          'Copia en el portapapeles. Guárdala en un archivo privado.',
+          'Copy on the clipboard. Save it in a private file.',
+        ),
+      );
     } catch (_) {
-      message('El dispositivo no permite copiar los datos.');
+      message(
+        tr(
+          'El dispositivo no permite copiar los datos.',
+          'The device does not allow copying the data.',
+        ),
+      );
     }
   }
 
@@ -1881,9 +2077,12 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       final fresh = Game.decode(jsonEncode(obj['game'] ?? obj));
       if (!mounted ||
           !await confirm(
-            'Restaurar copia',
-            'Se reemplazarán tus tareas, notas y progreso por los de la copia (${fresh.quests.length} tareas y ${fresh.notes.length} notas). Tendrás que volver a conectar tus calendarios. Las citas de Google se conservan.',
-            'Restaurar',
+            tr('Restaurar copia', 'Restore copy'),
+            tr(
+              'Se reemplazarán tus tareas, notas y progreso por los de la copia (${fresh.quests.length} tareas y ${fresh.notes.length} notas). Tendrás que volver a conectar tus calendarios. Las citas de Google se conservan.',
+              'Your tasks, notes and progress will be replaced with those in the copy (${fresh.quests.length} tasks and ${fresh.notes.length} notes). You will have to connect your calendars again. Google appointments are kept.',
+            ),
+            tr('Restaurar', 'Restore'),
           ) ||
           !mounted)
         return;
@@ -1906,10 +2105,15 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         });
         timer ??= Timer.periodic(const Duration(minutes: 1), (_) => resume());
         refreshReminders();
-        message('Copia restaurada.');
+        message(tr('Copia restaurada.', 'Copy restored.'));
       }
     } catch (_) {
-      message('No se pudo restaurar. Comprueba el contenido copiado.');
+      message(
+        tr(
+          'No se pudo restaurar. Comprueba el contenido copiado.',
+          'Could not restore. Check the copied content.',
+        ),
+      );
     }
   }
 
@@ -1956,7 +2160,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         OutlinedButton.icon(
           onPressed: () => shareProgress(context),
           icon: const Icon(Icons.ios_share_rounded),
-          label: const Text('Compartir progreso'),
+          label: Text(tr('Compartir progreso', 'Share progress')),
         ),
         const SizedBox(height: 10),
         if (!local || androidPhone)
@@ -1976,16 +2180,19 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   }
 
   Widget gear() => IconButton.filledTonal(
-    tooltip: 'Ajustes',
+    tooltip: tr('Ajustes', 'Settings'),
     onPressed: openSettings,
     icon: const Icon(Icons.settings_outlined),
   );
   String get googleTitle => googleLinked(local, widget.prefs)
-      ? (local ? 'Cuenta de Google' : 'Google vinculado')
-      : 'Vincular con Google';
+      ? (local
+            ? tr('Cuenta de Google', 'Google account')
+            : tr('Google vinculado', 'Google linked'))
+      : tr('Vincular con Google', 'Link with Google');
   String get googleHint => local
-      ? (widget.prefs.getString(localGoogleKey) ?? 'Cuenta preferida de Agenda')
-      : 'Acceso a tu perfil en línea';
+      ? (widget.prefs.getString(localGoogleKey) ??
+            tr('Cuenta preferida de Agenda', 'Preferred Calendar account'))
+      : tr('Acceso a tu perfil en línea', 'Access to your online profile');
   Future<void> connectGoogle(BuildContext ctx) async {
     final result = await manageGoogle(ctx, local, widget.prefs);
     if (mounted) {
@@ -2024,13 +2231,26 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   Future<void> closeSession({bool forOnline = false}) async {
     if (loggingOut) return;
     if (!await confirm(
-          forOnline ? '¿Abrir el acceso en línea?' : '¿Cerrar sesión?',
           forOnline
-              ? 'Tus datos locales se quedan en este dispositivo. Para llevarlos a una cuenta nueva, usa Copiar datos y luego Importar copia local en Tus datos.'
+              ? tr('¿Abrir el acceso en línea?', 'Open online access?')
+              : tr('¿Cerrar sesión?', 'Sign out?'),
+          forOnline
+              ? tr(
+                  'Tus datos locales se quedan en este dispositivo. Para llevarlos a una cuenta nueva, usa Copiar datos y luego Importar copia local en Tus datos.',
+                  'Your local data stays on this device. To move it to a new account, use Copy data and then Import local copy in Your data.',
+                )
               : local
-              ? 'Los datos se quedan en este teléfono. Si quieres protegerlos al volver a entrar, configura antes una contraseña de apertura.'
-              : 'Dejarás de recibir avisos de esta cuenta en el dispositivo.',
-          forOnline ? 'Continuar' : 'Cerrar sesión',
+              ? tr(
+                  'Los datos se quedan en este teléfono. Si quieres protegerlos al volver a entrar, configura antes una contraseña de apertura.',
+                  'The data stays on this phone. If you want to protect it when you come back, set an app password first.',
+                )
+              : tr(
+                  'Dejarás de recibir avisos de esta cuenta en el dispositivo.',
+                  'You will stop receiving reminders from this account on the device.',
+                ),
+          forOnline
+              ? tr('Continuar', 'Continue')
+              : tr('Cerrar sesión', 'Sign out'),
         ) ||
         !mounted)
       return;
@@ -2039,15 +2259,23 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     if (!local && dirty && !syncing) await sync();
     if (!mounted) return;
     if ((!local && (syncing || importing)) || storageError) {
-      message('Espera a que se guarden tus cambios antes de salir.');
+      message(
+        tr(
+          'Espera a que se guarden tus cambios antes de salir.',
+          'Wait for your changes to be saved before leaving.',
+        ),
+      );
       return;
     }
     if (!local &&
         dirty &&
         !await confirm(
-          'Cambios sin enviar',
-          'Los cambios seguirán en este dispositivo. Para sincronizarlos tendrás que volver a iniciar sesión con esta misma cuenta antes de borrar la aplicación.',
-          'Salir de todas formas',
+          tr('Cambios sin enviar', 'Unsent changes'),
+          tr(
+            'Los cambios seguirán en este dispositivo. Para sincronizarlos tendrás que volver a iniciar sesión con esta misma cuenta antes de borrar la aplicación.',
+            'The changes will stay on this device. To sync them you will have to sign in again with this same account before deleting the app.',
+          ),
+          tr('Salir de todas formas', 'Leave anyway'),
         ))
       return;
     if (!mounted || syncing || importing) return;
@@ -2081,7 +2309,12 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       }
     } catch (_) {
       loggingOut = false;
-      message('No se pudo cerrar la sesión. Inténtalo otra vez.');
+      message(
+        tr(
+          'No se pudo cerrar la sesión. Inténtalo otra vez.',
+          'Could not sign out. Try again.',
+        ),
+      );
       await refreshReminders();
     }
   }
@@ -2104,9 +2337,12 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       );
       if (!mounted || !ctx.mounted) return;
       if (!await confirm(
-            '¿Importar en esta cuenta?',
-            'Enviarás a tu servidor ${copy.quests.length} tareas, ${copy.completions.length} registros y ${copy.notes.length} notas. La copia de origen se conserva. Los adjuntos, la foto, las citas y los amigos locales se quedan en el otro perfil.',
-            'Importar',
+            tr('¿Importar en esta cuenta?', 'Import into this account?'),
+            tr(
+              'Enviarás a tu servidor ${copy.quests.length} tareas, ${copy.completions.length} registros y ${copy.notes.length} notas. La copia de origen se conserva. Los adjuntos, la foto, las citas y los amigos locales se quedan en el otro perfil.',
+              'You will send your server ${copy.quests.length} tasks, ${copy.completions.length} records and ${copy.notes.length} notes. The source copy is kept. Attachments, photo, appointments and local friends stay in the other profile.',
+            ),
+            tr('Importar', 'Import'),
           ) ||
           !mounted ||
           !ctx.mounted)
@@ -2118,7 +2354,12 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       if (server.revision != 0 ||
           server.game != null ||
           !canImportState(revision, g, dirty: dirty)) {
-        report('Ya hay progreso en esta cuenta. Se conserva sin cambios.');
+        report(
+          tr(
+            'Ya hay progreso en esta cuenta. Se conserva sin cambios.',
+            'This account already has progress. It is kept unchanged.',
+          ),
+        );
         return;
       }
       final result = decodeState(
@@ -2141,15 +2382,20 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         edits++;
         revision = result.revision;
         dirty = false;
-        syncStatus = 'Sincronizado';
+        syncStatus = tr('Sincronizado', 'Synced');
         storageError = false;
       });
       await persist();
       await refreshReminders();
-      report('Copia importada y sincronizada.');
+      report(
+        tr('Copia importada y sincronizada.', 'Copy imported and synced.'),
+      );
     } on FormatException {
       report(
-        'Copia los datos desde la otra instalación y comprueba que la copia sea válida y no supere 2 MB.',
+        tr(
+          'Copia los datos desde la otra instalación y comprueba que la copia sea válida y no supere 2 MB.',
+          'Copy the data from the other installation and check that the copy is valid and no larger than 2 MB.',
+        ),
       );
     } catch (e) {
       report(apiErrorMessage(e));
@@ -2163,36 +2409,46 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       ctx,
     ).push(MaterialPageRoute<void>(builder: (_) => ExportPage(read: () => g))),
     icon: const Icon(Icons.table_view_outlined),
-    label: const Text('Exportar a Excel o JSON'),
+    label: Text(tr('Exportar a Excel o JSON', 'Export to Excel or JSON')),
   );
 
   Widget dataPage() => StatefulBuilder(
-    builder: (ctx, rebuild) => SettingsBody('Tus datos', [
+    builder: (ctx, rebuild) => SettingsBody(tr('Tus datos', 'Your data'), [
       if (local)
         Panel(
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
-                'Copia de seguridad',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              Heading(
+                Text(
+                  tr('Copia de seguridad', 'Backup'),
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
               ),
               const SizedBox(height: 10),
-              const Text(
-                'La copia incluye tareas, progreso, textos, listas y dibujos. El perfil, las tarjetas de amigos, los eventos locales, las fotos y los audios se quedan en este móvil y se pierden si desinstalas la app.',
+              Text(
+                tr(
+                  'La copia incluye tareas, progreso, textos, listas y dibujos. El perfil, las tarjetas de amigos, los eventos locales, las fotos y los audios se quedan en este móvil y se pierden si desinstalas la app.',
+                  'The copy includes tasks, progress, texts, lists and drawings. The profile, friend cards, local events, photos and audio stay on this phone and are lost if you uninstall the app.',
+                ),
               ),
               const SizedBox(height: 16),
               OutlinedButton.icon(
                 onPressed: backup,
                 icon: const Icon(Icons.copy_rounded),
-                label: const Text('Copiar datos'),
+                label: Text(tr('Copiar datos', 'Copy data')),
               ),
               TextButton(
                 onPressed: () async {
                   await restore();
                   if (ctx.mounted) rebuild(() {});
                 },
-                child: const Text('Restaurar desde el portapapeles'),
+                child: Text(
+                  tr(
+                    'Restaurar desde el portapapeles',
+                    'Restore from the clipboard',
+                  ),
+                ),
               ),
               if (!damaged) exportButton(ctx),
             ],
@@ -2205,16 +2461,25 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
             children: [
               Text(syncStatus, style: Theme.of(ctx).textTheme.titleMedium),
               if (portableAuth && !LifeSession.desktop.persistent)
-                const Text(
-                  'El almacén seguro del sistema no está disponible. Tu sesión se cerrará al salir de la aplicación.',
+                Text(
+                  tr(
+                    'El almacén seguro del sistema no está disponible. Tu sesión se cerrará al salir de la aplicación.',
+                    'The system\'s secure storage is not available. Your session will close when you leave the app.',
+                  ),
                 ),
               const SizedBox(height: 8),
               Text(
-                '${g.quests.length} tareas · ${g.completions.length} registros · ${g.notes.length} notas',
+                tr(
+                  '${g.quests.length} tareas · ${g.completions.length} registros · ${g.notes.length} notas',
+                  '${g.quests.length} tasks · ${g.completions.length} records · ${g.notes.length} notes',
+                ),
               ),
               const SizedBox(height: 8),
-              const Text(
-                'Tus tareas, días completados, subtareas, progreso y notas se guardan en el servidor de LifeQuest. Las fotos y los audios de las notas solo están en el dispositivo de origen.',
+              Text(
+                tr(
+                  'Tus tareas, días completados, subtareas, progreso y notas se guardan en el servidor de LifeQuest. Las fotos y los audios de las notas solo están en el dispositivo de origen.',
+                  'Your tasks, completed days, subtasks, progress and notes are saved on the LifeQuest server. Photos and audio in notes are only on the source device.',
+                ),
               ),
             ],
           ),
@@ -2224,22 +2489,25 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
             await sync();
             if (ctx.mounted) rebuild(() {});
           },
-          child: const Text('Sincronizar ahora'),
+          child: Text(tr('Sincronizar ahora', 'Sync now')),
         ),
         OutlinedButton.icon(
           onPressed: backup,
           icon: const Icon(Icons.copy_rounded),
-          label: const Text('Copiar datos'),
+          label: Text(tr('Copiar datos', 'Copy data')),
         ),
         if (!damaged) exportButton(ctx),
         if (canImportState(revision, g, dirty: dirty)) ...[
           const SizedBox(height: 14),
-          const Text(
-            '¿Vienes de la edición local? Copia tus datos en la otra aplicación y vuelve aquí. Solo se puede importar en una cuenta nueva.',
+          Text(
+            tr(
+              '¿Vienes de la edición local? Copia tus datos en la otra aplicación y vuelve aquí. Solo se puede importar en una cuenta nueva.',
+              'Coming from the local edition? Copy your data in the other app and come back here. It can only be imported into a new account.',
+            ),
           ),
           TextButton.icon(
             icon: const Icon(Icons.move_to_inbox_outlined),
-            label: const Text('Importar copia local'),
+            label: Text(tr('Importar copia local', 'Import local copy')),
             onPressed: () async {
               await importLocal(ctx);
               if (ctx.mounted) rebuild(() {});
@@ -2353,19 +2621,31 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
             return [
               if (local && widget.onOnline != null)
                 OptionRow(
-                  'Tu cuenta',
+                  tr('Tu cuenta', 'Your account'),
                   Icons.cloud_outlined,
-                  'Iniciar sesión o registrarme',
-                  'Accede a tus tareas desde otros dispositivos',
-                  'firebase cuenta online Google',
+                  tr('Iniciar sesión o registrarme', 'Sign in or sign up'),
+                  tr(
+                    'Accede a tus tareas desde otros dispositivos',
+                    'Access your tasks from other devices',
+                  ),
+                  tr(
+                    'firebase cuenta online Google',
+                    'firebase account online Google',
+                  ),
                   () => closeSession(forOnline: true),
                 ),
               OptionRow(
-                'Tu cuenta',
+                tr('Tu cuenta', 'Your account'),
                 Icons.badge_outlined,
-                'Editar perfil',
-                'Foto, nombre, usuario, biografía y correo',
-                'avatar datos personales bio biografia presentación',
+                tr('Editar perfil', 'Edit profile'),
+                tr(
+                  'Foto, nombre, usuario, biografía y correo',
+                  'Photo, name, username, bio and email',
+                ),
+                tr(
+                  'avatar datos personales bio biografia presentación',
+                  'avatar personal data bio biography introduction',
+                ),
                 () async {
                   await editProfile(ctx);
                   if (ctx.mounted) reload();
@@ -2373,22 +2653,34 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
               ),
               if (!local || androidPhone) ...[
                 OptionRow(
-                  'Tu cuenta',
+                  tr('Tu cuenta', 'Your account'),
                   Icons.lock_outline,
-                  'Cambiar contraseña',
+                  tr('Cambiar contraseña', 'Change password'),
                   local
-                      ? 'Protege la apertura de LifeQuest'
-                      : 'Seguridad de la cuenta',
-                  'acceso bloqueo clave',
+                      ? tr(
+                          'Protege la apertura de LifeQuest',
+                          'Protects opening LifeQuest',
+                        )
+                      : tr('Seguridad de la cuenta', 'Account security'),
+                  tr('acceso bloqueo clave', 'access lock password'),
                   () => openPassword(ctx, local),
                 ),
                 if (!local)
                   OptionRow(
-                    'Tu cuenta',
+                    tr('Tu cuenta', 'Your account'),
                     Icons.devices_rounded,
-                    'Acceso en otros dispositivos',
-                    'Usar la misma cuenta en móvil, tablet, ordenador y web',
-                    'google contraseña sincronización windows linux apple',
+                    tr(
+                      'Acceso en otros dispositivos',
+                      'Access on other devices',
+                    ),
+                    tr(
+                      'Usar la misma cuenta en móvil, tablet, ordenador y web',
+                      'Use the same account on phone, tablet, computer and web',
+                    ),
+                    tr(
+                      'google contraseña sincronización windows linux apple',
+                      'google password sync windows linux apple',
+                    ),
                     () async {
                       await push(const DeviceAccess());
                       if (mounted) setState(() {});
@@ -2396,11 +2688,14 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                   ),
                 if (!portableAuth)
                   OptionRow(
-                    'Tu cuenta',
+                    tr('Tu cuenta', 'Your account'),
                     Icons.link_rounded,
                     googleTitle,
                     googleHint,
-                    'google calendar vincular conexión',
+                    tr(
+                      'google calendar vincular conexión',
+                      'google calendar link connection',
+                    ),
                     () async {
                       await connectGoogle(ctx);
                       if (ctx.mounted) reload();
@@ -2408,21 +2703,41 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                   ),
               ],
               OptionRow(
-                'Personalización',
+                tr('Personalización', 'Personalisation'),
+                Icons.translate_rounded,
+                tr('Idioma', 'Language'),
+                english ? 'English' : 'Español',
+                'idioma lengua inglés español language english spanish',
+                () => push(const LanguagePage()),
+              ),
+              OptionRow(
+                tr('Personalización', 'Personalisation'),
                 Icons.accessibility_new_rounded,
-                'Accesibilidad',
-                'Lectura, contraste, movimiento y gestos',
-                'tamaño letra grande negrita accesible voz lector pantalla talkback voiceover teclado deslizar pestañas navegación',
+                tr('Accesibilidad', 'Accessibility'),
+                tr(
+                  'Lectura, contraste, movimiento y gestos',
+                  'Reading, contrast, motion and gestures',
+                ),
+                tr(
+                  'tamaño letra grande negrita accesible voz lector pantalla talkback voiceover teclado deslizar pestañas navegación',
+                  'size font large bold accessible voice screen reader talkback voiceover keyboard swipe tabs navigation language english spanish',
+                ),
                 () => push(
                   AccessibilityPage(widget.prefs, () => widget.onLook?.call()),
                 ),
               ),
               OptionRow(
-                'Personalización',
+                tr('Personalización', 'Personalisation'),
                 Icons.palette_outlined,
-                'Interfaz',
-                'Tema, colores, cristal e inicio',
-                'claro oscuro apariencia navegación tamaño compacto transparente glass',
+                tr('Interfaz', 'Interface'),
+                tr(
+                  'Tema, colores, cristal e inicio',
+                  'Theme, colors, glass and start page',
+                ),
+                tr(
+                  'claro oscuro apariencia navegación tamaño compacto transparente glass',
+                  'light dark appearance navigation size compact transparent glass',
+                ),
                 () => push(
                   LookPage(widget.prefs, (m) => widget.onTheme?.call(m), () {
                     widget.onLook?.call();
@@ -2431,126 +2746,188 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                 ),
               ),
               OptionRow(
-                'Personalización',
+                tr('Personalización', 'Personalisation'),
                 Icons.emoji_events_outlined,
-                'Pases y logros del perfil',
-                'Elige cuáles se ven y en qué orden',
-                'logros insignias pase temporada perfil vitrina orden',
+                tr(
+                  'Pases y logros del perfil',
+                  'Profile passes and achievements',
+                ),
+                tr(
+                  'Elige cuáles se ven y en qué orden',
+                  'Choose which are shown and in what order',
+                ),
+                tr(
+                  'logros insignias pase temporada perfil vitrina orden',
+                  'achievements badges pass season profile showcase order',
+                ),
                 () => push(showcaseEditor()),
               ),
               OptionRow(
-                'Personalización',
+                tr('Personalización', 'Personalisation'),
                 Icons.palette_outlined,
-                'Marco de la foto',
-                'Elige un color o deja la foto sin marco',
-                'perfil avatar borde transparente color',
+                tr('Marco de la foto', 'Photo frame'),
+                tr(
+                  'Elige un color o deja la foto sin marco',
+                  'Choose a color or leave the photo without a frame',
+                ),
+                tr(
+                  'perfil avatar borde transparente color',
+                  'profile avatar border transparent color',
+                ),
                 () => push(
                   StatefulBuilder(
-                    builder: (c, redraw) => SettingsBody('Marco de la foto', [
-                      Panel(
-                        Cosmetics(
-                          game: g,
-                          store: local ? widget.prefs : null,
-                          select: (v) {
-                            change(() {
-                              g.frame = 'default';
-                              g.avatarRing = v;
-                            });
-                            redraw(() {});
-                          },
-                        ),
-                      ),
-                    ]),
+                    builder: (c, redraw) =>
+                        SettingsBody(tr('Marco de la foto', 'Photo frame'), [
+                          Panel(
+                            Cosmetics(
+                              game: g,
+                              store: local ? widget.prefs : null,
+                              select: (v) {
+                                change(() {
+                                  g.frame = 'default';
+                                  g.avatarRing = v;
+                                });
+                                redraw(() {});
+                              },
+                            ),
+                          ),
+                        ]),
                   ),
                 ),
               ),
               if (Reminders.supported)
                 OptionRow(
-                  'Personalización',
+                  tr('Personalización', 'Personalisation'),
                   Icons.notifications_none_rounded,
-                  'Notificaciones',
-                  'Recordatorios de tareas y revisión diaria',
-                  'permisos alarmas sonido hora exacta',
+                  tr('Notificaciones', 'Notifications'),
+                  tr(
+                    'Recordatorios de tareas y revisión diaria',
+                    'Task reminders and daily review',
+                  ),
+                  tr(
+                    'permisos alarmas sonido hora exacta',
+                    'permissions alarms sound exact time',
+                  ),
                   () => push(
                     AlertsPage(widget.prefs, space, local, refreshReminders),
                   ),
                 ),
               if (androidPhone)
                 OptionRow(
-                  'Personalización',
+                  tr('Personalización', 'Personalisation'),
                   Icons.music_note_outlined,
-                  'Sonidos',
-                  'Al completar tareas, rachas y logros',
-                  'audio volumen silencio efectos recompensa',
+                  tr('Sonidos', 'Sounds'),
+                  tr(
+                    'Al completar tareas, rachas y logros',
+                    'When completing tasks, streaks and achievements',
+                  ),
+                  tr(
+                    'audio volumen silencio efectos recompensa',
+                    'audio volume silence effects reward',
+                  ),
                   () => push(SoundsPage(widget.prefs)),
                 ),
               if (androidPhone)
                 OptionRow(
-                  'Personalización',
+                  tr('Personalización', 'Personalisation'),
                   Icons.widgets_outlined,
                   'Widgets',
-                  'Racha, pase, pendientes, notas y resumen',
-                  'escritorio pantalla inicio privacidad',
+                  tr(
+                    'Racha, pase, pendientes, notas y resumen',
+                    'Streak, pass, pending, notes and summary',
+                  ),
+                  tr(
+                    'escritorio pantalla inicio privacidad',
+                    'home screen desktop privacy',
+                  ),
                   () => push(
                     WidgetsPage(widget.prefs, space, refreshReminders, game: g),
                   ),
                 ),
               OptionRow(
-                'Actividad y privacidad',
+                tr('Actividad y privacidad', 'Activity and privacy'),
                 Icons.ios_share_rounded,
-                'Compartir progreso',
-                'Vista previa de tu imagen',
-                'tarjeta nivel racha estadísticas',
+                tr('Compartir progreso', 'Share progress'),
+                tr('Vista previa de tu imagen', 'Preview of your image'),
+                tr(
+                  'tarjeta nivel racha estadísticas',
+                  'card level streak statistics',
+                ),
                 () => shareProgress(ctx),
               ),
               OptionRow(
-                'Actividad y privacidad',
+                tr('Actividad y privacidad', 'Activity and privacy'),
                 Icons.storage_rounded,
-                'Tus datos',
+                tr('Tus datos', 'Your data'),
                 local
-                    ? 'Copiar, restaurar y exportar'
-                    : 'Sincronizar y exportar',
-                'seguridad copia exportar importar respaldo excel csv json',
+                    ? tr(
+                        'Copiar, restaurar y exportar',
+                        'Copy, restore and export',
+                      )
+                    : tr('Sincronizar y exportar', 'Sync and export'),
+                tr(
+                  'seguridad copia exportar importar respaldo excel csv json',
+                  'security copy export import backup excel csv json',
+                ),
                 () => push(dataPage()),
               ),
               if (androidPhone)
                 OptionRow(
-                  'Actividad y privacidad',
+                  tr('Actividad y privacidad', 'Activity and privacy'),
                   Icons.admin_panel_settings_outlined,
-                  'Permisos del dispositivo',
-                  'Cámara, calendario, audio y avisos',
-                  'notificaciones micrófono galería',
+                  tr('Permisos del dispositivo', 'Device permissions'),
+                  tr(
+                    'Cámara, calendario, audio y avisos',
+                    'Camera, calendar, audio and reminders',
+                  ),
+                  tr(
+                    'notificaciones micrófono galería',
+                    'notifications microphone gallery',
+                  ),
                   () async {
                     try {
                       await phone.invokeMethod('settings');
                     } catch (_) {
-                      message('Abre los permisos en Ajustes de Android.');
+                      message(
+                        tr(
+                          'Abre los permisos en Ajustes de Android.',
+                          'Open the permissions in Android Settings.',
+                        ),
+                      );
                     }
                   },
                 ),
               if (androidPhone)
                 OptionRow(
-                  'Ayuda',
+                  tr('Ayuda', 'Help'),
                   Icons.system_update_alt,
-                  'Buscar actualizaciones',
-                  'Comprobar si hay una versión nueva',
-                  'actualizar versión apk',
+                  tr('Buscar actualizaciones', 'Check for updates'),
+                  tr(
+                    'Comprobar si hay una versión nueva',
+                    'See whether there is a new version',
+                  ),
+                  tr('actualizar versión apk', 'update version apk'),
                   () => checkForUpdate(ctx, manual: true),
                 ),
               OptionRow(
-                'Ayuda',
+                tr('Ayuda', 'Help'),
                 Icons.menu_book_outlined,
-                'Manual de usuario',
-                'Guías con imágenes paso a paso',
-                'preguntas instrucciones',
+                tr('Manual de usuario', 'User manual'),
+                tr(
+                  'Guías con imágenes paso a paso',
+                  'Step-by-step guides with images',
+                ),
+                tr('preguntas instrucciones', 'questions instructions'),
                 () => manual(ctx, reload),
               ),
               OptionRow(
-                'Sesión',
+                tr('Sesión', 'Session'),
                 Icons.logout,
-                'Cerrar sesión',
-                local ? 'Perfil local' : 'Cuenta en línea',
-                'salir desconectar',
+                tr('Cerrar sesión', 'Sign out'),
+                local
+                    ? tr('Perfil local', 'Local profile')
+                    : tr('Cuenta en línea', 'Online account'),
+                tr('salir desconectar', 'leave disconnect log out'),
                 closeSession,
                 alert: true,
               ),
@@ -2563,7 +2940,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   }
 
   final pageFocus = FocusNode(
-    debugLabel: 'Pestañas de LifeQuest',
+    debugLabel: tr('Pestañas de LifeQuest', 'LifeQuest tabs'),
     skipTraversal: true,
   );
   bool get swipeEnabled => widget.prefs.getBool('lq-swipe') ?? true;
@@ -2647,7 +3024,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     _ => profile(),
   };
   Widget assistant() => IconButton.filledTonal(
-    tooltip: 'Asistente de LifeQuest',
+    tooltip: tr('Asistente de LifeQuest', 'LifeQuest assistant'),
     onPressed: openAi,
     icon: Icon(Icons.auto_awesome_outlined, color: context.lq.lilac),
   );
@@ -2696,8 +3073,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                         container: true,
                         button: true,
                         selected: tab == i,
-                        label:
-                            '${labels[i]}, pestaña ${tabs.indexOf(i) + 1} de ${tabs.length}',
+                        label: tr(
+                          '${labels[i]}, pestaña ${tabs.indexOf(i) + 1} de ${tabs.length}',
+                          '${labels[i]}, tab ${tabs.indexOf(i) + 1} of ${tabs.length}',
+                        ),
                         child: Tooltip(
                           excludeFromSemantics: true,
                           message: labels[i],
@@ -2759,7 +3138,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                         ? OutlinedButton.icon(
                             onPressed: openAi,
                             icon: const Icon(Icons.auto_awesome_outlined),
-                            label: const Text('Asistente IA'),
+                            label: Text(tr('Asistente IA', 'AI assistant')),
                           )
                         : assistant(),
                   ],
@@ -2776,10 +3155,12 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                     child: Icon(Icons.person_outline, color: context.lq.lilac),
                   ),
                   title: Text(
-                    local ? 'Perfil local' : 'Mi perfil',
+                    local
+                        ? tr('Perfil local', 'Local profile')
+                        : tr('Mi perfil', 'My profile'),
                     style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
-                  subtitle: Text('Nivel $level'),
+                  subtitle: Text(tr('Nivel $level', 'Level $level')),
                   trailing: const Icon(Icons.chevron_right),
                 ),
               ),
@@ -2802,19 +3183,24 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (syncing) ...[
-                    const CircularProgressIndicator(),
+                    const LoadingCircle(),
                     const SizedBox(height: 20),
-                    const Text('Cargando tus tareas y tu progreso…'),
+                    Text(
+                      tr(
+                        'Cargando tus tareas y tu progreso…',
+                        'Loading your tasks and your progress…',
+                      ),
+                    ),
                   ] else ...[
                     Text(syncStatus, textAlign: TextAlign.center),
                     const SizedBox(height: 16),
                     FilledButton(
                       onPressed: sync,
-                      child: const Text('Reintentar'),
+                      child: Text(tr('Reintentar', 'Retry')),
                     ),
                     TextButton(
                       onPressed: closeSession,
-                      child: const Text('Cerrar sesión'),
+                      child: Text(tr('Cerrar sesión', 'Sign out')),
                     ),
                   ],
                 ],
@@ -2832,17 +3218,20 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
               Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text(
-                    'No se ha podido abrir la copia local. Se conserva para recuperarla.',
+                  Text(
+                    tr(
+                      'No se ha podido abrir la copia local. Se conserva para recuperarla.',
+                      'The local copy could not be opened. It is kept so it can be recovered.',
+                    ),
                   ),
                   TextButton(
                     onPressed: backup,
-                    child: const Text('Copiar datos'),
+                    child: Text(tr('Copiar datos', 'Copy data')),
                   ),
                   if (local)
                     TextButton(
                       onPressed: restore,
-                      child: const Text('Restaurar copia'),
+                      child: Text(tr('Restaurar copia', 'Restore copy')),
                     ),
                 ],
               ),
@@ -2857,7 +3246,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         wide = size.width >= 1120 && scale < 21 && !landscape,
         short = size.width < 380 || scale > 17;
     final entries = tabs;
-    final label = tab == 2 ? 'Nueva nota' : 'Nueva tarea';
+    final label = tab == 2
+        ? tr('Nueva nota', 'New note')
+        : tr('Nueva tarea', 'New task');
     void add() {
       if (tab == 2) {
         editNote();
@@ -2914,30 +3305,37 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                         children: [
                           if (storageError)
                             MaterialBanner(
-                              content: const Text(
-                                'No se pudo guardar. Conserva una copia antes de salir.',
+                              content: Text(
+                                tr(
+                                  'No se pudo guardar. Conserva una copia antes de salir.',
+                                  'Could not save. Keep a copy before leaving.',
+                                ),
                               ),
                               actions: [
                                 TextButton(
                                   onPressed: backup,
-                                  child: const Text('Copiar'),
+                                  child: Text(tr('Copiar', 'Copy')),
                                 ),
                                 TextButton(
                                   onPressed: persist,
-                                  child: const Text('Reintentar'),
+                                  child: Text(tr('Reintentar', 'Retry')),
                                 ),
                               ],
                             ),
                           if (!local &&
                               dirty &&
                               !syncing &&
-                              syncStatus != 'Pendiente de sincronizar')
+                              syncStatus !=
+                                  tr(
+                                    'Pendiente de sincronizar',
+                                    'Waiting to sync',
+                                  ))
                             MaterialBanner(
                               content: Text(syncStatus),
                               actions: [
                                 TextButton(
                                   onPressed: sync,
-                                  child: const Text('Reintentar'),
+                                  child: Text(tr('Reintentar', 'Retry')),
                                 ),
                               ],
                             ),
@@ -3051,13 +3449,13 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                           highlight: i == tab,
                           child: Icon(icons[i]),
                         ),
-                        label: const [
-                          'Hoy',
-                          'Agenda',
-                          'Notas',
-                          'Pase',
+                        label: [
+                          tr('Hoy', 'Today'),
+                          tr('Agenda', 'Calendar'),
+                          tr('Notas', 'Notes'),
+                          tr('Pase', 'Pass'),
                           'Ranking',
-                          'Perfil',
+                          tr('Perfil', 'Profile'),
                         ][i],
                       ),
                   ],

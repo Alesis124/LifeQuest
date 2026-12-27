@@ -208,6 +208,8 @@ void main() {
           await t.pumpAndSettle();
           await tap(t, find.text('Continuar'));
           expect(sent, ['Libre_1']);
+          expect(find.text('Elige tu idioma'), findsOneWidget);
+          await tap(t, find.text('Continuar'));
           expect(find.text('Tu foto de perfil'), findsOneWidget);
           expect(find.byKey(const ValueKey('avatar-Zorro')), findsOneWidget);
           await tap(t, find.text('Continuar'));

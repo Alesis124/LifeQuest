@@ -1,4 +1,5 @@
 import 'note_data.dart';
+import 'i18n.dart';
 
 /// Notas que entran y salen como texto: es lo que permite usar el botón
 /// «Compartir» con Google Keep y con cualquier otra app de notas.
@@ -50,21 +51,65 @@ Set<String> tagsOf(Memo m) => {
 };
 
 /// Puntos de partida para escribir, como las plantillas de Notion.
-final noteTemplates = <(String, Memo Function())>[
-  ('Lista de la compra', () => _list('Compra', ['Fruta', 'Verdura', 'Pan'])),
+List<(String, Memo Function())>
+get noteTemplates => <(String, Memo Function())>[
   (
-    'Proyecto',
-    () => _list('Proyecto', [
-      'Definir el objetivo',
-      'Dividirlo en pasos',
-      'Hacer el primer paso',
-      'Revisar el resultado',
+    tr('Lista de la compra', 'Shopping list'),
+    () => _list(tr('Compra', 'Shopping'), [
+      tr('Fruta', 'Fruit'),
+      tr('Verdura', 'Vegetables'),
+      tr('Pan', 'Bread'),
     ]),
   ),
-  ('Plan semanal', () => _text('Semana', 'Lunes:\nMartes:\nMiércoles:\nJueves:\nViernes:\nSábado:\nDomingo:')),
-  ('Reunión', () => _text('Reunión', 'Fecha:\nAsistentes:\nTemas:\nAcuerdos:\nPendiente:')),
-  ('Estudio', () => _text('Apuntes', 'Asignatura:\nTema:\nIdeas clave:\nDudas:')),
-  ('Diario', () => _text('Diario', 'Lo mejor del día:\nAlgo que mejorar:\nMañana quiero:')),
+  (
+    tr('Proyecto', 'Project'),
+    () => _list(tr('Proyecto', 'Project'), [
+      tr('Definir el objetivo', 'Define the goal'),
+      tr('Dividirlo en pasos', 'Split it into steps'),
+      tr('Hacer el primer paso', 'Do the first step'),
+      tr('Revisar el resultado', 'Review the result'),
+    ]),
+  ),
+  (
+    tr('Plan semanal', 'Weekly plan'),
+    () => _text(
+      tr('Semana', 'Week'),
+      tr(
+        'Lunes:\nMartes:\nMiércoles:\nJueves:\nViernes:\nSábado:\nDomingo:',
+        'Monday:\nTuesday:\nWednesday:\nThursday:\nFriday:\nSaturday:\nSunday:',
+      ),
+    ),
+  ),
+  (
+    tr('Reunión', 'Meeting'),
+    () => _text(
+      tr('Reunión', 'Meeting'),
+      tr(
+        'Fecha:\nAsistentes:\nTemas:\nAcuerdos:\nPendiente:',
+        'Date:\nAttendees:\nTopics:\nAgreements:\nPending:',
+      ),
+    ),
+  ),
+  (
+    tr('Estudio', 'Study'),
+    () => _text(
+      tr('Apuntes', 'Class notes'),
+      tr(
+        'Asignatura:\nTema:\nIdeas clave:\nDudas:',
+        'Subject:\nTopic:\nKey ideas:\nQuestions:',
+      ),
+    ),
+  ),
+  (
+    tr('Diario', 'Journal'),
+    () => _text(
+      tr('Diario', 'Journal'),
+      tr(
+        'Lo mejor del día:\nAlgo que mejorar:\nMañana quiero:',
+        'Best part of the day:\nSomething to improve:\nTomorrow I want to:',
+      ),
+    ),
+  ),
 ];
 Memo _text(String title, String body) => Memo()
   ..title = title

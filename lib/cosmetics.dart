@@ -6,6 +6,7 @@ import 'model.dart';
 import 'photo_colors.dart';
 import 'style.dart';
 import 'vector.dart';
+import 'i18n.dart';
 
 Color profileRing(BuildContext context, Game game) {
   final chosen = ringColor(game.avatarRing);
@@ -39,7 +40,7 @@ class Cosmetics extends StatelessWidget {
         ringColor(game.avatarRing) == null;
     final ring = profileRing(context, game);
     final choices = <String, (String, Color)>{
-      'auto': ('Del tema', context.lq.lilac),
+      'auto': (tr('Del tema', 'Theme color'), context.lq.lilac),
       ...photoColors,
     };
     final selected = inherited
@@ -55,7 +56,9 @@ class Cosmetics extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         Text(
-          inherited ? 'Color de temporada' : choices[selected]!.$1,
+          inherited
+              ? tr('Color de temporada', 'Season color')
+              : choices[selected]!.$1,
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.titleMedium,
         ),

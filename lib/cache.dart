@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'model.dart';
+import 'i18n.dart';
 
 /// One preference holds a matching snapshot, server revision and dirty flag.
 /// Never replace an unreadable copy with an empty state.
@@ -37,7 +38,7 @@ class QuestCache {
     });
     final saved = queue.then((_) async {
       if (!await prefs.setString(key, text))
-        throw StateError('No se pudo guardar');
+        throw StateError(tr('No se pudo guardar', 'Could not save'));
     });
     queue = saved.catchError((Object _) {});
     return saved;

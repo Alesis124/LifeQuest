@@ -56,7 +56,9 @@ Escribe tus planes con tus palabras y el asistente propone tareas que tú revisa
 
 ### A tu gusto
 
-Temas claro y oscuro, colores, efecto cristal, texto grande, alto contraste, menos movimiento y uso con lector de pantalla.
+En español o en inglés, con temas claro y oscuro, colores y efecto cristal.
+
+Pensada también para usarla sin ver la pantalla: con TalkBack cada botón, casilla y foto tiene nombre, se puede saltar entre secciones y los avisos se leen solos. Además, texto grande, alto contraste y menos movimiento.
 
 <img src="assets/help/interfaz.png" alt="Personalización" width="240">
 

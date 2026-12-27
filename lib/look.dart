@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'manual.dart';
 import 'note_data.dart';
 import 'style.dart';
+import 'i18n.dart';
 
 QuestPalette readLook(
   SharedPreferences prefs,
@@ -74,13 +75,13 @@ class _OptionsPageState extends State<OptionsPage> {
     final p = context.lq;
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          'Ajustes',
+        title: Text(
+          tr('Ajustes', 'Settings'),
           style: TextStyle(fontWeight: FontWeight.w800),
         ),
         actions: [
           IconButton(
-            tooltip: 'Ayuda',
+            tooltip: tr('Ayuda', 'Help'),
             onPressed: () {
               if (widget.help != null) {
                 widget.help!(context, reload);
@@ -115,7 +116,7 @@ class _OptionsPageState extends State<OptionsPage> {
                       textInputAction: TextInputAction.search,
                       decoration: InputDecoration(
                         prefixIcon: const Icon(Icons.search_rounded),
-                        hintText: 'Buscar en ajustes',
+                        hintText: tr('Buscar en ajustes', 'Search settings'),
                         filled: true,
                         fillColor: p.surface,
                         border: OutlineInputBorder(
@@ -125,7 +126,7 @@ class _OptionsPageState extends State<OptionsPage> {
                         suffixIcon: search.text.isEmpty
                             ? null
                             : IconButton(
-                                tooltip: 'Borrar búsqueda',
+                                tooltip: tr('Borrar búsqueda', 'Clear search'),
                                 onPressed: () {
                                   search.clear();
                                   reload();
@@ -135,46 +136,61 @@ class _OptionsPageState extends State<OptionsPage> {
                       ),
                     ),
                     if (rows.isEmpty)
-                      const Padding(
+                      Padding(
                         padding: EdgeInsets.symmetric(vertical: 30),
-                        child: Text('Prueba con «color», «amigos» o «avisos».'),
+                        child: Text(
+                          tr(
+                            'Prueba con «color», «amigos» o «avisos».',
+                            'Try «color», «friends» or «reminders».',
+                          ),
+                        ),
                       ),
                     for (final group in rows.map((r) => r.group).toSet()) ...[
-                      InkWell(
-                        borderRadius: BorderRadius.circular(12),
-                        onTap: terms.isNotEmpty
-                            ? null
-                            : () => setState(() {
-                                if (!folded.remove(group)) folded.add(group);
-                              }),
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(8, 19, 8, 10),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  group,
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 17,
-                                    color: p.lilac,
+                      MergeSemantics(
+                        child: Semantics(
+                          header: true,
+                          button: terms.isEmpty,
+                          expanded: terms.isNotEmpty || !folded.contains(group),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(12),
+                            onTap: terms.isNotEmpty
+                                ? null
+                                : () => setState(() {
+                                    if (!folded.remove(group))
+                                      folded.add(group);
+                                  }),
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(8, 19, 8, 10),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      group,
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 17,
+                                        color: p.lilac,
+                                      ),
+                                    ),
                                   ),
-                                ),
+                                  if (terms.isEmpty)
+                                    AnimatedRotation(
+                                      duration:
+                                          MediaQuery.disableAnimationsOf(
+                                            context,
+                                          )
+                                          ? Duration.zero
+                                          : const Duration(milliseconds: 230),
+                                      curve: Curves.easeOutCubic,
+                                      turns: folded.contains(group) ? 0 : .5,
+                                      child: Icon(
+                                        Icons.expand_more,
+                                        color: p.lilac,
+                                      ),
+                                    ),
+                                ],
                               ),
-                              if (terms.isEmpty)
-                                AnimatedRotation(
-                                  duration:
-                                      MediaQuery.disableAnimationsOf(context)
-                                      ? Duration.zero
-                                      : const Duration(milliseconds: 230),
-                                  curve: Curves.easeOutCubic,
-                                  turns: folded.contains(group) ? 0 : .5,
-                                  child: Icon(
-                                    Icons.expand_more,
-                                    color: p.lilac,
-                                  ),
-                                ),
-                            ],
+                            ),
                           ),
                         ),
                       ),
@@ -247,7 +263,7 @@ class _OptionsPageState extends State<OptionsPage> {
                     Padding(
                       padding: const EdgeInsets.only(top: 24),
                       child: Text(
-                        'Versión 1.5.0',
+                        tr('Versión 1.6.0', 'Version 1.6.0'),
                         textAlign: TextAlign.center,
                         style: TextStyle(color: p.subtle, fontSize: 13),
                       ),
@@ -339,7 +355,14 @@ class _LookPageState extends State<LookPage> {
     } catch (_) {
       if (mounted)
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('No se pudo guardar la preferencia.')),
+          SnackBar(
+            content: Text(
+              tr(
+                'No se pudo guardar la preferencia.',
+                'Could not save the preference.',
+              ),
+            ),
+          ),
         );
     }
   }
@@ -353,7 +376,7 @@ class _LookPageState extends State<LookPage> {
       padding: const EdgeInsets.only(top: 20, bottom: 9, left: 4),
       child: Text(s, style: title.copyWith(color: p.lilac)),
     );
-    return SettingsBody('Interfaz', [
+    return SettingsBody(tr('Interfaz', 'Interface'), [
       Panel(
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -364,7 +387,7 @@ class _LookPageState extends State<LookPage> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    '${accentChoices[p.tone].$1} · ${p.glass ? 'Cristal' : 'Sólido'}',
+                    '${accentChoices[p.tone].$1} · ${p.glass ? tr('Cristal', 'Glass') : tr('Sólido', 'Solid')}',
                     style: title,
                   ),
                 ),
@@ -375,10 +398,22 @@ class _LookPageState extends State<LookPage> {
               spacing: 8,
               runSpacing: 4,
               children: [
-                for (final x in const [
-                  (ThemeMode.system, Icons.brightness_auto_outlined, 'Sistema'),
-                  (ThemeMode.light, Icons.light_mode_outlined, 'Claro'),
-                  (ThemeMode.dark, Icons.dark_mode_outlined, 'Oscuro'),
+                for (final x in [
+                  (
+                    ThemeMode.system,
+                    Icons.brightness_auto_outlined,
+                    tr('Sistema', 'System'),
+                  ),
+                  (
+                    ThemeMode.light,
+                    Icons.light_mode_outlined,
+                    tr('Claro', 'Light'),
+                  ),
+                  (
+                    ThemeMode.dark,
+                    Icons.dark_mode_outlined,
+                    tr('Oscuro', 'Dark'),
+                  ),
                 ])
                   ChoiceChip(
                     key: ValueKey('theme-' + x.$1.name),
@@ -399,17 +434,23 @@ class _LookPageState extends State<LookPage> {
               runSpacing: 6,
               children: [
                 for (final (i, c) in accentChoices.indexed)
-                  Semantics(
-                    selected: p.tone == i,
-                    child: IconButton(
-                      tooltip: c.$1,
-                      onPressed: () => put('look-tone', i),
-                      icon: CircleAvatar(
-                        radius: 17,
-                        backgroundColor: Color(p.light ? c.$2 : c.$3),
-                        child: p.tone == i
-                            ? Icon(Icons.check_rounded, color: p.ink, size: 22)
-                            : null,
+                  MergeSemantics(
+                    child: Semantics(
+                      selected: p.tone == i,
+                      child: IconButton(
+                        tooltip: c.$1,
+                        onPressed: () => put('look-tone', i),
+                        icon: CircleAvatar(
+                          radius: 17,
+                          backgroundColor: Color(p.light ? c.$2 : c.$3),
+                          child: p.tone == i
+                              ? Icon(
+                                  Icons.check_rounded,
+                                  color: p.ink,
+                                  size: 22,
+                                )
+                              : null,
+                        ),
                       ),
                     ),
                   ),
@@ -423,43 +464,61 @@ class _LookPageState extends State<LookPage> {
         SwitchListTile(
           value: p.glass,
           onChanged: p.contrast ? null : (v) => put('look-glass', v),
-          title: const Text('Efecto cristal'),
+          title: Text(tr('Efecto cristal', 'Glass effect')),
           subtitle: Text(
             p.contrast
-                ? 'En pausa por el contraste alto.'
-                : 'Paneles translúcidos sobre un fondo de color difuminado.',
+                ? tr(
+                    'En pausa por el contraste alto.',
+                    'Paused because of high contrast.',
+                  )
+                : tr(
+                    'Paneles translúcidos sobre un fondo de color difuminado.',
+                    'Translucent panels over a blurred colour background.',
+                  ),
           ),
         ),
         SwitchListTile(
           value: p.compact,
           onChanged: p.contrast ? null : (v) => put('look-compact', v),
-          title: const Text('Diseño compacto'),
+          title: Text(tr('Diseño compacto', 'Compact layout')),
           subtitle: Text(
             p.contrast
-                ? 'En pausa por el contraste alto.'
-                : 'Reduce los espacios entre controles.',
+                ? tr(
+                    'En pausa por el contraste alto.',
+                    'Paused because of high contrast.',
+                  )
+                : tr(
+                    'Reduce los espacios entre controles.',
+                    'Reduces the space between controls.',
+                  ),
           ),
         ),
       ]),
-      label('Movimiento'),
+      label(tr('Movimiento', 'Motion')),
       OptionGroup([
         SwitchListTile(
           value: prefs.getBool('look-still') ?? false,
           onChanged: (v) => put('look-still', v),
-          title: const Text('Reducir movimiento'),
-          subtitle: const Text(
-            'Limita las animaciones. Se respeta también el ajuste del sistema.',
+          title: Text(tr('Reducir movimiento', 'Reduce motion')),
+          subtitle: Text(
+            tr(
+              'Limita las animaciones. Se respeta también el ajuste del sistema.',
+              'Limits animations. The system setting is respected too.',
+            ),
           ),
         ),
       ]),
-      label('Navegación'),
+      label(tr('Navegación', 'Navigation')),
       OptionGroup([
         SwitchListTile(
           value: p.shortNav,
           onChanged: (v) => put('look-nav', v),
-          title: const Text('Solo la etiqueta activa'),
-          subtitle: const Text(
-            'En la barra inferior se muestra el nombre de la sección abierta.',
+          title: Text(tr('Solo la etiqueta activa', 'Only the active label')),
+          subtitle: Text(
+            tr(
+              'En la barra inferior se muestra el nombre de la sección abierta.',
+              'The bottom bar shows the name of the open section.',
+            ),
           ),
         ),
         Padding(
@@ -469,15 +528,17 @@ class _LookPageState extends State<LookPage> {
             initialValue: [0, 1, 2, 3, 5].contains(prefs.getInt('look-home'))
                 ? prefs.getInt('look-home')
                 : 0,
-            decoration: const InputDecoration(labelText: 'Página al iniciar'),
+            decoration: InputDecoration(
+              labelText: tr('Página al iniciar', 'Start page'),
+            ),
             key: ValueKey(prefs.getInt('look-home') ?? 0),
             items: [
-              for (final entry in const {
-                0: 'Hoy',
-                1: 'Agenda',
-                2: 'Notas',
-                3: 'Pase',
-                5: 'Perfil',
+              for (final entry in {
+                0: tr('Hoy', 'Today'),
+                1: tr('Agenda', 'Calendar'),
+                2: tr('Notas', 'Notes'),
+                3: tr('Pase', 'Pass'),
+                5: tr('Perfil', 'Profile'),
               }.entries)
                 DropdownMenuItem(value: entry.key, child: Text(entry.value)),
             ],
@@ -490,7 +551,7 @@ class _LookPageState extends State<LookPage> {
       const SizedBox(height: 14),
       TextButton.icon(
         icon: const Icon(Icons.restart_alt_rounded),
-        label: const Text('Restablecer interfaz'),
+        label: Text(tr('Restablecer interfaz', 'Reset interface')),
         onPressed: () async {
           for (final key in [
             'look-still',
@@ -551,7 +612,14 @@ class _AccessibilityPageState extends State<AccessibilityPage> {
     } catch (_) {
       if (mounted)
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('No se pudo guardar la preferencia.')),
+          SnackBar(
+            content: Text(
+              tr(
+                'No se pudo guardar la preferencia.',
+                'Could not save the preference.',
+              ),
+            ),
+          ),
         );
     }
   }
@@ -584,31 +652,34 @@ class _AccessibilityPageState extends State<AccessibilityPage> {
       value: prefs.getBool(key) ?? initial,
       onChanged: (v) => put(key, v),
     );
-    return SettingsBody('Accesibilidad', [
-      heading('Lectura'),
+    return SettingsBody(tr('Accesibilidad', 'Accessibility'), [
+      heading(tr('Lectura', 'Reading')),
       OptionGroup([
         Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Tamaño del texto',
+              Text(
+                tr('Tamaño del texto', 'Text size'),
                 style: TextStyle(fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 6),
-              const Text(
-                'Si la letra del sistema es mayor, se conserva su tamaño.',
+              Text(
+                tr(
+                  'Si la letra del sistema es mayor, se conserva su tamaño.',
+                  'If the system font is larger, its size is kept.',
+                ),
               ),
               const SizedBox(height: 10),
               Wrap(
                 spacing: 8,
                 runSpacing: 4,
                 children: [
-                  for (final (i, name) in const [
-                    'Sistema',
-                    'Grande',
-                    'Muy grande',
+                  for (final (i, name) in [
+                    tr('Sistema', 'System'),
+                    tr('Grande', 'Large'),
+                    tr('Muy grande', 'Very large'),
                   ].indexed)
                     ChoiceChip(
                       label: Text(name),
@@ -622,33 +693,48 @@ class _AccessibilityPageState extends State<AccessibilityPage> {
         ),
         toggle(
           'access-bold',
-          'Texto en negrita',
-          'Destaca el texto en toda la aplicación.',
+          tr('Texto en negrita', 'Bold text'),
+          tr(
+            'Destaca el texto en toda la aplicación.',
+            'Makes text stand out across the whole app.',
+          ),
         ),
         toggle(
           'access-contrast',
-          'Contraste alto',
-          'Refuerza el texto y los bordes. Suspende el cristal y el diseño compacto sin perder tus preferencias.',
+          tr('Contraste alto', 'High contrast'),
+          tr(
+            'Refuerza el texto y los bordes. Suspende el cristal y el diseño compacto sin perder tus preferencias.',
+            'Strengthens text and borders. Pauses glass and compact layout without losing your preferences.',
+          ),
         ),
       ]),
-      heading('Movimiento y navegación'),
+      heading(tr('Movimiento y navegación', 'Motion and navigation')),
       OptionGroup([
         toggle(
           'look-still',
-          'Reducir movimiento',
-          'La llama y los cambios de sección quedan sin animación.',
+          tr('Reducir movimiento', 'Reduce motion'),
+          tr(
+            'La llama y los cambios de sección quedan sin animación.',
+            'The flame and section changes are not animated.',
+          ),
         ),
         toggle(
           'lq-swipe',
-          'Deslizar entre pestañas',
-          'Hacia la derecha para volver a la pestaña anterior y hacia la izquierda para avanzar.',
+          tr('Deslizar entre pestañas', 'Swipe between tabs'),
+          tr(
+            'Hacia la derecha para volver a la pestaña anterior y hacia la izquierda para avanzar.',
+            'To the right to go back to the previous tab and to the left to move forward.',
+          ),
           initial: true,
         ),
       ]),
-      heading('Lector de pantalla y teclado'),
-      const Panel(
+      heading(tr('Lector de pantalla y teclado', 'Screen reader and keyboard')),
+      Panel(
         Text(
-          'Con TalkBack o VoiceOver, recorre los controles y toca dos veces para activarlos. Puedes cambiar de sección con la barra de pestañas. Al detectar la navegación accesible del sistema, LifeQuest reserva los gestos para el lector.\n\nCon teclado, usa Tab para recorrer los controles y Entrar para activarlos. Ctrl + Re Pág vuelve a la pestaña anterior y Ctrl + Av Pág avanza.',
+          tr(
+            'Con TalkBack o VoiceOver, recorre los controles y toca dos veces para activarlos. Puedes cambiar de sección con la barra de pestañas. Al detectar la navegación accesible del sistema, LifeQuest reserva los gestos para el lector.\n\nCon teclado, usa Tab para recorrer los controles y Entrar para activarlos. Ctrl + Re Pág vuelve a la pestaña anterior y Ctrl + Av Pág avanza.',
+            'With TalkBack or VoiceOver, move through the controls and double-tap to activate them. You can change section with the tab bar. When system accessible navigation is detected, LifeQuest leaves the gestures to the reader.\n\nWith a keyboard, use Tab to move through the controls and Enter to activate them. Ctrl + Page Up goes back to the previous tab and Ctrl + Page Down moves forward.',
+          ),
         ),
       ),
     ]);

@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'phone.dart';
 import 'reminders.dart';
+import 'i18n.dart';
 
 const welcomeKey = 'lq-welcome';
 
@@ -31,20 +32,23 @@ Future<void> welcome(BuildContext context, SharedPreferences prefs) async {
     context: context,
     builder: (c) => AlertDialog(
       scrollable: true,
-      title: const Text('Un último paso'),
+      title: Text(tr('Un último paso', 'One last step')),
       content: Text(
-        'Android pide estos permisos en sus ajustes. Activa el interruptor y vuelve atrás.'
-        '${exact ? '' : '\n\n• Alarmas exactas: para que los avisos lleguen a su hora.'}'
-        '${installs! ? '' : '\n\n• Instalar apps: para actualizar LifeQuest desde la propia app.'}',
+        tr(
+          'Android pide estos permisos en sus ajustes. Activa el interruptor y vuelve atrás.'
+              '${exact ? '' : '\n\n• Alarmas exactas: para que los avisos lleguen a su hora.'}'
+              '${installs! ? '' : '\n\n• Instalar apps: para actualizar LifeQuest desde la propia app.'}',
+          'Android asks for these permissions in its settings. Turn on the switch and go back.${exact ? '' : '\n\n• Exact alarms: so reminders arrive on time.'}${installs ? '' : '\n\n• Install apps: to update LifeQuest from the app itself.'}',
+        ),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(c, false),
-          child: const Text('Ahora no'),
+          child: Text(tr('Ahora no', 'Not now')),
         ),
         FilledButton(
           onPressed: () => Navigator.pop(c, true),
-          child: const Text('Continuar'),
+          child: Text(tr('Continuar', 'Continue')),
         ),
       ],
     ),

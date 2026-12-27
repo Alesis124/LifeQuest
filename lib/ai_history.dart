@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'style.dart';
+import 'i18n.dart';
 
 /// Conversaciones anteriores del asistente. Se guardan solo en este
 /// dispositivo, al empezar una nueva.
@@ -64,16 +65,21 @@ class _AiHistoryPageState extends State<AiHistoryPage> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('Borrar del historial'),
-        content: const Text('Las tareas que ya creaste se conservan.'),
+        title: Text(tr('Borrar del historial', 'Delete from history')),
+        content: Text(
+          tr(
+            'Las tareas que ya creaste se conservan.',
+            'Tasks you already created are kept.',
+          ),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(c, false),
-            child: const Text('Cancelar'),
+            child: Text(tr('Cancelar', 'Cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(c, true),
-            child: const Text('Borrar'),
+            child: Text(tr('Borrar', 'Delete')),
           ),
         ],
       ),
@@ -98,7 +104,7 @@ class _AiHistoryPageState extends State<AiHistoryPage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '${m['role']}',
+                        trData('${m['role']}'),
                         style: TextStyle(
                           color: c.lq.lilac,
                           fontWeight: FontWeight.w700,
@@ -120,14 +126,17 @@ class _AiHistoryPageState extends State<AiHistoryPage> {
   Widget build(BuildContext context) {
     final entries = widget.history.read();
     return Scaffold(
-      appBar: AppBar(title: const Text('Historial')),
+      appBar: AppBar(title: Text(tr('Historial', 'History'))),
       body: SafeArea(
         child: entries.isEmpty
-            ? const Center(
+            ? Center(
                 child: Padding(
                   padding: EdgeInsets.all(28),
                   child: Text(
-                    'Cuando empieces una conversación nueva, la anterior aparecerá aquí.',
+                    tr(
+                      'Cuando empieces una conversación nueva, la anterior aparecerá aquí.',
+                      'When you start a new conversation, the previous one will appear here.',
+                    ),
                     textAlign: TextAlign.center,
                   ),
                 ),
@@ -139,14 +148,14 @@ class _AiHistoryPageState extends State<AiHistoryPage> {
                     ListTile(
                       leading: const Icon(Icons.forum_outlined),
                       title: Text(
-                        '${messagesOf(entry).where((m) => m['role'] == 'Tú').firstOrNull?['text'] ?? 'Conversación'}',
+                        '${messagesOf(entry).where((m) => m['role'] == 'Tú').firstOrNull?['text'] ?? tr('Conversación', 'Conversation')}',
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
                       subtitle: Text(when(entry)),
                       onTap: () => open(entry),
                       trailing: IconButton(
-                        tooltip: 'Borrar',
+                        tooltip: tr('Borrar', 'Delete'),
                         icon: const Icon(Icons.delete_outline),
                         onPressed: () => remove(entry),
                       ),

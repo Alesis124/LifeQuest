@@ -1,3 +1,4 @@
+import 'a11y.dart';
 import 'dart:async';
 
 import 'onboarding.dart';
@@ -18,6 +19,8 @@ import 'google_access.dart';
 import 'phone.dart' show androidPhone;
 import 'spark.dart';
 import 'style.dart';
+import 'i18n.dart';
+import 'language.dart';
 
 export 'api.dart';
 
@@ -55,7 +58,7 @@ class _AccountGateState extends State<AccountGate> {
     stream: session,
     builder: (context, s) {
       if (s.connectionState == ConnectionState.waiting)
-        return const Scaffold(body: Center(child: CircularProgressIndicator()));
+        return const Scaffold(body: Center(child: LoadingCircle()));
       final u = s.data;
       _updateAccount(u?.uid);
       return u == null
@@ -77,9 +80,15 @@ bool provisionalName(String name) =>
     RegExp(r'^user_[a-f0-9]{12}$', caseSensitive: false).hasMatch(name);
 String? usernameError(String name) {
   if (!RegExp(r'^[A-Za-z0-9_]{3,32}$').hasMatch(name))
-    return 'Usa entre 3 y 32 letras sin tildes, números o guiones bajos.';
+    return tr(
+      'Usa entre 3 y 32 letras sin tildes, números o guiones bajos.',
+      'Use 3 to 32 letters without accents, numbers or underscores.',
+    );
   if (provisionalName(name))
-    return 'Elige un nombre distinto del identificador provisional.';
+    return tr(
+      'Elige un nombre distinto del identificador provisional.',
+      'Choose a name different from the temporary identifier.',
+    );
   return null;
 }
 
@@ -114,7 +123,7 @@ class _ProfileGateState extends State<ProfileGate> {
     try {
       final result = await api('/profile', expectedUser: widget.user.uid);
       if (result is! Map || result['name'] is! String) {
-        throw const FormatException('Perfil inválido');
+        throw FormatException(tr('Perfil inválido', 'Invalid profile'));
       }
       if (provisionalName(result['name'])) _closeCachedRoutes();
       return result;
@@ -137,7 +146,7 @@ class _ProfileGateState extends State<ProfileGate> {
       if (s.connectionState != ConnectionState.done) {
         if (quickStart && widget.allowCached)
           return widget.home(widget.user, profile);
-        return const Scaffold(body: Center(child: CircularProgressIndicator()));
+        return const Scaffold(body: Center(child: LoadingCircle()));
       }
       if (s.hasError &&
           (offline || quickStart) &&
@@ -158,7 +167,12 @@ class _ProfileGateState extends State<ProfileGate> {
                   if (widget.allowCached && isConnectionError(s.error!))
                     TextButton.icon(
                       icon: const Icon(Icons.cloud_off),
-                      label: const Text('Abrir la copia de esta cuenta'),
+                      label: Text(
+                        tr(
+                          'Abrir la copia de esta cuenta',
+                          'Open this account\'s copy',
+                        ),
+                      ),
                       onPressed: () => setState(() => offline = true),
                     ),
                   const SizedBox(height: 16),
@@ -166,12 +180,12 @@ class _ProfileGateState extends State<ProfileGate> {
                     onPressed: () => setState(() {
                       profile = _fetch();
                     }),
-                    child: const Text('Reintentar'),
+                    child: Text(tr('Reintentar', 'Retry')),
                   ),
                   const SizedBox(height: 12),
                   TextButton(
                     onPressed: () => LifeSession.signOut(),
-                    child: const Text('Cerrar sesión'),
+                    child: Text(tr('Cerrar sesión', 'Sign out')),
                   ),
                 ],
               ),
@@ -204,7 +218,7 @@ class _WelcomeProfileState extends State<WelcomeProfile> {
   late final TextEditingController display;
   bool busy = false;
   String? error;
-  // 0: nombre y usuario · 1: foto · 2: calendario.
+  // 0: nombre y usuario · 1: idioma · 2: foto · 3: calendario.
   int step = 0;
   Timer? typing;
   bool? available;
@@ -318,13 +332,16 @@ class _WelcomeProfileState extends State<WelcomeProfile> {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       Text(
-        'Vamos a configurar',
+        tr('Vamos a configurar', 'Let\'s set you up'),
         textAlign: TextAlign.center,
         style: Theme.of(context).textTheme.headlineSmall,
       ),
       const SizedBox(height: 12),
-      const Text(
-        'Elige cómo te encontrarán tus amigos.',
+      Text(
+        tr(
+          'Elige cómo te encontrarán tus amigos.',
+          'Choose how your friends will find you.',
+        ),
         textAlign: TextAlign.center,
       ),
       const SizedBox(height: 24),
@@ -333,7 +350,7 @@ class _WelcomeProfileState extends State<WelcomeProfile> {
         enabled: !busy,
         maxLength: 64,
         textCapitalization: TextCapitalization.words,
-        decoration: const InputDecoration(labelText: 'Tu nombre'),
+        decoration: InputDecoration(labelText: tr('Tu nombre', 'Your name')),
       ),
       const SizedBox(height: 16),
       TextField(
@@ -343,34 +360,42 @@ class _WelcomeProfileState extends State<WelcomeProfile> {
         autocorrect: false,
         onChanged: _typed,
         decoration: InputDecoration(
-          labelText: 'Nombre de usuario único',
+          labelText: tr('Nombre de usuario único', 'Unique username'),
           prefixText: '@',
           helperText: available == true
-              ? 'Disponible'
-              : 'Será visible en la clasificación.',
+              ? tr('Disponible', 'Available')
+              : tr(
+                  'Será visible en la clasificación.',
+                  'It will be visible on the leaderboard.',
+                ),
           errorText: available == false
-              ? 'Ese nombre de usuario ya está ocupado.'
+              ? tr(
+                  'Ese nombre de usuario ya está ocupado.',
+                  'That username is already taken.',
+                )
               : null,
         ),
       ),
       const SizedBox(height: 16),
       if (error != null) ...[
-        Text(
-          error!,
-          style: TextStyle(color: Theme.of(context).colorScheme.error),
+        Announce(
+          Text(
+            error!,
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
         ),
         const SizedBox(height: 12),
       ],
       FilledButton(
         onPressed: busy || available == false ? null : save,
-        child: const Text('Continuar'),
+        child: Text(tr('Continuar', 'Continue')),
       ),
       const SizedBox(height: 12),
       TextButton(
         onPressed: busy ? null : () => LifeSession.signOut(),
-        child: const Text('Cerrar sesión'),
+        child: Text(tr('Cerrar sesión', 'Sign out')),
       ),
-      if (busy) const LinearProgressIndicator(),
+      if (busy) const LoadingBar(),
     ],
   );
 
@@ -388,13 +413,17 @@ class _WelcomeProfileState extends State<WelcomeProfile> {
                 Center(
                   child: SvgPicture.string(
                     lifeQuestLogoSvg,
+                    excludeFromSemantics: true,
                     width: 64,
                     height: 64,
                   ),
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  'Paso ${step + 1} de ${androidPhone ? 3 : 2}',
+                  tr(
+                    'Paso ${step + 1} de ${androidPhone ? 4 : 3}',
+                    'Step ${step + 1} of ${androidPhone ? 4 : 3}',
+                  ),
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.labelLarge,
                 ),
@@ -402,10 +431,12 @@ class _WelcomeProfileState extends State<WelcomeProfile> {
                 if (step == 0)
                   _names(context)
                 else if (step == 1)
+                  LanguageStep(onNext: () => setState(() => step = 2))
+                else if (step == 2)
                   PhotoStep(
                     user: widget.user,
                     onNext: () => androidPhone
-                        ? setState(() => step = 2)
+                        ? setState(() => step = 3)
                         : widget.onDone(),
                   )
                 else
@@ -471,7 +502,10 @@ class _LoginPageState extends State<LoginPage> {
       await FirebaseAuth.instance.signInWithCredential(credential);
     } else {
       throw Exception(
-        'Usa correo o la versión web para Google en este escritorio.',
+        tr(
+          'Usa correo o la versión web para Google en este escritorio.',
+          'Use email, or the web version for Google on this desktop.',
+        ),
       );
     }
   }
@@ -480,14 +514,19 @@ class _LoginPageState extends State<LoginPage> {
     issue = null;
     final address = email.text.trim(), secret = password.text;
     if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(address)) {
-      setState(() => error = 'Escribe un correo electrónico válido.');
+      setState(
+        () => error = tr(
+          'Escribe un correo electrónico válido.',
+          'Enter a valid email address.',
+        ),
+      );
       return;
     }
     if (!reset && (secret.isEmpty || register && secret.length < 6)) {
       setState(
         () => error = register
-            ? 'Usa al menos 6 caracteres.'
-            : 'Escribe tu contraseña.',
+            ? tr('Usa al menos 6 caracteres.', 'Use at least 6 characters.')
+            : tr('Escribe tu contraseña.', 'Enter your password.'),
       );
       return;
     }
@@ -498,8 +537,10 @@ class _LoginPageState extends State<LoginPage> {
           await LifeSession.desktop.send('PASSWORD_RESET', {'email': address});
           if (mounted)
             setState(
-              () => error =
-                  'Si hay una cuenta disponible, recibirás un enlace de recuperación.',
+              () => error = tr(
+                'Si hay una cuenta disponible, recibirás un enlace de recuperación.',
+                'If an account exists, you will receive a recovery link.',
+              ),
             );
         } else {
           await LifeSession.desktop.login(address, secret, register: register);
@@ -511,8 +552,10 @@ class _LoginPageState extends State<LoginPage> {
         await auth.sendPasswordResetEmail(email: address);
         if (mounted)
           setState(
-            () => error =
-                'Si hay una cuenta disponible, recibirás un enlace de recuperación.',
+            () => error = tr(
+              'Si hay una cuenta disponible, recibirás un enlace de recuperación.',
+              'If an account exists, you will receive a recovery link.',
+            ),
           );
       } else if (register) {
         final result = await auth.createUserWithEmailAndPassword(
@@ -548,6 +591,7 @@ class _LoginPageState extends State<LoginPage> {
                         children: [
                           SvgPicture.string(
                             lifeQuestLogoSvg,
+                            excludeFromSemantics: true,
                             width: 34,
                             height: 34,
                           ),
@@ -568,13 +612,22 @@ class _LoginPageState extends State<LoginPage> {
                               ),
                             ),
                           ),
+                          // Se ofrece el otro idioma, escrito en ese idioma.
+                          TextButton.icon(
+                            key: const ValueKey('language-switch'),
+                            onPressed: () => setLanguage(english ? 'es' : 'en'),
+                            icon: const Icon(Icons.translate_rounded, size: 18),
+                            label: Text(english ? 'Español' : 'English'),
+                          ),
                         ],
                       ),
                       const SizedBox(height: 26),
                       QuestEntrance(
                         key: ValueKey(('access-title', register)),
                         child: Text(
-                          register ? 'Crea tu cuenta' : 'Inicia sesión',
+                          register
+                              ? tr('Crea tu cuenta', 'Create your account')
+                              : tr('Inicia sesión', 'Sign in'),
                           style: Theme.of(context).textTheme.headlineMedium
                               ?.copyWith(
                                 fontWeight: FontWeight.w800,
@@ -584,7 +637,10 @@ class _LoginPageState extends State<LoginPage> {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        'Tus tareas y tu progreso en todos tus dispositivos.',
+                        tr(
+                          'Tus tareas y tu progreso en todos tus dispositivos.',
+                          'Your tasks and progress on all your devices.',
+                        ),
                         style: TextStyle(
                           color: context.lq.subtle,
                           height: 1.35,
@@ -599,9 +655,9 @@ class _LoginPageState extends State<LoginPage> {
                         keyboardType: TextInputType.emailAddress,
                         textInputAction: TextInputAction.next,
                         autofillHints: const [AutofillHints.email],
-                        decoration: const InputDecoration(
+                        decoration: InputDecoration(
                           prefixIcon: Icon(Icons.alternate_email_rounded),
-                          labelText: 'Correo electrónico',
+                          labelText: tr('Correo electrónico', 'Email'),
                         ),
                       ),
                       const SizedBox(height: 14),
@@ -622,11 +678,11 @@ class _LoginPageState extends State<LoginPage> {
                         ],
                         decoration: InputDecoration(
                           prefixIcon: const Icon(Icons.lock_outline_rounded),
-                          labelText: 'Contraseña',
+                          labelText: tr('Contraseña', 'Password'),
                           suffixIcon: IconButton(
                             tooltip: hide
-                                ? 'Mostrar contraseña'
-                                : 'Ocultar contraseña',
+                                ? tr('Mostrar contraseña', 'Show password')
+                                : tr('Ocultar contraseña', 'Hide password'),
                             onPressed: () => setState(() => hide = !hide),
                             icon: Icon(
                               hide
@@ -641,7 +697,9 @@ class _LoginPageState extends State<LoginPage> {
                           alignment: Alignment.centerRight,
                           child: TextButton(
                             onPressed: busy ? null : () => submit(reset: true),
-                            child: const Text('Recuperar contraseña'),
+                            child: Text(
+                              tr('Recuperar contraseña', 'Recover password'),
+                            ),
                           ),
                         ),
                       if (register) const SizedBox(height: 16),
@@ -667,7 +725,9 @@ class _LoginPageState extends State<LoginPage> {
                       FilledButton(
                         onPressed: busy ? null : () => submit(),
                         child: Text(
-                          register ? 'Crear cuenta' : 'Iniciar sesión',
+                          register
+                              ? tr('Crear cuenta', 'Create account')
+                              : tr('Iniciar sesión', 'Sign in'),
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -677,7 +737,9 @@ class _LoginPageState extends State<LoginPage> {
                               ? null
                               : () => showAccessHelp(context),
                           icon: const Icon(Icons.devices_rounded),
-                          label: const Text('Ya entro con Google'),
+                          label: Text(
+                            tr('Ya entro con Google', 'I already use Google'),
+                          ),
                         )
                       else
                         OutlinedButton.icon(
@@ -685,7 +747,9 @@ class _LoginPageState extends State<LoginPage> {
                               ? null
                               : () => run(google, withGoogle: true),
                           icon: const Icon(Icons.account_circle_outlined),
-                          label: const Text('Continuar con Google'),
+                          label: Text(
+                            tr('Continuar con Google', 'Continue with Google'),
+                          ),
                         ),
                       if (androidPhone && issue?.configuration == true)
                         TextButton.icon(
@@ -693,7 +757,9 @@ class _LoginPageState extends State<LoginPage> {
                               ? null
                               : () => showGoogleDetails(context, issue),
                           icon: const Icon(Icons.info_outline_rounded),
-                          label: const Text('Ver detalles de Google'),
+                          label: Text(
+                            tr('Ver detalles de Google', 'See Google details'),
+                          ),
                         ),
                       TextButton(
                         onPressed: busy
@@ -706,19 +772,32 @@ class _LoginPageState extends State<LoginPage> {
                                 password.clear();
                               }),
                         child: Text(
-                          register ? 'Ya tengo cuenta' : 'Crear una cuenta',
+                          register
+                              ? tr(
+                                  'Ya tengo cuenta',
+                                  'I already have an account',
+                                )
+                              : tr('Crear una cuenta', 'Create an account'),
                         ),
                       ),
-                      if (busy) const LinearProgressIndicator(),
+                      if (busy) const LoadingBar(),
                       if (widget.guest != null) ...[
                         const Divider(height: 24),
                         TextButton.icon(
                           icon: const Icon(Icons.phone_android_rounded),
                           onPressed: busy ? null : widget.guest,
-                          label: const Text('Usar solo este dispositivo'),
+                          label: Text(
+                            tr(
+                              'Usar solo este dispositivo',
+                              'Use only this device',
+                            ),
+                          ),
                         ),
                         Text(
-                          'El perfil local se guarda en este dispositivo y se mantiene separado de tu cuenta.',
+                          tr(
+                            'El perfil local se guarda en este dispositivo y se mantiene separado de tu cuenta.',
+                            'The local profile is stored on this device and kept separate from your account.',
+                          ),
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 13,
@@ -735,7 +814,10 @@ class _LoginPageState extends State<LoginPage> {
                                   issue?.code == 'cancelled' ? null : issue,
                                 ),
                           child: Text(
-                            '¿Problemas con Google?',
+                            tr(
+                              '¿Problemas con Google?',
+                              'Trouble with Google?',
+                            ),
                             style: TextStyle(
                               color: context.lq.subtle,
                               fontSize: 13,
@@ -757,31 +839,63 @@ class _LoginPageState extends State<LoginPage> {
 String loginError(Object e) {
   if (e is FirebaseAuthException)
     return switch (e.code) {
-      'email-already-in-use' =>
+      'email-already-in-use' => tr(
         'Este correo ya tiene una cuenta. Inicia sesión o recupera tu contraseña.',
+        'This email already has an account. Sign in or recover your password.',
+      ),
       'invalid-credential' ||
       'wrong-password' ||
       'user-not-found' ||
-      'invalid-login-credentials' => 'Revisa el correo y la contraseña.',
-      'invalid-email' => 'Revisa el formato del correo.',
-      'weak-password' => 'Elige una contraseña más segura.',
-      'too-many-requests' =>
+      'invalid-login-credentials' => tr(
+        'Revisa el correo y la contraseña.',
+        'Check your email and password.',
+      ),
+      'invalid-email' => tr(
+        'Revisa el formato del correo.',
+        'Check the email format.',
+      ),
+      'weak-password' => tr(
+        'Elige una contraseña más segura.',
+        'Choose a stronger password.',
+      ),
+      'too-many-requests' => tr(
         'Hay demasiados intentos. Espera un poco y vuelve a probar.',
-      'user-disabled' => 'Esta cuenta está desactivada.',
-      'network-request-failed' =>
+        'Too many attempts. Wait a while and try again.',
+      ),
+      'user-disabled' => tr(
+        'Esta cuenta está desactivada.',
+        'This account is disabled.',
+      ),
+      'network-request-failed' => tr(
         'Comprueba tu conexión y vuelve a intentarlo.',
-      'operation-not-allowed' =>
+        'Check your connection and try again.',
+      ),
+      'operation-not-allowed' => tr(
         'Ese método de acceso no está habilitado en Firebase.',
-      'app-not-authorized' =>
+        'That sign-in method is not enabled in Firebase.',
+      ),
+      'app-not-authorized' => tr(
         'El proyecto de Firebase no permite este cliente. Revisa la clave pública de autenticación.',
-      'multi-factor-auth-required' =>
+        'The Firebase project does not allow this client. Check the public authentication key.',
+      ),
+      'multi-factor-auth-required' => tr(
         'Esta cuenta requiere un segundo factor. Entra desde un cliente compatible.',
-      'account-exists-with-different-credential' =>
+        'This account requires a second factor. Sign in from a compatible client.',
+      ),
+      'account-exists-with-different-credential' => tr(
         'Usa tu método habitual y vincula Google en Ajustes.',
-      _ => 'No se pudo acceder a tu cuenta (${e.code}).',
+        'Use your usual method and link Google in Settings.',
+      ),
+      _ => tr(
+        'No se pudo acceder a tu cuenta (${e.code}).',
+        'Could not access your account (${e.code}).',
+      ),
     };
   if (e is PlatformException)
     return googleIssue(e)?.message ??
-        'No se pudo completar el acceso. Vuelve a intentarlo.';
+        tr(
+          'No se pudo completar el acceso. Vuelve a intentarlo.',
+          'Could not complete sign-in. Try again.',
+        );
   return apiErrorMessage(e);
 }

@@ -1,3 +1,4 @@
+import 'a11y.dart';
 import 'spark.dart';
 import 'progress.dart';
 import 'dart:convert';
@@ -14,6 +15,7 @@ import 'style.dart';
 import 'phone.dart' show androidPhone;
 import 'quick_done.dart' show Mark, spaceKey;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'i18n.dart';
 
 class QuestWidget {
   static const providers = [
@@ -46,7 +48,7 @@ class QuestWidget {
           ? [
               for (final q in open.take(12))
                 q.medication
-                    ? 'Registro personal'
+                    ? tr('Registro personal', 'Personal log')
                     : clean('${q.time} ${q.title}'),
             ]
           : <String>[];
@@ -60,7 +62,11 @@ class QuestWidget {
       final week = [
         for (var n = 0; n < 7; n++)
           () {
-            final x = DateTime(weekStart.year, weekStart.month, weekStart.day + n);
+            final x = DateTime(
+              weekStart.year,
+              weekStart.month,
+              weekStart.day + n,
+            );
             final mark = game.completeDay(x)
                 ? '●'
                 : game.rest(x)
@@ -94,7 +100,7 @@ class QuestWidget {
             {
               'id': q.id,
               'title': q.medication
-                  ? 'Registro personal'
+                  ? tr('Registro personal', 'Personal log')
                   : clean('${q.time} ${q.title}'),
               'done': game.done(q, d),
               // La medicación y las subtareas pendientes se abren en la app.
@@ -114,10 +120,19 @@ class QuestWidget {
         'daysLeft': season.daysLeft(d),
         'remaining': season.remaining(d),
         'season': season.name,
-        'toNext': 'Faltan ${progress.left} XP para el nivel ${level + 1}',
-        'career': 'Nivel total ${Progress(game.xp).level}',
+        'toNext': tr(
+          'Faltan ${progress.left} XP para el nivel ${level + 1}',
+          '${progress.left} XP to level ${level + 1}',
+        ),
+        'career': tr(
+          'Nivel total ${Progress(game.xp).level}',
+          'Total level ${Progress(game.xp).level}',
+        ),
         'week': week.join('  '),
-        'weekXp': '${game.xpBetween(weekStart, d)} XP en los últimos 7 días',
+        'weekXp': tr(
+          '${game.xpBetween(weekStart, d)} XP en los últimos 7 días',
+          '${game.xpBetween(weekStart, d)} XP in the last 7 days',
+        ),
       };
     }
     final pins = <String>[], others = <String>[];
@@ -126,11 +141,13 @@ class QuestWidget {
         final m = Memo.read(raw);
         final title = clean(m.title);
         final list = m.pinned ? pins : others;
-        if (list.length < 10) list.add(title.isEmpty ? 'Sin título' : title);
+        if (list.length < 10)
+          list.add(title.isEmpty ? tr('Sin título', 'Untitled') : title);
         if (pins.length >= 10) break;
       }
     }
     return {
+      'lang': appLanguage,
       'days': days,
       'count': game.notes.length,
       'notes': [...pins, ...others].take(10).join('\n'),
@@ -224,9 +241,17 @@ class _GoogleAgendaState extends State<GoogleAgenda> {
         if (a == null) return;
         access = (await a.authentication).accessToken;
       } else {
-        throw Exception('Usa la versión web para vincular Google Calendar.');
+        throw Exception(
+          tr(
+            'Usa la versión web para vincular Google Calendar.',
+            'Use the web version to link Google Calendar.',
+          ),
+        );
       }
-      if (access == null) throw Exception('Sin autorización de Calendar');
+      if (access == null)
+        throw Exception(
+          tr('Sin autorización de Calendar', 'No Calendar permission'),
+        );
       await loadCalendars();
       await load();
     } catch (e) {
@@ -264,7 +289,10 @@ class _GoogleAgendaState extends State<GoogleAgenda> {
         );
         if (r.statusCode != 200)
           throw Exception(
-            'Calendar ${r.statusCode}: vuelve a vincular la cuenta',
+            tr(
+              'Calendar ${r.statusCode}: vuelve a vincular la cuenta',
+              'Calendar ${r.statusCode}: link the account again',
+            ),
           );
         final j = jsonDecode(r.body);
         list.addAll(j['items'] ?? []);
@@ -289,7 +317,12 @@ class _GoogleAgendaState extends State<GoogleAgenda> {
         headers: {'Authorization': 'Bearer $access'},
       );
       if (r.statusCode != 200)
-        throw Exception('No se pudieron consultar los calendarios');
+        throw Exception(
+          tr(
+            'No se pudieron consultar los calendarios',
+            'Could not read the calendars',
+          ),
+        );
       final j = jsonDecode(r.body);
       list.addAll(j['items'] ?? []);
       page = j['nextPageToken'];
@@ -320,34 +353,42 @@ class _GoogleAgendaState extends State<GoogleAgenda> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(event == null ? 'Nuevo evento' : 'Editar evento'),
+        title: Text(
+          event == null
+              ? tr('Nuevo evento', 'New event')
+              : tr('Editar evento', 'Edit event'),
+        ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
               controller: title,
-              decoration: const InputDecoration(labelText: 'Título'),
+              decoration: InputDecoration(labelText: tr('Título', 'Title')),
             ),
             const SizedBox(height: 16),
             TextField(
               controller: start,
-              decoration: const InputDecoration(labelText: 'Inicio ISO 8601'),
+              decoration: InputDecoration(
+                labelText: tr('Inicio ISO 8601', 'Start ISO 8601'),
+              ),
             ),
             const SizedBox(height: 16),
             TextField(
               controller: end,
-              decoration: const InputDecoration(labelText: 'Fin ISO 8601'),
+              decoration: InputDecoration(
+                labelText: tr('Fin ISO 8601', 'End ISO 8601'),
+              ),
             ),
           ],
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancelar'),
+            child: Text(tr('Cancelar', 'Cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Guardar'),
+            child: Text(tr('Guardar', 'Save')),
           ),
         ],
       ),
@@ -360,7 +401,12 @@ class _GoogleAgendaState extends State<GoogleAgenda> {
     end.dispose();
     if (ok != true) return;
     if (t.trim().isEmpty || a == null || b == null || !b.isAfter(a)) {
-      setState(() => error = 'Comprueba título y horario');
+      setState(
+        () => error = tr(
+          'Comprueba título y horario',
+          'Check the title and time',
+        ),
+      );
       return;
     }
     await mutate(event == null ? 'POST' : 'PATCH', event?['id'], {
@@ -410,10 +456,14 @@ class _GoogleAgendaState extends State<GoogleAgenda> {
       children: [
         ListTile(
           title: const Text('Google Calendar'),
-          subtitle: const Text('Calendarios vinculados'),
+          subtitle: Text(tr('Calendarios vinculados', 'Linked calendars')),
           trailing: TextButton(
             onPressed: busy ? null : connect,
-            child: Text(access == null ? 'Vincular' : 'Renovar acceso'),
+            child: Text(
+              access == null
+                  ? tr('Vincular', 'Link')
+                  : tr('Renovar acceso', 'Renew access'),
+            ),
           ),
         ),
         if (access != null) ...[
@@ -444,25 +494,31 @@ class _GoogleAgendaState extends State<GoogleAgenda> {
                 error = '';
               });
             },
-            child: const Text('Desconectar de esta vista'),
+            child: Text(
+              tr('Desconectar de esta vista', 'Disconnect from this view'),
+            ),
           ),
           if (writable)
             TextButton(
               onPressed: busy ? null : () => edit(),
-              child: const Text('Nuevo evento'),
+              child: Text(tr('Nuevo evento', 'New event')),
             ),
         ],
-        if (busy) const LinearProgressIndicator(),
-        if (error.isNotEmpty) Text(error),
+        if (busy) const LoadingBar(),
+        if (error.isNotEmpty) Announce(Text(error)),
         for (final e in events)
           ListTile(
             leading: const Icon(Icons.calendar_today),
-            title: Text(e['summary'] ?? 'Evento'),
+            title: Text(e['summary'] ?? tr('Evento', 'Event')),
             subtitle: Text(
               e['start']?['dateTime'] ?? e['start']?['date'] ?? '',
             ),
             trailing: writable && e['start']?['dateTime'] != null
                 ? IconButton(
+                    tooltip: tr(
+                      'Editar ${e['summary'] ?? 'evento'}',
+                      'Edit ${e['summary'] ?? 'event'}',
+                    ),
                     icon: const Icon(Icons.edit),
                     onPressed: () => edit(e),
                   )
@@ -507,7 +563,9 @@ class _ProfileArchivesState extends State<ProfileArchives> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                badge ? 'Insignias de cierre' : 'Temporadas archivadas',
+                badge
+                    ? tr('Insignias de cierre', 'Closing badges')
+                    : tr('Temporadas archivadas', 'Archived seasons'),
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               const SizedBox(height: 8),
@@ -536,9 +594,15 @@ class _ProfileArchivesState extends State<ProfileArchives> {
                                   : [
                                       r['name'],
                                       if (r['level'] != null)
-                                        "Nivel ${r['level']}",
+                                        tr(
+                                          "Nivel ${r['level']}",
+                                          'Level ${r['level']}',
+                                        ),
                                       if (r['friend_position'] != null)
-                                        "Puesto ${r['friend_position']}",
+                                        tr(
+                                          "Puesto ${r['friend_position']}",
+                                          'Position ${r['friend_position']}',
+                                        ),
                                     ])
                               .whereType<String>()
                               .join(' · '),

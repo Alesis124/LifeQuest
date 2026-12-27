@@ -4,6 +4,7 @@ import 'avatar.dart';
 import 'progress.dart';
 import 'style.dart';
 import 'spark.dart';
+import 'i18n.dart';
 
 class ProfileSummary extends StatelessWidget {
   final String name, handle, bio;
@@ -97,7 +98,10 @@ class ProfileSummary extends StatelessWidget {
             backgroundColor: palette.line,
             minHeight: 7,
             borderRadius: BorderRadius.circular(10),
-            semanticsLabel: '$label · ${p.left} XP para subir',
+            semanticsLabel: tr(
+              '$label · ${p.left} XP para subir',
+              '$label · ${p.left} XP to level up',
+            ),
           ),
         ),
       ],
@@ -168,26 +172,30 @@ class ProfileSummary extends StatelessWidget {
                     children: [
                       stat(
                         '${career.xp}',
-                        'XP total',
+                        tr('XP total', 'Total XP'),
                         palette.lilac,
                         Icons.bolt_rounded,
                       ),
                       stat(
                         '$streak',
-                        'Días en racha',
+                        tr('Días en racha', 'Streak days'),
                         palette.gold,
                         Icons.local_fire_department_rounded,
                       ),
                       stat(
                         '$completed',
-                        'Completadas',
+                        tr('Completadas', 'Completed'),
                         palette.mint,
                         Icons.task_alt_rounded,
                       ),
                     ],
                   ),
                   const Divider(height: 30),
-                  meter(career, 'Nivel total', palette.lilac),
+                  meter(
+                    career,
+                    tr('Nivel total', 'Total level'),
+                    palette.lilac,
+                  ),
                 ],
               ),
             ),

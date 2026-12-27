@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
+import 'i18n.dart';
 
 /// The counter is independent of today's flame. Pending days keep yesterday's
 /// counter. Rest days never advance it. The Android widget uses these indices.
@@ -40,7 +41,9 @@ class StreakFlame extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
     image: true,
-    label: lit ? 'Racha de hoy conseguida' : 'Llama apagada',
+    label: lit
+        ? tr('Racha de hoy conseguida', 'Today\'s streak earned')
+        : tr('Llama apagada', 'Flame out'),
     child: CustomPaint(
       size: Size.square(size),
       painter: _Flame(flameTier(days), lit, phase, heat),
@@ -211,7 +214,8 @@ class _LiveFlameState extends State<LiveFlame>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    active = !MediaQuery.disableAnimationsOf(context) &&
+    active =
+        !MediaQuery.disableAnimationsOf(context) &&
         TickerMode.valuesOf(context).enabled;
     if (!active && flame.value != 1) flame.value = 1;
   }

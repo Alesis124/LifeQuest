@@ -1,9 +1,11 @@
+import 'a11y.dart';
 import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'achievements.dart';
 import 'model.dart';
 import 'style.dart';
 import 'vector.dart';
+import 'i18n.dart';
 
 const _glyphs = <String, IconData>{
   'flag': Icons.flag_rounded,
@@ -104,23 +106,29 @@ class BadgeArt extends StatelessWidget {
     this.size = 56,
   });
   @override
-  Widget build(BuildContext context) => SizedBox.square(
-    dimension: size,
-    child: CustomPaint(
-      painter: _BadgePainter(
-        achievement.shape,
-        unlocked
-            ? Color(achievement.color)
-            : context.lq.subtle.withValues(alpha: .28),
-        unlocked,
+  Widget build(BuildContext context) => Semantics(
+    image: true,
+    label: unlocked
+        ? tr('Desbloqueado', 'Unlocked')
+        : tr('Bloqueado', 'Locked'),
+    child: SizedBox.square(
+      dimension: size,
+      child: CustomPaint(
+        painter: _BadgePainter(
+          achievement.shape,
+          unlocked
+              ? Color(achievement.color)
+              : context.lq.subtle.withValues(alpha: .28),
+          unlocked,
+        ),
+        child: unlocked
+            ? Icon(
+                _glyphs[achievement.glyph],
+                color: Colors.white,
+                size: size * .44,
+              )
+            : null,
       ),
-      child: unlocked
-          ? Icon(
-              _glyphs[achievement.glyph],
-              color: Colors.white,
-              size: size * .44,
-            )
-          : null,
     ),
   );
 }
@@ -132,9 +140,11 @@ Widget _title(String text, {Widget? action}) => SizedBox(
     alignment: WrapAlignment.spaceBetween,
     crossAxisAlignment: WrapCrossAlignment.center,
     children: [
-      Text(
-        text,
-        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
+      Heading(
+        Text(
+          text,
+          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
+        ),
       ),
       ?action,
     ],
@@ -161,7 +171,10 @@ class ProfileShowcase extends StatelessWidget {
     final passes = shownPasses(game, now);
     final current = dayKey(Season.at(now).start);
     final edit = IconButton(
-      tooltip: 'Personalizar pases y logros',
+      tooltip: tr(
+        'Personalizar pases y logros',
+        'Customize passes and achievements',
+      ),
       onPressed: onEdit,
       icon: const Icon(Icons.tune_rounded),
     );
@@ -174,36 +187,43 @@ class ProfileShowcase extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(14, 8, 8, 14),
               child: Column(
                 children: [
-                  _title('Pases', action: edit),
+                  _title(tr('Pases', 'Passes'), action: edit),
                   Wrap(
                     alignment: WrapAlignment.center,
                     spacing: 12,
                     runSpacing: 10,
                     children: [
                       for (final p in passes)
-                        InkWell(
-                          borderRadius: BorderRadius.circular(12),
-                          onTap: p.key == current ? onPass : null,
-                          child: SizedBox(
-                            width: 72,
-                            child: Column(
-                              children: [
-                                Crest(
-                                  rank: p.rank,
-                                  season: p.season.id,
-                                  year: p.season.year,
-                                  size: p.key == current ? 66 : 54,
+                        MergeSemantics(
+                          child: Semantics(
+                            button: p.key == current,
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(12),
+                              onTap: p.key == current ? onPass : null,
+                              child: SizedBox(
+                                width: 72,
+                                child: Column(
+                                  children: [
+                                    Crest(
+                                      rank: p.rank,
+                                      season: p.season.id,
+                                      year: p.season.year,
+                                      size: p.key == current ? 66 : 54,
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      p.key == current
+                                          ? tr('Actual', 'Current')
+                                          : p.season.id,
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        color: context.lq.subtle,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  p.key == current ? 'Actual' : p.season.id,
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    color: context.lq.subtle,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                              ],
+                              ),
                             ),
                           ),
                         ),
@@ -223,17 +243,20 @@ class ProfileShowcase extends StatelessWidget {
                 child: Column(
                   children: [
                     _title(
-                      'Logros',
+                      tr('Logros', 'Achievements'),
                       action: TextButton(
                         onPressed: onAll,
-                        child: const Text('Ver todos'),
+                        child: Text(tr('Ver todos', 'See all')),
                       ),
                     ),
                     if (pinned.isEmpty)
                       Padding(
                         padding: const EdgeInsets.all(8),
                         child: Text(
-                          'Completa tareas para desbloquear tu primer logro.',
+                          tr(
+                            'Completa tareas para desbloquear tu primer logro.',
+                            'Complete tasks to unlock your first achievement.',
+                          ),
                           textAlign: TextAlign.center,
                           style: TextStyle(color: context.lq.subtle),
                         ),
@@ -248,7 +271,10 @@ class ProfileShowcase extends StatelessWidget {
                             SizedBox(
                               width: 62,
                               child: Semantics(
-                                label: 'Logro ${a.name}',
+                                label: tr(
+                                  'Logro ${a.name}',
+                                  'Achievement ${a.name}',
+                                ),
                                 excludeSemantics: true,
                                 child: Column(
                                   children: [
@@ -288,13 +314,16 @@ class AchievementsPage extends StatelessWidget {
     final unlocked = unlockedAchievements(game, now);
     final count = achievements.where((a) => unlocked.contains(a.id)).length;
     return Scaffold(
-      appBar: AppBar(title: const Text('Logros')),
+      appBar: AppBar(title: Text(tr('Logros', 'Achievements'))),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
             Text(
-              '$count de ${achievements.length} desbloqueados',
+              tr(
+                '$count de ${achievements.length} desbloqueados',
+                '$count of ${achievements.length} unlocked',
+              ),
               style: TextStyle(color: context.lq.subtle),
             ),
             const SizedBox(height: 8),
@@ -307,13 +336,16 @@ class AchievementsPage extends StatelessWidget {
                 leading: BadgeArt(a, unlocked: unlocked.contains(a.id)),
                 title: Text(
                   a.secret && !unlocked.contains(a.id)
-                      ? 'Logro secreto'
+                      ? tr('Logro secreto', 'Secret achievement')
                       : a.name,
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
                 subtitle: Text(
                   a.secret && !unlocked.contains(a.id)
-                      ? 'Sigue usando LifeQuest para descubrirlo.'
+                      ? tr(
+                          'Sigue usando LifeQuest para descubrirlo.',
+                          'Keep using LifeQuest to discover it.',
+                        )
                       : a.how,
                 ),
               ),
@@ -367,7 +399,7 @@ class _ShowcasePageState extends State<ShowcasePage> {
             children: [
               if (!fixed(item))
                 IconButton(
-                  tooltip: 'Quitar del perfil',
+                  tooltip: tr('Quitar del perfil', 'Remove from profile'),
                   onPressed: () => onChanged([
                     for (final x in items)
                       if (id(x) != id(item)) id(x),
@@ -409,15 +441,22 @@ class _ShowcasePageState extends State<ShowcasePage> {
     );
     final claimed = game.claimed.toList()..sort();
     return Scaffold(
-      appBar: AppBar(title: const Text('Pases y logros del perfil')),
+      appBar: AppBar(
+        title: Text(
+          tr('Pases y logros del perfil', 'Profile passes and achievements'),
+        ),
+      ),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            _title('Pases en el perfil'),
-            const Text(
-              'El actual se ve siempre. Puedes añadir hasta 3 anteriores y '
-              'arrastrarlos para ordenarlos.',
+            _title(tr('Pases en el perfil', 'Passes on the profile')),
+            Text(
+              tr(
+                'El actual se ve siempre. Puedes añadir hasta 3 anteriores y '
+                    'arrastrarlos para ordenarlos.',
+                'The current one is always shown. You can add up to 3 previous ones and drag them into order.',
+              ),
             ),
             ordered<PassRecord>(
               items: shown,
@@ -433,7 +472,7 @@ class _ShowcasePageState extends State<ShowcasePage> {
                 leading: crest(p),
                 title: Text(passLabel(p)),
                 trailing: IconButton(
-                  tooltip: 'Añadir al perfil',
+                  tooltip: tr('Añadir al perfil', 'Add to profile'),
                   onPressed: previous >= maxPreviousPasses
                       ? null
                       : () => setPasses([for (final s in shown) s.key, p.key]),
@@ -442,18 +481,31 @@ class _ShowcasePageState extends State<ShowcasePage> {
               ),
             if (history.length == 1)
               Text(
-                'Cuando termine una temporada podrás enseñar ese pase aquí.',
+                tr(
+                  'Cuando termine una temporada podrás enseñar ese pase aquí.',
+                  'When a season ends you will be able to show that pass here.',
+                ),
                 style: TextStyle(color: context.lq.subtle),
               ),
             const Divider(height: 32),
-            _title('Logros'),
+            _title(tr('Logros', 'Achievements')),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Mostrar logros en el perfil'),
+              title: Text(
+                tr(
+                  'Mostrar logros en el perfil',
+                  'Show achievements on the profile',
+                ),
+              ),
               value: !game.showcase.hideAchievements,
               onChanged: (v) => save((g) => g.showcase.hideAchievements = !v),
             ),
-            Text('En el perfil: ${pinned.length} de $maxPinnedAchievements'),
+            Text(
+              tr(
+                'En el perfil: ${pinned.length} de $maxPinnedAchievements',
+                'On the profile: ${pinned.length} of $maxPinnedAchievements',
+              ),
+            ),
             ordered<Achievement>(
               items: pinned,
               id: (a) => a.id,
@@ -468,7 +520,7 @@ class _ShowcasePageState extends State<ShowcasePage> {
                 leading: BadgeArt(a, unlocked: true, size: 40),
                 title: Text(a.name),
                 trailing: IconButton(
-                  tooltip: 'Añadir al perfil',
+                  tooltip: tr('Añadir al perfil', 'Add to profile'),
                   onPressed: pinned.length >= maxPinnedAchievements
                       ? null
                       : () => setPinned([for (final p in pinned) p.id, a.id]),
@@ -477,7 +529,7 @@ class _ShowcasePageState extends State<ShowcasePage> {
               ),
             if (claimed.isNotEmpty) ...[
               const Divider(height: 32),
-              _title('Insignias reclamadas'),
+              _title(tr('Insignias reclamadas', 'Claimed badges')),
               const SizedBox(height: 8),
               Wrap(
                 spacing: 8,

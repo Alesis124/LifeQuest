@@ -1,8 +1,10 @@
+import 'a11y.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'phone.dart';
 import 'lifequest_firebase.dart';
+import 'i18n.dart';
 
 /// The native plug-in maps several ApiException status codes to sign_in_failed.
 /// Report only a recognized numeric code. Never display raw platform messages.
@@ -14,26 +16,38 @@ GoogleIssue? googleIssue(Object e) {
   if (e is FirebaseAuthException) {
     return switch (e.code) {
       'operation-not-allowed' => info(
-        'Google está desactivado como método de acceso en Firebase.',
+        tr(
+          'Google está desactivado como método de acceso en Firebase.',
+          'Google is turned off as a sign-in method in Firebase.',
+        ),
         'operation-not-allowed',
         true,
       ),
       'invalid-credential' ||
       'invalid-oauth-client-id' ||
       'invalid-oauth-provider' => info(
-        'Firebase no ha aceptado la credencial de Google. Comprueba el cliente web del proyecto.',
+        tr(
+          'Firebase no ha aceptado la credencial de Google. Comprueba el cliente web del proyecto.',
+          'Firebase did not accept the Google credential. Check the project\'s web client.',
+        ),
         e.code,
         true,
       ),
       'app-not-authorized' ||
       'invalid-api-key' ||
       'unauthorized-domain' => info(
-        'Firebase no autoriza esta aplicación. Revisa la configuración del proyecto.',
+        tr(
+          'Firebase no autoriza esta aplicación. Revisa la configuración del proyecto.',
+          'Firebase does not authorize this app. Check the project settings.',
+        ),
         e.code,
         true,
       ),
       'network-request-failed' => info(
-        'No se pudo conectar con Firebase. Comprueba tu conexión e inténtalo de nuevo.',
+        tr(
+          'No se pudo conectar con Firebase. Comprueba tu conexión e inténtalo de nuevo.',
+          'Could not connect to Firebase. Check your connection and try again.',
+        ),
         e.code,
       ),
       _ => null,
@@ -55,41 +69,65 @@ GoogleIssue? googleIssue(Object e) {
     return info('', 'cancelled');
   if (e.code == 'network_error' || status == 7)
     return info(
-      'Google no tiene conexión. Revisa la red y vuelve a intentarlo.',
+      tr(
+        'Google no tiene conexión. Revisa la red y vuelve a intentarlo.',
+        'Google has no connection. Check the network and try again.',
+      ),
       '7',
     );
   if (e.code == 'missing_google_id_token')
     return info(
-      'No se recibió el identificador de Google. Comprueba el cliente web de Firebase.',
+      tr(
+        'No se recibió el identificador de Google. Comprueba el cliente web de Firebase.',
+        'The Google identifier was not received. Check the Firebase web client.',
+      ),
       'id-token',
       true,
     );
   if (e.code != 'sign_in_failed' && status == null) return null;
   return switch (status) {
     10 => info(
-      'Google detectó un problema de configuración (10). Comprueba la firma de esta instalación y el cliente de Google.',
+      tr(
+        'Google detectó un problema de configuración (10). Comprueba la firma de esta instalación y el cliente de Google.',
+        'Google found a configuration problem (10). Check the signature of this installation and the Google client.',
+      ),
       '10',
       true,
     ),
     12500 => info(
-      'Google no pudo completar el acceso (12500). Prueba de nuevo y, si persiste, revisa la configuración.',
+      tr(
+        'Google no pudo completar el acceso (12500). Prueba de nuevo y, si persiste, revisa la configuración.',
+        'Google could not complete sign-in (12500). Try again and, if it keeps happening, check the configuration.',
+      ),
       '12500',
       true,
     ),
     12502 => info(
-      'Ya hay una solicitud de Google en curso. Termínala antes de volver a intentarlo.',
+      tr(
+        'Ya hay una solicitud de Google en curso. Termínala antes de volver a intentarlo.',
+        'There is already a Google request in progress. Finish it before trying again.',
+      ),
       '12502',
     ),
     4 || 5 => info(
-      'Vuelve a elegir tu cuenta de Google y comprueba que esté disponible en el móvil.',
+      tr(
+        'Vuelve a elegir tu cuenta de Google y comprueba que esté disponible en el móvil.',
+        'Choose your Google account again and make sure it is available on the phone.',
+      ),
       status.toString(),
     ),
     8 || 14 || 15 || 17 || 18 => info(
-      'Google Play no pudo completar el acceso. Revisa la conexión y vuelve a intentarlo.',
+      tr(
+        'Google Play no pudo completar el acceso. Revisa la conexión y vuelve a intentarlo.',
+        'Google Play could not complete sign-in. Check the connection and try again.',
+      ),
       status.toString(),
     ),
     _ => info(
-      'Google no pudo iniciar sesión. Inténtalo otra vez o consulta los detalles de esta instalación.',
+      tr(
+        'Google no pudo iniciar sesión. Inténtalo otra vez o consulta los detalles de esta instalación.',
+        'Google could not sign in. Try again or see the details of this installation.',
+      ),
       status?.toString() ?? 'sign_in_failed',
       true,
     ),
@@ -139,8 +177,10 @@ class _GoogleDetailsState extends State<GoogleDetails> {
     } catch (_) {}
     if (mounted)
       setState(
-        () => failure =
-            'Abre la consola de Firebase en tu ordenador y selecciona lifequest-alesis.',
+        () => failure = tr(
+          'Abre la consola de Firebase en tu ordenador y selecciona lifequest-alesis.',
+          'Open the Firebase console on your computer and select lifequest-alesis.',
+        ),
       );
   }
 
@@ -155,7 +195,10 @@ class _GoogleDetailsState extends State<GoogleDetails> {
     } catch (_) {
       if (mounted)
         setState(
-          () => failure = 'Selecciona la huella para copiarla manualmente.',
+          () => failure = tr(
+            'Selecciona la huella para copiarla manualmente.',
+            'Select the fingerprint to copy it manually.',
+          ),
         );
     }
   }
@@ -183,12 +226,12 @@ class _GoogleDetailsState extends State<GoogleDetails> {
                     children: [
                       Expanded(
                         child: Text(
-                          'Acceso con Google',
+                          tr('Acceso con Google', 'Google sign-in'),
                           style: theme.textTheme.titleLarge,
                         ),
                       ),
                       IconButton(
-                        tooltip: 'Cerrar',
+                        tooltip: tr('Cerrar', 'Close'),
                         onPressed: () => Navigator.pop(context),
                         icon: const Icon(Icons.close),
                       ),
@@ -198,12 +241,14 @@ class _GoogleDetailsState extends State<GoogleDetails> {
                     Text(widget.issue!.message),
                     const SizedBox(height: 8),
                     Text(
-                      'Código · ' + widget.issue!.code,
+                      tr('Código · ', 'Code · ') + widget.issue!.code,
                       style: theme.textTheme.labelLarge,
                     ),
                   ],
                   const SizedBox(height: 12),
-                  Text('Proyecto · ' + androidFirebase.projectId),
+                  Text(
+                    tr('Proyecto · ', 'Project · ') + androidFirebase.projectId,
+                  ),
                   if (snapshot.data != null)
                     SelectableText(
                       (snapshot.data?['package'] ?? '') +
@@ -212,12 +257,15 @@ class _GoogleDetailsState extends State<GoogleDetails> {
                     ),
                   const SizedBox(height: 16),
                   Text(
-                    'Huella SHA-1 de esta instalación',
+                    tr(
+                      'Huella SHA-1 de esta instalación',
+                      'SHA-1 fingerprint of this installation',
+                    ),
                     style: theme.textTheme.titleSmall,
                   ),
                   const SizedBox(height: 6),
                   if (snapshot.connectionState != ConnectionState.done)
-                    const LinearProgressIndicator()
+                    const LoadingBar()
                   else if (ready) ...[
                     SelectableText(
                       sha,
@@ -230,33 +278,50 @@ class _GoogleDetailsState extends State<GoogleDetails> {
                     const SizedBox(height: 10),
                     FilledButton.tonalIcon(
                       onPressed: () => copy(sha),
-                      label: Text(copied ? 'Huella copiada' : 'Copiar SHA-1'),
+                      label: Text(
+                        copied
+                            ? tr('Huella copiada', 'Fingerprint copied')
+                            : tr('Copiar SHA-1', 'Copy SHA-1'),
+                      ),
                       icon: Icon(
                         copied ? Icons.check_rounded : Icons.copy_rounded,
                       ),
                     ),
                   ] else
-                    const Text(
-                      'No se ha podido leer la firma. Puedes comprobarla con el asistente de Windows.',
+                    Text(
+                      tr(
+                        'No se ha podido leer la firma. Puedes comprobarla con el asistente de Windows.',
+                        'Could not read the signature. You can check it with the Windows assistant.',
+                      ),
                     ),
                   const SizedBox(height: 16),
                   Text(
-                    'Si administras LifeQuest',
+                    tr('Si administras LifeQuest', 'If you manage LifeQuest'),
                     style: theme.textTheme.titleMedium,
                   ),
                   const SizedBox(height: 6),
-                  const Text(
-                    'Selecciona la aplicación Android en Firebase. Comprueba que esta huella esté registrada y que Google esté habilitado en Authentication. Después vuelve aquí y reintenta el acceso.',
+                  Text(
+                    tr(
+                      'Selecciona la aplicación Android en Firebase. Comprueba que esta huella esté registrada y que Google esté habilitado en Authentication. Después vuelve aquí y reintenta el acceso.',
+                      'Select the Android app in Firebase. Check that this fingerprint is registered and that Google is enabled in Authentication. Then come back and try signing in again.',
+                    ),
                   ),
                   const SizedBox(height: 12),
                   OutlinedButton.icon(
                     onPressed: () => open('app'),
                     icon: const Icon(Icons.open_in_new),
-                    label: const Text('Revisar huellas en Firebase'),
+                    label: Text(
+                      tr(
+                        'Revisar huellas en Firebase',
+                        'Check fingerprints in Firebase',
+                      ),
+                    ),
                   ),
                   TextButton(
                     onPressed: () => open('providers'),
-                    child: const Text('Ver métodos de acceso'),
+                    child: Text(
+                      tr('Ver métodos de acceso', 'See sign-in methods'),
+                    ),
                   ),
                   if (failure != null) Text(failure!),
                 ],

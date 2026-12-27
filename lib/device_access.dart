@@ -1,8 +1,10 @@
+import 'a11y.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'google_access.dart';
 import 'session.dart';
+import 'i18n.dart';
 
 /// Add another sign-in method to the **same** Firebase account. No account is
 /// created here. Only the authenticated user's verified email can be linked.
@@ -31,8 +33,11 @@ class _DeviceAccessState extends State<DeviceAccess> {
     if (value.trim().length < 8 || value.length > 256 || value != repeat.text) {
       setState(
         () => error = value != repeat.text
-            ? 'Las contraseñas no coinciden.'
-            : 'Usa entre 8 y 256 caracteres.',
+            ? tr('Las contraseñas no coinciden.', 'The passwords do not match.')
+            : tr(
+                'Usa entre 8 y 256 caracteres.',
+                'Use between 8 and 256 characters.',
+              ),
       );
       return;
     }
@@ -80,23 +85,39 @@ class _DeviceAccessState extends State<DeviceAccess> {
       if (mounted)
         setState(
           () => error = switch (e.code) {
-            'email-already-in-use' || 'credential-already-in-use' =>
+            'email-already-in-use' || 'credential-already-in-use' => tr(
               'Este correo está asociado a otra cuenta. No se han mezclado los perfiles.',
-            'weak-password' => 'Elige una contraseña más fuerte.',
-            'operation-not-allowed' =>
+              'This email is linked to another account. The profiles have not been mixed.',
+            ),
+            'weak-password' => tr(
+              'Elige una contraseña más fuerte.',
+              'Choose a stronger password.',
+            ),
+            'operation-not-allowed' => tr(
               'Hay que activar Correo y contraseña en Firebase Authentication.',
-            'user-mismatch' =>
+              'Email and password must be enabled in Firebase Authentication.',
+            ),
+            'user-mismatch' => tr(
               'Confirma la misma cuenta de Google con el correo verificado.',
-            'provider-already-linked' =>
+              'Confirm the same Google account with the verified email.',
+            ),
+            'provider-already-linked' => tr(
               'Ya hay una contraseña vinculada. Si la has olvidado, usa Recuperar contraseña al iniciar sesión.',
-            _ =>
+              'A password is already linked. If you forgot it, use Recover password when signing in.',
+            ),
+            _ => tr(
               'No se pudo confirmar la cuenta. Revisa tu conexión y vuelve a intentarlo.',
+              'Could not confirm the account. Check your connection and try again.',
+            ),
           },
         );
     } catch (_) {
       if (mounted)
         setState(
-          () => error = 'No se ha podido confirmar la cuenta de Google.',
+          () => error = tr(
+            'No se ha podido confirmar la cuenta de Google.',
+            'Could not confirm the Google account.',
+          ),
         );
     } finally {
       if (mounted) setState(() => busy = false);
@@ -105,7 +126,11 @@ class _DeviceAccessState extends State<DeviceAccess> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Acceso en otros dispositivos')),
+    appBar: AppBar(
+      title: Text(
+        tr('Acceso en otros dispositivos', 'Access on other devices'),
+      ),
+    ),
     body: SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(22),
@@ -123,8 +148,14 @@ class _DeviceAccessState extends State<DeviceAccess> {
                 const SizedBox(height: 20),
                 Text(
                   linked
-                      ? 'Tu cuenta ya tiene acceso por correo'
-                      : 'Usa tu perfil de Google en todos tus dispositivos',
+                      ? tr(
+                          'Tu cuenta ya tiene acceso por correo',
+                          'Your account already has email access',
+                        )
+                      : tr(
+                          'Usa tu perfil de Google en todos tus dispositivos',
+                          'Use your Google profile on all your devices',
+                        ),
                   style: Theme.of(context).textTheme.headlineSmall,
                 ),
                 const SizedBox(height: 14),
@@ -134,25 +165,37 @@ class _DeviceAccessState extends State<DeviceAccess> {
                 ),
                 const SizedBox(height: 12),
                 if (linked) ...[
-                  const Text(
-                    'En el otro dispositivo pulsa Iniciar sesión con este correo y la contraseña de LifeQuest. Verás tus tareas y tu progreso en la misma cuenta.',
+                  Text(
+                    tr(
+                      'En el otro dispositivo pulsa Iniciar sesión con este correo y la contraseña de LifeQuest. Verás tus tareas y tu progreso en la misma cuenta.',
+                      'On the other device, sign in with this email and your LifeQuest password. You will see your tasks and progress in the same account.',
+                    ),
                   ),
                   const SizedBox(height: 14),
-                  const Text(
-                    'El perfil local de cada dispositivo se conserva por separado. Si acabas de hacer cambios puedes enviarlos desde Ajustes › Tus datos › Sincronizar ahora.',
+                  Text(
+                    tr(
+                      'El perfil local de cada dispositivo se conserva por separado. Si acabas de hacer cambios puedes enviarlos desde Ajustes › Tus datos › Sincronizar ahora.',
+                      'Each device keeps its local profile separately. If you just made changes you can send them from Settings › Your data › Sync now.',
+                    ),
                   ),
                   const SizedBox(height: 20),
                   FilledButton(
                     onPressed: () => Navigator.pop(context),
-                    child: const Text('Entendido'),
+                    child: Text(tr('Entendido', 'Got it')),
                   ),
                 ] else ...[
-                  const Text(
-                    'Crea una contraseña propia de LifeQuest. Confirmarás tu identidad con Google y mantendrás el mismo usuario, tus tareas y tu progreso. Seguirás pudiendo entrar con Google en Android y web.',
+                  Text(
+                    tr(
+                      'Crea una contraseña propia de LifeQuest. Confirmarás tu identidad con Google y mantendrás el mismo usuario, tus tareas y tu progreso. Seguirás pudiendo entrar con Google en Android y web.',
+                      'Create a LifeQuest password of your own. You will confirm your identity with Google and keep the same user, tasks and progress. You can still sign in with Google on Android and the web.',
+                    ),
                   ),
                   const SizedBox(height: 14),
-                  const Text(
-                    'Elige una contraseña distinta de la que usas en Google.',
+                  Text(
+                    tr(
+                      'Elige una contraseña distinta de la que usas en Google.',
+                      'Choose a password different from your Google one.',
+                    ),
                   ),
                   const SizedBox(height: 18),
                   TextField(
@@ -163,12 +206,18 @@ class _DeviceAccessState extends State<DeviceAccess> {
                     enableSuggestions: false,
                     autofillHints: const [AutofillHints.newPassword],
                     decoration: InputDecoration(
-                      labelText: 'Contraseña de LifeQuest',
-                      helperText: 'Mínimo 8 caracteres',
+                      labelText: tr(
+                        'Contraseña de LifeQuest',
+                        'LifeQuest password',
+                      ),
+                      helperText: tr(
+                        'Mínimo 8 caracteres',
+                        'At least 8 characters',
+                      ),
                       suffixIcon: IconButton(
                         tooltip: hide
-                            ? 'Mostrar contraseña'
-                            : 'Ocultar contraseña',
+                            ? tr('Mostrar contraseña', 'Show password')
+                            : tr('Ocultar contraseña', 'Hide password'),
                         onPressed: () => setState(() => hide = !hide),
                         icon: Icon(
                           hide
@@ -186,26 +235,33 @@ class _DeviceAccessState extends State<DeviceAccess> {
                     autocorrect: false,
                     enableSuggestions: false,
                     onSubmitted: (_) => connect(),
-                    decoration: const InputDecoration(
-                      labelText: 'Repite la contraseña',
+                    decoration: InputDecoration(
+                      labelText: tr(
+                        'Repite la contraseña',
+                        'Repeat the password',
+                      ),
                     ),
                   ),
                   if (error != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 12),
-                      child: Text(
-                        error!,
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.error,
+                    Announce(
+                      Padding(
+                        padding: const EdgeInsets.only(top: 12),
+                        child: Text(
+                          error!,
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
+                          ),
                         ),
                       ),
                     ),
                   const SizedBox(height: 20),
                   FilledButton(
                     onPressed: busy ? null : connect,
-                    child: const Text('Confirmar con Google'),
+                    child: Text(
+                      tr('Confirmar con Google', 'Confirm with Google'),
+                    ),
                   ),
-                  if (busy) const LinearProgressIndicator(),
+                  if (busy) const LoadingBar(),
                 ],
               ],
             ),
@@ -221,14 +277,19 @@ Future<void> showAccessHelp(BuildContext context) => showDialog<void>(
   builder: (ctx) => AlertDialog(
     scrollable: true,
     icon: const Icon(Icons.devices_rounded),
-    title: const Text('¿Ya entras con Google?'),
-    content: const Text(
-      '1. En Android o en la web, abre tu cuenta de LifeQuest con Google.\n\n2. Ve a Perfil › Ajustes › Acceso en otros dispositivos. Si te lo pide, crea una contraseña propia de LifeQuest y confirma con Google.\n\n3. Vuelve aquí e inicia sesión con ese correo y la contraseña de LifeQuest. Así conservarás tu perfil. No crees otra cuenta.',
+    title: Text(
+      tr('¿Ya entras con Google?', 'Already signing in with Google?'),
+    ),
+    content: Text(
+      tr(
+        '1. En Android o en la web, abre tu cuenta de LifeQuest con Google.\n\n2. Ve a Perfil › Ajustes › Acceso en otros dispositivos. Si te lo pide, crea una contraseña propia de LifeQuest y confirma con Google.\n\n3. Vuelve aquí e inicia sesión con ese correo y la contraseña de LifeQuest. Así conservarás tu perfil. No crees otra cuenta.',
+        '1. On Android or the web, open your LifeQuest account with Google.\n\n2. Go to Profile › Settings › Access on other devices. If asked, create a LifeQuest password and confirm with Google.\n\n3. Come back here and sign in with that email and the LifeQuest password. That way you keep your profile. Do not create another account.',
+      ),
     ),
     actions: [
       FilledButton(
         onPressed: () => Navigator.pop(ctx),
-        child: const Text('Entendido'),
+        child: Text(tr('Entendido', 'Got it')),
       ),
     ],
   ),

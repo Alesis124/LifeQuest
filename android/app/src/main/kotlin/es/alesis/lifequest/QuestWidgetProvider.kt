@@ -68,7 +68,11 @@ abstract class DashboardWidget(private val page:String,private val layout:Int):H
         val key=SimpleDateFormat("yyyy-MM-dd",Locale.US).format(Date())
         val day=all?.optJSONObject("days")?.optJSONObject(key)
         val accent=all?.optLong("accent",0xffc1acffL)?.toInt()?:0xffc1acff.toInt()
-        val action=if(all==null)"Accede a tu perfil" else "Abre LifeQuest"
+        // El idioma lo manda la app; sin datos todavía, el del teléfono.
+        val english=if(all==null) Locale.getDefault().language !in setOf("es","ca","gl","eu")
+            else all.optString("lang")=="en"
+        fun tr(es:String,en:String)=if(english) en else es
+        val action=if(all==null)tr("Accede a tu perfil","Sign in to your profile") else tr("Abre LifeQuest","Open LifeQuest")
         for(id in ids){
             val v=RemoteViews(context.packageName,layout)
             fun link(view:Int, target:String){
@@ -87,23 +91,23 @@ abstract class DashboardWidget(private val page:String,private val layout:Int):H
                 v.setImageViewResource(R.id.flame,flame)
                 v.setContentDescription(R.id.flame,when{
                     day==null->action
-                    lit->"Objetivo de hoy cumplido"
-                    day.optBoolean("rest")->"Día de descanso"
-                    else->"Racha de hoy pendiente"
+                    lit->tr("Objetivo de hoy cumplido","Today's goal met")
+                    day.optBoolean("rest")->tr("Día de descanso","Rest day")
+                    else->tr("Racha de hoy pendiente","Today's streak pending")
                 })
                 show(R.id.day_count,day?.let { n.toString() }?:"—")
-                show(R.id.day_unit,if(day==null)"Abrir" else if(n==1)"día" else "días")
+                show(R.id.day_unit,if(day==null)tr("Abrir","Open") else if(n==1)tr("día","day") else tr("días","days"))
                 link(R.id.fire_block,"streak")
             }
             if(page=="pass"||page=="today"){
                 val level=day?.optInt("level")?:0
                 v.setImageViewResource(R.id.shield,if(level>0)levels[day!!.optInt("rank").coerceIn(levels.indices)] else 0)
-                show(R.id.pass_level,if(level>0)"Nv. $level" else "Pase")
+                show(R.id.pass_level,if(level>0)tr("Nv. $level","Lv. $level") else tr("Pase","Pass"))
                 val left=day?.optInt("daysLeft")?:0
                 show(R.id.pass_rank,if(level>0){
                     val shield=day!!.optString("shield")
                     if(left>0)"$left d · $shield" else shield
-                } else "Abrir")
+                } else tr("Abrir","Open"))
                 link(R.id.pass_block,"pass")
             }
             if(page=="pending"||page=="today"){
@@ -111,14 +115,14 @@ abstract class DashboardWidget(private val page:String,private val layout:Int):H
                 val left=day?.optInt("pending")?:0
                 val done=day!=null&&left==0
                 v.setImageViewBitmap(R.id.charge,ring(total,left,accent,day!=null))
-                v.setContentDescription(R.id.charge,if(day==null)action else "${total-left} de $total completadas")
-                show(R.id.task_label,when{day==null->"LifeQuest";done->"Estás al día";else->"Pendientes"})
+                v.setContentDescription(R.id.charge,if(day==null)action else tr("${total-left} de $total completadas","${total-left} of $total completed"))
+                show(R.id.task_label,when{day==null->"LifeQuest";done->tr("Estás al día","All caught up");else->tr("Pendientes","Pending")})
                 v.setTextColor(R.id.task_label,if(done)0xff62e0bd.toInt() else accent)
-                show(R.id.task_count,when{day==null->"Abrir";done&&total==0->"Día libre";done->"$total de $total";left==1->"1 tarea";else->"$left tareas"})
+                show(R.id.task_count,when{day==null->tr("Abrir","Open");done&&total==0->tr("Día libre","Free day");done->tr("$total de $total","$total of $total");left==1->tr("1 tarea","1 task");else->tr("$left tareas","$left tasks")})
                 show(R.id.task_titles,when{
                     day==null->action
-                    done->"Nada pendiente para hoy"
-                    else->day.optString("tasks").ifBlank{"Toca para ver las pendientes"}
+                    done->tr("Nada pendiente para hoy","Nothing pending for today")
+                    else->day.optString("tasks").ifBlank{tr("Toca para ver las pendientes","Tap to see pending tasks")}
                 })
                 link(R.id.task_block,if(done)"today" else "pending")
                 link(R.id.task_titles,if(done)"today" else "pending")
@@ -134,7 +138,7 @@ abstract class DashboardWidget(private val page:String,private val layout:Int):H
                     val marked=item.optBoolean("done")
                     val canMark=item.optBoolean("can")||marked
                     val hidden=count-shown
-                    val more=if(i==shown-1&&hidden>0) "   +$hidden más" else ""
+                    val more=if(i==shown-1&&hidden>0) tr("   +$hidden más","   +$hidden more") else ""
                     show(row,(if(marked) "●  " else "○  ")+item.optString("title")+more)
                     v.setTextColor(row,if(marked)0xff62e0bd.toInt() else 0xffe6e6f5.toInt())
                     v.setViewVisibility(row,View.VISIBLE)
@@ -150,7 +154,7 @@ abstract class DashboardWidget(private val page:String,private val layout:Int):H
             }
             if(page=="notes"||page=="today"){
                 val count=all?.optInt("count")?:0
-                val label=when{all==null->"Notas";count==0->"Sin notas";count==1->"1 nota";else->"$count notas"}
+                val label=when{all==null->tr("Notas","Notes");count==0->tr("Sin notas","No notes");count==1->tr("1 nota","1 note");else->tr("$count notas","$count notes")}
                 val titles=all?.optString("notes").orEmpty()
                 context.getDrawable(R.drawable.lq_memo)?.mutate()?.let { icon ->
                     val colored=Bitmap.createBitmap(112,112,Bitmap.Config.ARGB_8888)
@@ -160,7 +164,7 @@ abstract class DashboardWidget(private val page:String,private val layout:Int):H
                     v.setImageViewBitmap(R.id.memo_icon,colored)
                 }
                 show(R.id.memo_label,if(page=="today"&&titles.isNotBlank())"$label  ·  ${titles.lineSequence().first()}" else label)
-                if(page=="notes") show(R.id.memo_titles,titles.ifBlank{if(all==null) action else "Toca para abrir Notas"})
+                if(page=="notes") show(R.id.memo_titles,titles.ifBlank{if(all==null) action else tr("Toca para abrir Notas","Tap to open Notes")})
                 link(R.id.memo_block,"notes")
             }
             val more=mutableListOf<String>()

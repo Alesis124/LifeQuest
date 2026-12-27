@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'note_data.dart';
+import 'i18n.dart';
 
 const colorsInk = [
   Color(0xff303349),
@@ -49,13 +50,17 @@ class Sketch extends StatelessWidget {
   final List<InkLine> lines;
   const Sketch(this.lines, {super.key});
   @override
-  Widget build(BuildContext context) => ClipRRect(
-    borderRadius: BorderRadius.circular(14),
-    child: ColoredBox(
-      color: const Color(0xfffffaf1),
-      child: AspectRatio(
-        aspectRatio: 1,
-        child: CustomPaint(painter: InkArt(lines)),
+  Widget build(BuildContext context) => Semantics(
+    image: true,
+    label: tr('Dibujo', 'Drawing'),
+    child: ClipRRect(
+      borderRadius: BorderRadius.circular(14),
+      child: ColoredBox(
+        color: const Color(0xfffffaf1),
+        child: AspectRatio(
+          aspectRatio: 1,
+          child: CustomPaint(painter: InkArt(lines)),
+        ),
       ),
     ),
   );
@@ -82,17 +87,17 @@ class _DrawState extends State<DrawScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: const Text('Dibujo'),
+      title: Text(tr('Dibujo', 'Drawing')),
       actions: [
         IconButton(
-          tooltip: 'Deshacer',
+          tooltip: tr('Deshacer', 'Undo'),
           onPressed: strokes.isEmpty
               ? null
               : () => changed(() => future.add(strokes.removeLast())),
           icon: const Icon(Icons.undo),
         ),
         IconButton(
-          tooltip: 'Rehacer',
+          tooltip: tr('Rehacer', 'Redo'),
           onPressed: future.isEmpty
               ? null
               : () => changed(() => strokes.add(future.removeLast())),
@@ -160,30 +165,35 @@ class _DrawState extends State<DrawScreen> {
               alignment: WrapAlignment.center,
               children: [
                 for (int i = 0; i < colorsInk.length; i++)
-                  IconButton(
-                    tooltip: const [
-                      'Grafito',
-                      'Violeta',
-                      'Rojo',
-                      'Verde',
-                      'Azul',
-                      'Naranja',
-                    ][i],
-                    onPressed: () => setState(() => active = i),
-                    icon: CircleAvatar(
-                      radius: 15,
-                      backgroundColor: colorsInk[i],
-                      child: active == i
-                          ? const Icon(
-                              Icons.check,
-                              color: Colors.white,
-                              size: 19,
-                            )
-                          : null,
+                  MergeSemantics(
+                    child: Semantics(
+                      selected: active == i,
+                      child: IconButton(
+                        tooltip: [
+                          tr('Grafito', 'Graphite'),
+                          tr('Violeta', 'Violet'),
+                          tr('Rojo', 'Red'),
+                          tr('Verde', 'Green'),
+                          tr('Azul', 'Blue'),
+                          tr('Naranja', 'Orange'),
+                        ][i],
+                        onPressed: () => setState(() => active = i),
+                        icon: CircleAvatar(
+                          radius: 15,
+                          backgroundColor: colorsInk[i],
+                          child: active == i
+                              ? const Icon(
+                                  Icons.check,
+                                  color: Colors.white,
+                                  size: 19,
+                                )
+                              : null,
+                        ),
+                      ),
                     ),
                   ),
                 IconButton(
-                  tooltip: 'Borrar dibujo',
+                  tooltip: tr('Borrar dibujo', 'Delete drawing'),
                   onPressed: strokes.isEmpty
                       ? null
                       : () => changed(() {

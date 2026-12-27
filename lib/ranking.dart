@@ -1,3 +1,4 @@
+import 'a11y.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'api.dart';
@@ -6,12 +7,13 @@ import 'friends.dart';
 import 'motion.dart';
 import 'spark.dart';
 import 'style.dart';
+import 'i18n.dart';
 
-const rankPeriods = {
-  'day': 'Hoy',
-  'week': 'Semana',
-  'month': 'Mes',
-  'season': 'Temporada',
+Map<String, String> get rankPeriods => {
+  'day': tr('Hoy', 'Today'),
+  'week': tr('Semana', 'Week'),
+  'month': tr('Mes', 'Month'),
+  'season': tr('Temporada', 'Season'),
 };
 
 class Standing {
@@ -163,7 +165,7 @@ class _SocialPageState extends State<SocialPage> {
     if (!mounted || target == null) return;
     setState(() => writing = true);
     try {
-      var message = 'Solicitud enviada.';
+      var message = tr('Solicitud enviada.', 'Request sent.');
       if (widget.sendInvite != null) {
         message = await widget.sendInvite!(target);
       } else {
@@ -176,7 +178,7 @@ class _SocialPageState extends State<SocialPage> {
             action: widget.openFriends == null
                 ? null
                 : SnackBarAction(
-                    label: 'Ver amigos',
+                    label: tr('Ver amigos', 'See friends'),
                     onPressed: widget.openFriends!,
                   ),
           ),
@@ -207,7 +209,7 @@ class _SocialPageState extends State<SocialPage> {
           FilledButton.tonalIcon(
             onPressed: widget.openChallenges,
             icon: const Icon(Icons.flag_rounded),
-            label: const Text('Retos'),
+            label: Text(tr('Retos', 'Challenges')),
           ),
           const SizedBox(height: 12),
         ],
@@ -238,6 +240,7 @@ class _SocialPageState extends State<SocialPage> {
                                       ? .29
                                       : .19)),
                         child: Semantics(
+                          container: true,
                           selected: period == e.key,
                           button: true,
                           child: Material(
@@ -289,22 +292,22 @@ class _SocialPageState extends State<SocialPage> {
         SizedBox(
           height: 14,
           child: Center(
-            child: busy
-                ? LinearProgressIndicator(minHeight: 2, color: c.mint)
-                : null,
+            child: busy ? LoadingBar(minHeight: 2, color: c.mint) : null,
           ),
         ),
         if (error.isNotEmpty)
-          Panel(
-            Column(
-              children: [
-                Text(error, textAlign: TextAlign.center),
-                TextButton.icon(
-                  onPressed: () => load(refresh: true),
-                  icon: const Icon(Icons.refresh),
-                  label: const Text('Reintentar'),
-                ),
-              ],
+          Announce(
+            Panel(
+              Column(
+                children: [
+                  Text(error, textAlign: TextAlign.center),
+                  TextButton.icon(
+                    onPressed: () => load(refresh: true),
+                    icon: const Icon(Icons.refresh),
+                    label: Text(tr('Reintentar', 'Retry')),
+                  ),
+                ],
+              ),
             ),
           ),
         if (lookup != null)
@@ -313,35 +316,46 @@ class _SocialPageState extends State<SocialPage> {
             child: _PersonalScore(lookup, rows),
           ),
         if (!busy && error.isEmpty && rows.isEmpty)
-          const Panel(Text('Todavía no hay resultados para este periodo.')),
+          Panel(
+            Text(
+              tr(
+                'Todavía no hay resultados para este periodo.',
+                'There are no results for this period yet.',
+              ),
+            ),
+          ),
         if (ready) ...[
           const SizedBox(height: 10),
           Row(
             children: [
               Expanded(
-                child: Text(
-                  multi ? 'Entre amigos' : 'Amigos',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 19,
+                child: Heading(
+                  Text(
+                    multi
+                        ? tr('Entre amigos', 'Among friends')
+                        : tr('Amigos', 'Friends'),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 19,
+                    ),
                   ),
                 ),
               ),
               IconButton(
                 onPressed: busy || writing ? null : () => load(refresh: true),
-                tooltip: 'Actualizar clasificación',
+                tooltip: tr('Actualizar clasificación', 'Refresh ranking'),
                 icon: const Icon(Icons.refresh_rounded),
               ),
               if (multi) ...[
                 if (code != null)
                   IconButton(
                     onPressed: () => showFriendCard(context, code!, '@$name'),
-                    tooltip: 'Mi código',
+                    tooltip: tr('Mi código', 'My code'),
                     icon: const Icon(Icons.qr_code_rounded),
                   ),
                 IconButton.filledTonal(
                   onPressed: writing ? null : add,
-                  tooltip: 'Añadir amigo',
+                  tooltip: tr('Añadir amigo', 'Add friend'),
                   icon: const Icon(Icons.person_add_alt_1_outlined),
                 ),
               ],
@@ -372,8 +386,14 @@ class _SocialPageState extends State<SocialPage> {
                 children: [
                   Text(
                     solo
-                        ? 'Solo tú apareces por ahora. Aquí verás a los amigos que compartan sus estadísticas.'
-                        : 'Invita a alguien para comparar vuestro progreso.',
+                        ? tr(
+                            'Solo tú apareces por ahora. Aquí verás a los amigos que compartan sus estadísticas.',
+                            'Only you appear for now. Friends who share their statistics will show up here.',
+                          )
+                        : tr(
+                            'Invita a alguien para comparar vuestro progreso.',
+                            'Invite someone to compare your progress.',
+                          ),
                     style: TextStyle(color: c.subtle),
                   ),
                   const SizedBox(height: 14),
@@ -384,14 +404,14 @@ class _SocialPageState extends State<SocialPage> {
                       FilledButton.icon(
                         onPressed: writing ? null : add,
                         icon: const Icon(Icons.person_add_alt_1_outlined),
-                        label: const Text('Añadir amigo'),
+                        label: Text(tr('Añadir amigo', 'Add friend')),
                       ),
                       if (code != null)
                         OutlinedButton.icon(
                           onPressed: () =>
                               showFriendCard(context, code!, '@$name'),
                           icon: const Icon(Icons.qr_code_rounded),
-                          label: const Text('Mi código'),
+                          label: Text(tr('Mi código', 'My code')),
                         ),
                     ],
                   ),
@@ -403,14 +423,23 @@ class _SocialPageState extends State<SocialPage> {
           Panel(
             SwitchListTile.adaptive(
               contentPadding: const EdgeInsets.symmetric(horizontal: 10),
-              title: const Text(
-                'Compartir mis estadísticas con amigos',
+              title: Text(
+                tr(
+                  'Compartir mis estadísticas con amigos',
+                  'Share my statistics with friends',
+                ),
                 style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
               ),
               subtitle: Text(
                 visible
-                    ? 'Tus amigos pueden ver tus XP y niveles.'
-                    : 'Tus XP y niveles son privados.',
+                    ? tr(
+                        'Tus amigos pueden ver tus XP y niveles.',
+                        'Your friends can see your XP and levels.',
+                      )
+                    : tr(
+                        'Tus XP y niveles son privados.',
+                        'Your XP and levels are private.',
+                      ),
                 style: TextStyle(color: c.subtle, fontSize: 13),
               ),
               value: visible,
@@ -424,7 +453,7 @@ class _SocialPageState extends State<SocialPage> {
               child: TextButton.icon(
                 onPressed: widget.openFriends,
                 icon: const Icon(Icons.people_outline_rounded),
-                label: const Text('Amigos y solicitudes'),
+                label: Text(tr('Amigos y solicitudes', 'Friends and requests')),
               ),
             ),
         ],
@@ -444,14 +473,20 @@ class _PersonalScore extends StatelessWidget {
     final tied = rows.where((x) => x.xp == me.xp).length > 1;
     final multi = rows.length > 1;
     final message = above != null
-        ? 'A ${above.xp - me.xp} XP de igualar el siguiente puesto'
+        ? tr(
+            'A ${above.xp - me.xp} XP de igualar el siguiente puesto',
+            '${above.xp - me.xp} XP to tie the next position',
+          )
         : me.xp == 0
-        ? 'Completa una tarea para sumar XP.'
+        ? tr('Completa una tarea para sumar XP.', 'Complete a task to add XP.')
         : tied
-        ? 'Compartes el primer puesto.'
+        ? tr('Compartes el primer puesto.', 'You share first place.')
         : multi
-        ? 'Lideras la clasificación.'
-        : 'Nivel ${me.level}  ·  Pase ${me.pass}';
+        ? tr('Lideras la clasificación.', 'You lead the ranking.')
+        : tr(
+            'Nivel ${me.level}  ·  Pase ${me.pass}',
+            'Level ${me.level}  ·  Pass ${me.pass}',
+          );
     return Container(
       padding: const EdgeInsets.fromLTRB(17, 15, 17, 15),
       decoration: BoxDecoration(
@@ -476,7 +511,9 @@ class _PersonalScore extends StatelessWidget {
               const SizedBox(width: 5),
               Expanded(
                 child: Text(
-                  multi ? 'Tu posición' : 'Tu progreso',
+                  multi
+                      ? tr('Tu posición', 'Your position')
+                      : tr('Tu progreso', 'Your progress'),
                   style: TextStyle(color: c.lilac, fontWeight: FontWeight.w700),
                 ),
               ),
@@ -492,7 +529,10 @@ class _PersonalScore extends StatelessWidget {
               children: [
                 if (multi)
                   Text(
-                    '${me.place}.º de ${rows.length}',
+                    tr(
+                      '${me.place}.º de ${rows.length}',
+                      '#${me.place} of ${rows.length}',
+                    ),
                     style: const TextStyle(
                       fontWeight: FontWeight.w900,
                       fontSize: 27,
@@ -628,7 +668,7 @@ class _RankLine extends StatelessWidget {
                           ),
                           if (isYou)
                             Text(
-                              ' · Tú',
+                              tr(' · Tú', ' · You'),
                               style: TextStyle(
                                 color: c.lilac,
                                 fontSize: 13,
@@ -638,7 +678,10 @@ class _RankLine extends StatelessWidget {
                         ],
                       ),
                       Text(
-                        'Nivel ${person.level} · Pase ${person.pass}',
+                        tr(
+                          'Nivel ${person.level} · Pase ${person.pass}',
+                          'Level ${person.level} · Pass ${person.pass}',
+                        ),
                         style: TextStyle(color: c.subtle, fontSize: 12),
                       ),
                       if (compact) points,

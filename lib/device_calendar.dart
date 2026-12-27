@@ -1,3 +1,4 @@
+import 'a11y.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -12,6 +13,7 @@ import 'calendar_link.dart';
 import 'event_editor.dart';
 import 'calendar_memory.dart';
 import 'identity.dart' show localGoogleKey;
+import 'i18n.dart';
 
 class DeviceCalendar extends StatefulWidget {
   final DateTime day;
@@ -95,12 +97,22 @@ class DeviceCalendarState extends State<DeviceCalendar>
           save: (index, event) async {
             if (index < 0) {
               if (localError)
-                return 'No se pudo leer la agenda local. Se conservan tus datos.';
+                return tr(
+                  'No se pudo leer la agenda local. Se conservan tus datos.',
+                  'Could not read the local calendar. Your data is kept.',
+                );
               await replaceLocal(event);
             } else {
               if (!await permit(ctx, 'write'))
-                return 'Sin permiso de escritura. Puedes guardarlo en el dispositivo.';
-              if (!ctx.mounted) return 'La pantalla ya está cerrada.';
+                return tr(
+                  'Sin permiso de escritura. Puedes guardarlo en el dispositivo.',
+                  'No write permission. You can save it on the device.',
+                );
+              if (!ctx.mounted)
+                return tr(
+                  'La pantalla ya está cerrada.',
+                  'The screen is already closed.',
+                );
               final id = await phone.invokeMethod<int>('writeEvent', {
                 ...destinations[index].$2,
                 ...event,
@@ -207,7 +219,10 @@ class DeviceCalendarState extends State<DeviceCalendar>
         });
       }
     } catch (_) {
-      warning = 'Vuelve a elegir tus calendarios.';
+      warning = tr(
+        'Vuelve a elegir tus calendarios.',
+        'Choose your calendars again.',
+      );
     }
   }
 
@@ -262,13 +277,24 @@ class DeviceCalendarState extends State<DeviceCalendar>
       await action();
     } on PlatformException catch (e) {
       warning = e.code == 'permission'
-          ? 'Comprueba el permiso y que el calendario siga visible y sincronizado.'
-          : 'No se pudo completar la sincronización. Actualiza la agenda para comprobar los cambios.';
+          ? tr(
+              'Comprueba el permiso y que el calendario siga visible y sincronizado.',
+              'Check the permission and that the calendar is still visible and synced.',
+            )
+          : tr(
+              'No se pudo completar la sincronización. Actualiza la agenda para comprobar los cambios.',
+              'Could not finish syncing. Refresh the calendar to check the changes.',
+            );
     } on FormatException {
-      warning = 'Esa fecha, hora o título no se puede representar como tarea.';
+      warning = tr(
+        'Esa fecha, hora o título no se puede representar como tarea.',
+        'That date, time or title cannot be represented as a task.',
+      );
     } catch (_) {
-      warning =
-          'No se pudo guardar el vínculo. Comprueba el calendario y el espacio disponible.';
+      warning = tr(
+        'No se pudo guardar el vínculo. Comprueba el calendario y el espacio disponible.',
+        'Could not save the link. Check the calendar and the available space.',
+      );
     } finally {
       if (mounted) {
         setState(() => busy = false);
@@ -286,7 +312,10 @@ class DeviceCalendarState extends State<DeviceCalendar>
     } catch (_) {
       reopenSelector = false;
       message(
-        'Abre Ajustes → Cuentas en Android para gestionar Google Calendar.',
+        tr(
+          'Abre Ajustes → Cuentas en Android para gestionar Google Calendar.',
+          'Open Settings → Accounts on Android to manage Google Calendar.',
+        ),
       );
     }
   }
@@ -302,7 +331,12 @@ class DeviceCalendarState extends State<DeviceCalendar>
     remember();
     if (choice.isEmpty) {
       await watch(false);
-      message('Se conservan las tareas y los eventos originales.');
+      message(
+        tr(
+          'Se conservan las tareas y los eventos originales.',
+          'The original tasks and events are kept.',
+        ),
+      );
     } else {
       again = true;
     }
@@ -356,13 +390,19 @@ class DeviceCalendarState extends State<DeviceCalendar>
                       children: [
                         ListTile(
                           title: Text(
-                            'Calendarios de Google',
+                            tr('Calendarios de Google', 'Google calendars'),
                             style: Theme.of(ctx).textTheme.titleLarge,
                           ),
                           subtitle: Text(
                             options.isEmpty
-                                ? 'No hay cuentas de Google con calendarios disponibles en el dispositivo.'
-                                : 'Elige los calendarios que quieres ver juntos en Agenda.',
+                                ? tr(
+                                    'No hay cuentas de Google con calendarios disponibles en el dispositivo.',
+                                    'There are no Google accounts with calendars on this device.',
+                                  )
+                                : tr(
+                                    'Elige los calendarios que quieres ver juntos en Agenda.',
+                                    'Choose the calendars you want to see together in Calendar.',
+                                  ),
                           ),
                         ),
                         for (final account in accounts) ...[
@@ -370,7 +410,10 @@ class DeviceCalendarState extends State<DeviceCalendar>
                             padding: const EdgeInsets.fromLTRB(20, 12, 16, 2),
                             child: Text(
                               account == preferred
-                                  ? '$account · Preferida'
+                                  ? tr(
+                                      '$account · Preferida',
+                                      '$account · Preferred',
+                                    )
                                   : account,
                               style: TextStyle(
                                 fontWeight: FontWeight.bold,
@@ -403,12 +446,16 @@ class DeviceCalendarState extends State<DeviceCalendar>
                         ],
                         ListTile(
                           leading: const Icon(Icons.person_add_alt_1_outlined),
-                          title: const Text('Añadir cuenta de Google'),
+                          title: Text(
+                            tr('Añadir cuenta de Google', 'Add Google account'),
+                          ),
                           onTap: () => open('addGoogleAccount'),
                         ),
                         ListTile(
                           leading: const Icon(Icons.sync),
-                          title: const Text('Sincronización de Android'),
+                          title: Text(
+                            tr('Sincronización de Android', 'Android sync'),
+                          ),
                           onTap: () => open('syncSettings'),
                         ),
                       ],
@@ -427,8 +474,8 @@ class DeviceCalendarState extends State<DeviceCalendar>
                             : apply,
                         child: Text(
                           picked.isEmpty && sources.isNotEmpty
-                              ? 'Desconectar'
-                              : 'Aplicar selección',
+                              ? tr('Desconectar', 'Disconnect')
+                              : tr('Aplicar selección', 'Apply selection'),
                         ),
                       ),
                     ),
@@ -491,18 +538,24 @@ class DeviceCalendarState extends State<DeviceCalendar>
       if (!mounted) return;
       final q = quest(id);
       if (q == null || !eligible(q)) {
-        issues[id] =
-            'La tarea se eliminó, se aplazó o cambió de tipo. Se conserva el evento.';
+        issues[id] = tr(
+          'La tarea se eliminó, se aplazó o cambió de tipo. Se conserva el evento.',
+          'The task was deleted, postponed or changed type. The event is kept.',
+        );
         continue;
       }
       final way = direction(link, q, remote);
       if (way == Direction.none) continue;
       if (way == Direction.unavailable) {
-        issues[id] =
-            'Evento eliminado, recurrente o de otro organizador. Se conserva la tarea.';
+        issues[id] = tr(
+          'Evento eliminado, recurrente o de otro organizador. Se conserva la tarea.',
+          'Event deleted, recurring or owned by another organizer. The task is kept.',
+        );
       } else if (way == Direction.conflict) {
-        issues[id] =
-            'Hay cambios en los dos sitios. Se conservan las dos versiones.';
+        issues[id] = tr(
+          'Hay cambios en los dos sitios. Se conservan las dos versiones.',
+          'There are changes in both places. Both versions are kept.',
+        );
       } else if (way == Direction.fromGoogle) {
         try {
           widget.changed(() => applyRemote(widget.game, q, remote!));
@@ -513,20 +566,27 @@ class DeviceCalendarState extends State<DeviceCalendar>
             await persist(c);
           }
         } on FormatException {
-          issues[id] =
-              'Revisa la fecha y el progreso antes de cambiar esta tarea.';
+          issues[id] = tr(
+            'Revisa la fecha y el progreso antes de cambiar esta tarea.',
+            'Check the date and progress before changing this task.',
+          );
         }
       } else if (link['out'] == true && c.data['write'] == true) {
         if (!await phone
             .invokeMethod<bool>('canWrite')
             .then((v) => v == true)) {
-          issues[id] =
-              'Falta el permiso de escritura. Pulsa Actualizar para reactivarlo.';
+          issues[id] = tr(
+            'Falta el permiso de escritura. Pulsa Actualizar para reactivarlo.',
+            'Write permission is missing. Tap Refresh to turn it on again.',
+          );
         } else if (mounted && quest(id) == q) {
           await write(c, q, id: link['event'], previous: remote);
         }
       } else {
-        issues[id] = 'El calendario está en modo de solo lectura.';
+        issues[id] = tr(
+          'El calendario está en modo de solo lectura.',
+          'The calendar is read-only.',
+        );
       }
     }
   }
@@ -568,8 +628,10 @@ class DeviceCalendarState extends State<DeviceCalendar>
         try {
           await syncLinks(c);
         } catch (_) {
-          warning =
-              'Hay vínculos que no se han podido actualizar. Se conservan los datos.';
+          warning = tr(
+            'Hay vínculos que no se han podido actualizar. Se conservan los datos.',
+            'Some links could not be updated. The data is kept.',
+          );
         }
         if (!mounted) return;
         try {
@@ -616,7 +678,12 @@ class DeviceCalendarState extends State<DeviceCalendar>
       if (e['series'] == true) 'occurrence': e['start'],
     };
     await persist(c);
-    message('Se ha creado una copia independiente en LifeQuest.');
+    message(
+      tr(
+        'Se ha creado una copia independiente en LifeQuest.',
+        'An independent copy was created in LifeQuest.',
+      ),
+    );
   });
   Future<void> exportTask(
     List<Quest> choices,
@@ -629,20 +696,27 @@ class DeviceCalendarState extends State<DeviceCalendar>
       builder: (c) => ListView(
         shrinkWrap: true,
         children: [
-          const ListTile(
-            title: Text(
-              'Vincular una tarea',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+          ListTile(
+            title: Heading(
+              Text(
+                tr('Vincular una tarea', 'Link a task'),
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+              ),
             ),
             subtitle: Text(
-              'Se creará un evento en Google. El título, la fecha y el horario se actualizarán en ambos sentidos al abrir o actualizar Agenda. Si falta la hora final se reservan 30 minutos.',
+              tr(
+                'Se creará un evento en Google. El título, la fecha y el horario se actualizarán en ambos sentidos al abrir o actualizar Agenda. Si falta la hora final se reservan 30 minutos.',
+                'An event will be created in Google. Title, date and time are updated both ways when you open or refresh Calendar. Without an end time, 30 minutes are reserved.',
+              ),
             ),
           ),
           for (final item in choices)
             ListTile(
               leading: Icon(Icons.add_link, color: context.lq.mint),
               title: Text(item.title),
-              subtitle: Text(item.time.isEmpty ? 'Todo el día' : item.time),
+              subtitle: Text(
+                item.time.isEmpty ? tr('Todo el día', 'All day') : item.time,
+              ),
               onTap: () => Navigator.pop(c, item),
             ),
         ],
@@ -659,7 +733,9 @@ class DeviceCalendarState extends State<DeviceCalendar>
             builder: (ctx) => ListView(
               shrinkWrap: true,
               children: [
-                const ListTile(title: Text('¿En qué calendario?')),
+                ListTile(
+                  title: Text(tr('¿En qué calendario?', 'In which calendar?')),
+                ),
                 for (final c in targets)
                   ListTile(
                     title: Text(c.data['label']),
@@ -673,25 +749,30 @@ class DeviceCalendarState extends State<DeviceCalendar>
       return;
     if (quest(q.id) != q || bound(q.id)) return;
     await write(dest, q);
-    message('Tarea vinculada a ' + dest.data['label'] + '.');
+    message(
+      tr('Tarea vinculada a ', 'Task linked to ') + dest.data['label'] + '.',
+    );
     again = true;
   });
   Future<void> unlink(_Calendar source, String id) => run(() async {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('¿Desvincular?'),
-        content: const Text(
-          'Se conservarán la tarea y el evento por separado.',
+        title: Text(tr('¿Desvincular?', 'Unlink?')),
+        content: Text(
+          tr(
+            'Se conservarán la tarea y el evento por separado.',
+            'The task and the event will be kept separately.',
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(c, false),
-            child: const Text('Cancelar'),
+            child: Text(tr('Cancelar', 'Cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(c, true),
-            child: const Text('Desvincular'),
+            child: Text(tr('Desvincular', 'Unlink')),
           ),
         ],
       ),
@@ -756,11 +837,14 @@ class DeviceCalendarState extends State<DeviceCalendar>
             FilledButton.tonalIcon(
               onPressed: busy ? null : () => editEvent(targets),
               icon: const Icon(Icons.event_available_outlined),
-              label: const Text('Nuevo evento'),
+              label: Text(tr('Nuevo evento', 'New event')),
             ),
             if (localError)
-              const Text(
-                'No se pudo leer la agenda local. Se conserva la copia guardada.',
+              Text(
+                tr(
+                  'No se pudo leer la agenda local. Se conserva la copia guardada.',
+                  'Could not read the local calendar. The saved copy is kept.',
+                ),
               ),
             for (final e in mine)
               ListTile(
@@ -769,10 +853,10 @@ class DeviceCalendarState extends State<DeviceCalendar>
                 subtitle: Text(
                   [
                     if (e['all'] == true)
-                      'Todo el día'
+                      tr('Todo el día', 'All day')
                     else
                       '${clockText(eventDate(e))} – ${clockText(DateTime.fromMillisecondsSinceEpoch(e['end']))}',
-                    'Este dispositivo',
+                    tr('Este dispositivo', 'This device'),
                     if (e['location'] != null) e['location'],
                   ].join(' · '),
                 ),
@@ -785,14 +869,19 @@ class DeviceCalendarState extends State<DeviceCalendar>
                 Icon(Icons.calendar_month_rounded, color: context.lq.mint),
                 const SizedBox(width: 10),
                 const Expanded(
-                  child: Text(
-                    'Google Calendar',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
+                  child: Heading(
+                    Text(
+                      'Google Calendar',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 18,
+                      ),
+                    ),
                   ),
                 ),
                 if (sources.isNotEmpty)
                   IconButton(
-                    tooltip: 'Actualizar',
+                    tooltip: tr('Actualizar', 'Refresh'),
                     onPressed: busy
                         ? null
                         : () async {
@@ -811,27 +900,39 @@ class DeviceCalendarState extends State<DeviceCalendar>
                   ),
               ],
             ),
-            if (busy) const LinearProgressIndicator(),
+            if (busy) const LoadingBar(),
             if (warning != null)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Text(warning!, style: TextStyle(color: context.lq.gold)),
+              Announce(
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Text(
+                    warning!,
+                    style: TextStyle(color: context.lq.gold),
+                  ),
+                ),
               ),
             if (sources.isEmpty) ...[
               Text(
-                'Muestra juntos los eventos de las cuentas de Google sincronizadas en Android. Tú eliges qué tareas compartir.',
+                tr(
+                  'Muestra juntos los eventos de las cuentas de Google sincronizadas en Android. Tú eliges qué tareas compartir.',
+                  'Shows together the events of the Google accounts synced on Android. You choose which tasks to share.',
+                ),
                 style: TextStyle(color: context.lq.subtle),
               ),
               const SizedBox(height: 10),
               OutlinedButton(
                 onPressed: busy ? null : connect,
-                child: const Text('Conectar calendario'),
+                child: Text(tr('Conectar calendario', 'Connect calendar')),
               ),
             ] else ...[
               Text(
-                (count == 1 ? '1 calendario' : '$count calendarios') +
+                (count == 1
+                        ? tr('1 calendario', '1 calendar')
+                        : tr('$count calendarios', '$count calendars')) +
                     ' · ' +
-                    (accounts == 1 ? '1 cuenta' : '$accounts cuentas'),
+                    (accounts == 1
+                        ? tr('1 cuenta', '1 account')
+                        : tr('$accounts cuentas', '$accounts accounts')),
                 style: TextStyle(color: context.lq.subtle, fontSize: 13),
               ),
               for (final c in sources)
@@ -841,9 +942,12 @@ class DeviceCalendarState extends State<DeviceCalendar>
                     [
                       c.label,
                       if (c.invalid)
-                        'No disponible. Revisa permisos y sincronización'
+                        tr(
+                          'No disponible. Revisa permisos y sincronización',
+                          'Not available. Check permissions and sync',
+                        )
                       else if (c.data['write'] != true)
-                        'Solo lectura',
+                        tr('Solo lectura', 'Read-only'),
                     ].join(' · '),
                     style: TextStyle(
                       fontSize: 13,
@@ -858,15 +962,22 @@ class DeviceCalendarState extends State<DeviceCalendar>
                   sources.any((c) => !c.invalid)) ...[
                 Text(
                   mine.isEmpty
-                      ? 'Sin eventos para este día.'
-                      : 'Sin eventos de Google para este día.',
+                      ? tr(
+                          'Sin eventos para este día.',
+                          'No events for this day.',
+                        )
+                      : tr(
+                          'Sin eventos de Google para este día.',
+                          'No Google events for this day.',
+                        ),
                 ),
                 if (upcoming != null && widget.onSelectDay != null)
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     title: Text(eventTitle(upcoming)),
                     subtitle: Text(
-                      'Próximo evento · ' + pretty(eventDate(upcoming)),
+                      tr('Próximo evento · ', 'Next event · ') +
+                          pretty(eventDate(upcoming)),
                     ),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () =>
@@ -878,13 +989,16 @@ class DeviceCalendarState extends State<DeviceCalendar>
                 for (final issue in c.issues.entries)
                   ListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: Text(quest(issue.key)?.title ?? 'Vínculo pendiente'),
+                    title: Text(
+                      quest(issue.key)?.title ??
+                          tr('Vínculo pendiente', 'Link pending'),
+                    ),
                     subtitle: Text(
                       issue.value,
                       style: TextStyle(color: context.lq.gold),
                     ),
                     trailing: IconButton(
-                      tooltip: 'Desvincular',
+                      tooltip: tr('Desvincular', 'Unlink'),
                       onPressed: busy ? null : () => unlink(c, issue.key),
                       icon: const Icon(Icons.link_off),
                     ),
@@ -893,11 +1007,13 @@ class DeviceCalendarState extends State<DeviceCalendar>
                 OutlinedButton.icon(
                   onPressed: busy ? null : () => exportTask(choices, targets),
                   icon: const Icon(Icons.add_link),
-                  label: const Text('Vincular una tarea'),
+                  label: Text(tr('Vincular una tarea', 'Link a task')),
                 ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Felicitar en los cumpleaños'),
+                title: Text(
+                  tr('Felicitar en los cumpleaños', 'Greet on birthdays'),
+                ),
                 value: widget.prefs.getBool(birthdaysKey(widget.scope)) ?? true,
                 onChanged: (v) async {
                   await widget.prefs.setBool(birthdaysKey(widget.scope), v);
@@ -910,11 +1026,11 @@ class DeviceCalendarState extends State<DeviceCalendar>
                 children: [
                   TextButton(
                     onPressed: busy ? null : connect,
-                    child: const Text('Gestionar cuentas'),
+                    child: Text(tr('Gestionar cuentas', 'Manage accounts')),
                   ),
                   TextButton(
                     onPressed: busy ? null : () => run(() => choose([])),
-                    child: const Text('Desconectar'),
+                    child: Text(tr('Desconectar', 'Disconnect')),
                   ),
                 ],
               ),
@@ -923,7 +1039,7 @@ class DeviceCalendarState extends State<DeviceCalendar>
               TextButton.icon(
                 onPressed: () => settings('syncSettings'),
                 icon: const Icon(Icons.settings_outlined),
-                label: const Text('Sincronización de Android'),
+                label: Text(tr('Sincronización de Android', 'Android sync')),
               ),
           ],
         ),
@@ -935,7 +1051,9 @@ class DeviceCalendarState extends State<DeviceCalendar>
   Widget eventTile(_Calendar c, Map e) {
     final id = c.linked(e);
     final copy = id != null && c.links[id]['copy'] == true;
-    final time = e['all'] == true ? 'Todo el día' : clockText(eventDate(e));
+    final time = e['all'] == true
+        ? tr('Todo el día', 'All day')
+        : clockText(eventDate(e));
     return ListTile(
       contentPadding: EdgeInsets.zero,
       title: Text(eventTitle(e)),
@@ -950,28 +1068,34 @@ class DeviceCalendarState extends State<DeviceCalendar>
                 });
               } catch (_) {
                 message(
-                  'No se pudo abrir la cita. Comprueba tu aplicación de calendario.',
+                  tr(
+                    'No se pudo abrir la cita. Comprueba tu aplicación de calendario.',
+                    'Could not open the appointment. Check your calendar app.',
+                  ),
                 );
               }
             },
       subtitle: Text(
         [
           time,
-          if (e['series'] == true) 'Recurrente',
+          if (e['series'] == true) tr('Recurrente', 'Recurring'),
           if (sources.length > 1) c.label,
           if (e['location'] is String && (e['location'] as String).isNotEmpty)
             e['location'],
-          if (id != null) copy ? 'Copia creada' : 'Vinculada',
+          if (id != null)
+            copy
+                ? tr('Copia creada', 'Copy created')
+                : tr('Vinculada', 'Linked'),
         ].join(' · '),
       ),
       trailing: id == null
           ? IconButton(
-              tooltip: 'Copiar como tarea',
+              tooltip: tr('Copiar como tarea', 'Copy as task'),
               onPressed: busy ? null : () => importEvent(c, e),
               icon: Icon(Icons.playlist_add, color: context.lq.lilac),
             )
           : IconButton(
-              tooltip: 'Desvincular',
+              tooltip: tr('Desvincular', 'Unlink'),
               onPressed: busy ? null : () => unlink(c, id),
               icon: Icon(
                 copy ? Icons.done : Icons.link,
@@ -984,14 +1108,14 @@ class DeviceCalendarState extends State<DeviceCalendar>
 
 String _id(Map c) => jsonEncode([c['id'], c['account']]);
 String _availability(Map c) => c['sync'] == false
-    ? 'Sin sincronizar en Android'
+    ? tr('Sin sincronizar en Android', 'Not synced on Android')
     : c['visible'] == false
-    ? 'Oculto en Android'
+    ? tr('Oculto en Android', 'Hidden on Android')
     : c['available'] == false
-    ? 'Sin acceso a los eventos'
+    ? tr('Sin acceso a los eventos', 'No access to events')
     : c['write'] == true
     ? ''
-    : 'Solo lectura';
+    : tr('Solo lectura', 'Read-only');
 
 class _Calendar {
   Map data;

@@ -1,3 +1,4 @@
+import 'a11y.dart';
 import 'widget_preview.dart';
 import 'model.dart';
 
@@ -9,6 +10,7 @@ import 'integrations.dart';
 import 'reminders.dart';
 import 'phone.dart';
 import 'style.dart';
+import 'i18n.dart';
 
 class AlertsPage extends StatefulWidget {
   final SharedPreferences prefs;
@@ -78,7 +80,10 @@ class _AlertsPageState extends State<AlertsPage> with WidgetsBindingObserver {
     try {
       await job();
     } catch (_) {
-      info = 'No se pudo completar la operación. Revisa los permisos.';
+      info = tr(
+        'No se pudo completar la operación. Revisa los permisos.',
+        'Could not complete the operation. Check the permissions.',
+      );
     } finally {
       if (mounted) await load();
       if (mounted) setState(() => busy = false);
@@ -88,8 +93,14 @@ class _AlertsPageState extends State<AlertsPage> with WidgetsBindingObserver {
   Future<bool> allow() async {
     if (!await Reminders.permission() || await Reminders.silentChannel()) {
       info = androidPhone
-          ? 'Activa las notificaciones y el canal Recordatorios en el sistema.'
-          : 'Permite las notificaciones de LifeQuest en los ajustes del sistema.';
+          ? tr(
+              'Activa las notificaciones y el canal Recordatorios en el sistema.',
+              'Turn on the notifications and the Reminders channel in the system.',
+            )
+          : tr(
+              'Permite las notificaciones de LifeQuest en los ajustes del sistema.',
+              'Allow LifeQuest notifications in the system settings.',
+            );
       return false;
     }
     return true;
@@ -107,9 +118,10 @@ class _AlertsPageState extends State<AlertsPage> with WidgetsBindingObserver {
     final minute = (widget.prefs.getInt('evening-${widget.space}') ?? 1350)
         .clamp(0, 1439);
     final time = TimeOfDay(hour: minute ~/ 60, minute: minute % 60);
-    final clock = MaterialLocalizations.of(context)
-        .formatTimeOfDay(time, alwaysUse24HourFormat: true);
-    return SettingsBody('Notificaciones', [
+    final clock = MaterialLocalizations.of(
+      context,
+    ).formatTimeOfDay(time, alwaysUse24HourFormat: true);
+    return SettingsBody(tr('Notificaciones', 'Notifications'), [
       Panel(
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -124,45 +136,64 @@ class _AlertsPageState extends State<AlertsPage> with WidgetsBindingObserver {
             const SizedBox(height: 10),
             Text(
               blocked
-                  ? 'Avisos bloqueados'
+                  ? tr('Avisos bloqueados', 'Reminders blocked')
                   : enabled
                   ? (count != null
-                        ? '$count avisos programados'
-                        : 'Comprueba tus avisos')
-                  : 'Recordatorios desactivados',
+                        ? tr(
+                            '$count avisos programados',
+                            '$count reminders scheduled',
+                          )
+                        : tr('Comprueba tus avisos', 'Check your reminders'))
+                  : tr('Recordatorios desactivados', 'Reminders turned off'),
               textAlign: TextAlign.center,
               style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 19),
             ),
             const SizedBox(height: 8),
             Text(
               blocked
-                  ? 'Revisa el permiso del sistema y el canal Recordatorios.'
+                  ? tr(
+                      'Revisa el permiso del sistema y el canal Recordatorios.',
+                      'Check the system permission and the Reminders channel.',
+                    )
                   : enabled
-                  ? 'Los avisos se actualizan cuando cambias tus tareas.'
-                  : 'Activa los recordatorios para recibir avisos de tus tareas con hora.',
+                  ? tr(
+                      'Los avisos se actualizan cuando cambias tus tareas.',
+                      'Reminders update when you change your tasks.',
+                    )
+                  : tr(
+                      'Activa los recordatorios para recibir avisos de tus tareas con hora.',
+                      'Turn on reminders to be notified about your timed tasks.',
+                    ),
               textAlign: TextAlign.center,
               style: TextStyle(color: context.lq.subtle),
             ),
             if (busy || info != null) const SizedBox(height: 12),
-            if (busy) const LinearProgressIndicator(),
-            if (info != null) Text(info!, textAlign: TextAlign.center),
+            if (busy) const LoadingBar(),
+            if (info != null)
+              Announce(Text(info!, textAlign: TextAlign.center)),
           ],
         ),
       ),
       const SizedBox(height: 14),
       OptionGroup([
         SwitchListTile.adaptive(
-          title: const Text('Recordatorios locales'),
-          subtitle: const Text(
-            'Para tareas pendientes con hora. Los registros de medicación usan un texto discreto.',
+          title: Text(tr('Recordatorios locales', 'Local reminders')),
+          subtitle: Text(
+            tr(
+              'Para tareas pendientes con hora. Los registros de medicación usan un texto discreto.',
+              'For pending tasks with a time. Medication logs use a discreet text.',
+            ),
           ),
           value: enabled,
           onChanged: busy ? null : (v) => toggle(key, v),
         ),
         SwitchListTile.adaptive(
-          title: Text('Revisión de las $clock'),
-          subtitle: const Text(
-            'Solo si te faltan tareas para la racha de hoy.',
+          title: Text(tr('Revisión de las $clock', '$clock review')),
+          subtitle: Text(
+            tr(
+              'Solo si te faltan tareas para la racha de hoy.',
+              'Only if you still have tasks left for today\'s streak.',
+            ),
           ),
           value: review,
           onChanged: !enabled || busy ? null : (v) => toggle(daily, v),
@@ -170,7 +201,7 @@ class _AlertsPageState extends State<AlertsPage> with WidgetsBindingObserver {
         if (enabled && review) ...[
           ListTile(
             leading: const Icon(Icons.schedule_outlined),
-            title: const Text('Hora de revisión'),
+            title: Text(tr('Hora de revisión', 'Review time')),
             trailing: Text(clock),
             onTap: busy
                 ? null
@@ -178,7 +209,7 @@ class _AlertsPageState extends State<AlertsPage> with WidgetsBindingObserver {
                     final chosen = await showTimePicker(
                       context: context,
                       initialTime: time,
-                      helpText: 'Revisión de la racha',
+                      helpText: tr('Revisión de la racha', 'Streak review'),
                     );
                     if (!mounted || chosen == null || chosen == time) return;
                     await run(() async {
@@ -193,9 +224,12 @@ class _AlertsPageState extends State<AlertsPage> with WidgetsBindingObserver {
                   },
           ),
           SwitchListTile.adaptive(
-            title: const Text('Nombrar la última tarea'),
-            subtitle: const Text(
-              'En el aviso de racha, si solo falta una. La medicación siempre se oculta.',
+            title: Text(tr('Nombrar la última tarea', 'Name the last task')),
+            subtitle: Text(
+              tr(
+                'En el aviso de racha, si solo falta una. La medicación siempre se oculta.',
+                'In the streak reminder, if only one is left. Medication is always hidden.',
+              ),
             ),
             value: widget.prefs.getBool('review-names-${widget.space}') ?? true,
             onChanged: busy
@@ -206,9 +240,14 @@ class _AlertsPageState extends State<AlertsPage> with WidgetsBindingObserver {
         if (androidPhone)
           ListTile(
             leading: const Icon(Icons.alarm),
-            title: const Text('Alarmas exactas'),
+            title: Text(tr('Alarmas exactas', 'Exact alarms')),
             subtitle: Text(
-              exact ? 'Permitidas por Android' : 'Opcional. Sin este permiso Android puede retrasar los avisos.',
+              exact
+                  ? tr('Permitidas por Android', 'Allowed by Android')
+                  : tr(
+                      'Opcional. Sin este permiso Android puede retrasar los avisos.',
+                      'Optional. Without this permission Android may delay reminders.',
+                    ),
             ),
             trailing: Icon(
               exact ? Icons.check_circle_outline : Icons.chevron_right,
@@ -223,7 +262,7 @@ class _AlertsPageState extends State<AlertsPage> with WidgetsBindingObserver {
         if (androidPhone)
           ListTile(
             leading: const Icon(Icons.settings_outlined),
-            title: const Text('Ajustes de Android'),
+            title: Text(tr('Ajustes de Android', 'Android settings')),
             trailing: const Icon(Icons.open_in_new),
             onTap: () => run(() async {
               await phone.invokeMethod('settings');
@@ -232,7 +271,10 @@ class _AlertsPageState extends State<AlertsPage> with WidgetsBindingObserver {
       ]),
       const SizedBox(height: 14),
       Text(
-        'Se programan hasta 60 avisos del próximo año. Abre LifeQuest periódicamente para renovar la lista.',
+        tr(
+          'Se programan hasta 60 avisos del próximo año. Abre LifeQuest periódicamente para renovar la lista.',
+          'Up to 60 reminders for the next year are scheduled. Open LifeQuest from time to time to renew the list.',
+        ),
         style: TextStyle(color: context.lq.subtle),
       ),
     ]);
@@ -266,14 +308,22 @@ class _WidgetsPageState extends State<WidgetsPage> {
       if (mounted)
         setState(
           () => notice = ok
-              ? 'Confirma en la pantalla de inicio si Android te lo pide.'
-              : 'Mantén pulsado el escritorio y abre Widgets › LifeQuest.',
+              ? tr(
+                  'Confirma en la pantalla de inicio si Android te lo pide.',
+                  'Confirm on the home screen if Android asks you.',
+                )
+              : tr(
+                  'Mantén pulsado el escritorio y abre Widgets › LifeQuest.',
+                  'Press and hold the home screen and open Widgets › LifeQuest.',
+                ),
         );
     } catch (_) {
       if (mounted)
         setState(
-          () => notice =
-              'Añádelo desde el menú Widgets de la pantalla de inicio.',
+          () => notice = tr(
+            'Añádelo desde el menú Widgets de la pantalla de inicio.',
+            'Add it from the Widgets menu of the home screen.',
+          ),
         );
     }
   }
@@ -295,31 +345,46 @@ class _WidgetsPageState extends State<WidgetsPage> {
 
   @override
   Widget build(BuildContext context) {
-    const choices = [
+    final choices = [
       (
         Icons.local_fire_department_outlined,
-        'Racha',
-        '2 × 1 · La llama se enciende al cumplir hoy',
+        tr('Racha', 'Streak'),
+        tr(
+          '2 × 1 · La llama se enciende al cumplir hoy',
+          '2 × 1 · The flame lights up when you complete today',
+        ),
       ),
       (
         Icons.task_alt,
-        'Tareas pendientes',
-        '3 × 2 · Rayo con progreso o un visto bueno',
+        tr('Tareas pendientes', 'Pending tasks'),
+        tr(
+          '3 × 2 · Rayo con progreso o un visto bueno',
+          '3 × 2 · Lightning with progress or a check mark',
+        ),
       ),
       (
         Icons.sticky_note_2_outlined,
-        'Notas',
-        '3 × 2 · Recuento y notas fijadas primero',
+        tr('Notas', 'Notes'),
+        tr(
+          '3 × 2 · Recuento y notas fijadas primero',
+          '3 × 2 · Count and pinned notes first',
+        ),
       ),
       (
         Icons.shield_outlined,
-        'Racha y pase',
-        '4 × 1 · Llama, nivel y escudo de temporada',
+        tr('Racha y pase', 'Streak and pass'),
+        tr(
+          '4 × 1 · Llama, nivel y escudo de temporada',
+          '4 × 1 · Flame, level and season shield',
+        ),
       ),
       (
         Icons.dashboard_outlined,
-        'Resumen del día',
-        '4 × 3 · Racha, pase, tareas y notas',
+        tr('Resumen del día', 'Summary of the day'),
+        tr(
+          '4 × 3 · Racha, pase, tareas y notas',
+          '4 × 3 · Streak, pass, tasks and notes',
+        ),
       ),
     ];
     final today = DateTime.now();
@@ -332,9 +397,13 @@ class _WidgetsPageState extends State<WidgetsPage> {
     );
     return SettingsBody('Widgets', [
       Text(
-        'Añade un widget a la pantalla de inicio',
-        style: Theme.of(context).textTheme.titleLarge
-            ?.copyWith(fontWeight: FontWeight.w800),
+        tr(
+          'Añade un widget a la pantalla de inicio',
+          'Add a widget to the home screen',
+        ),
+        style: Theme.of(
+          context,
+        ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
       ),
       const SizedBox(height: 14),
       OptionGroup([
@@ -347,7 +416,7 @@ class _WidgetsPageState extends State<WidgetsPage> {
                 title: Text(item.$2),
                 subtitle: Text(item.$3),
                 trailing: IconButton.filledTonal(
-                  tooltip: 'Añadir ${item.$2}',
+                  tooltip: tr('Añadir ${item.$2}', 'Add ${item.$2}'),
                   onPressed: () => add(i),
                   icon: const Icon(Icons.add),
                 ),
@@ -370,29 +439,41 @@ class _WidgetsPageState extends State<WidgetsPage> {
       ]),
       const SizedBox(height: 12),
       Text(
-        notice ?? 'Toca un nombre para ver la vista previa y + para añadirlo. El tamaño final depende del escritorio.',
+        notice ??
+            tr(
+              'Toca un nombre para ver la vista previa y + para añadirlo. El tamaño final depende del escritorio.',
+              'Tap a name to see the preview and + to add it. The final size depends on the home screen.',
+            ),
         style: TextStyle(color: context.lq.subtle),
       ),
       const SizedBox(height: 20),
-      Text(
-        'Privacidad',
-        style: TextStyle(
-          color: context.lq.lilac,
-          fontSize: 18,
-          fontWeight: FontWeight.w700,
+      Heading(
+        Text(
+          tr('Privacidad', 'Privacy'),
+          style: TextStyle(
+            color: context.lq.lilac,
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+          ),
         ),
       ),
       const SizedBox(height: 10),
       OptionGroup([
         privacy(
           'titles',
-          'Mostrar títulos de tareas',
-          'Hasta tres pendientes. Se ocultan los nombres de medicación.',
+          tr('Mostrar títulos de tareas', 'Show task titles'),
+          tr(
+            'Hasta tres pendientes. Se ocultan los nombres de medicación.',
+            'Up to three pending ones. Medication names are hidden.',
+          ),
         ),
         privacy(
           'notes',
-          'Mostrar títulos de notas',
-          'Hasta tres títulos. El texto y los adjuntos quedan dentro de la app.',
+          tr('Mostrar títulos de notas', 'Show note titles'),
+          tr(
+            'Hasta tres títulos. El texto y los adjuntos quedan dentro de la app.',
+            'Up to three titles. Text and attachments stay inside the app.',
+          ),
         ),
       ]),
     ]);

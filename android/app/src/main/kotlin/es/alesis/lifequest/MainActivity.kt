@@ -30,8 +30,13 @@ class MainActivity : FlutterActivity() {
         private val catalogs = Executors.newSingleThreadExecutor()
         private val ui = Handler(Looper.getMainLooper())
         private var embedding: Embedding40? = null
+        /** La instalación en curso sobrevive aunque la pantalla se vuelva a crear. */
+        private var sharedPack: ModelPack? = null
+        @Volatile private var working: Map<String, Any>? = null
+        @Volatile private var visible = false
     }
-    private val pack by lazy { ModelPack(applicationContext.noBackupFilesDir) }
+    private val pack: ModelPack
+        get() = sharedPack ?: ModelPack(applicationContext.noBackupFilesDir).also { sharedPack = it }
     private val catalog = ModelHttp()
     private val language by lazy { LanguageStore(applicationContext.noBackupFilesDir, catalog) }
     @Volatile private var languageOffer: LanguageOffer? = null
@@ -197,10 +202,12 @@ class MainActivity : FlutterActivity() {
         async(result, true) {
             try {
                 pack.install(target, token, if (uri != null) ({ contentResolver.openInputStream(uri) }) else null,
-                    ::resetEngine) { stage, done, total ->
-                    ui.post { phone?.invokeMethod("progress",mapOf("stage" to stage,"done" to done,"total" to total)) }
-                }
+                    ::resetEngine) { stage, done, total -> report(stage, done, total) }
+                finishModel(true)
                 installedStatus()
+            } catch (e: Exception) {
+                finishModel(e !is java.io.InterruptedIOException && !pack.cancel, failed = true)
+                throw e
             } finally { pack.cancel = false }
         }
     }
@@ -217,11 +224,48 @@ class MainActivity : FlutterActivity() {
                         Python.getInstance().getModule("language_pack")
                             .callAttr("validate_file", file.absolutePath).toBoolean()
                     },
-                    cancelled = { pack.cancel }) { stage, done, total ->
-                    ui.post { phone?.invokeMethod("progress",mapOf("stage" to stage,"done" to done,"total" to total)) }
-                }
+                    cancelled = { pack.cancel }) { stage, done, total -> report(stage, done, total) }
+                finishModel(true)
                 installedStatus()
+            } catch (e: Exception) {
+                finishModel(e !is java.io.InterruptedIOException && !pack.cancel, failed = true)
+                throw e
             } finally { pack.cancel = false }
+        }
+    }
+
+    /** Cuenta el avance a la pantalla y al aviso de Android. */
+    private fun report(stage: String, done: Long, total: Long) {
+        val progress = mapOf("stage" to stage, "done" to done, "total" to total)
+        working = progress
+        ui.post {
+            phone?.invokeMethod("progress", progress)
+            val text = when (stage) {
+                "download" -> BackgroundWork.tr("Descargando", "Downloading")
+                "language" -> BackgroundWork.tr("Descargando lenguaje", "Downloading language")
+                "import" -> BackgroundWork.tr("Leyendo archivo", "Reading file")
+                "verify" -> BackgroundWork.tr("Verificando", "Verifying")
+                else -> BackgroundWork.tr("Instalando", "Installing")
+            }
+            val percent = if (stage == "verify" || total <= 0) -1 else (done * 100 / total).toInt()
+            BackgroundWork.show(applicationContext, "model",
+                BackgroundWork.tr("Asistente de LifeQuest", "LifeQuest assistant"),
+                if (percent < 0) text else "$text · $percent %", percent, true)
+        }
+    }
+
+    /** Si ya no estás mirando, deja un aviso con cómo ha terminado. */
+    private fun finishModel(tell: Boolean, failed: Boolean = false) {
+        working = null
+        ui.post {
+            val away = tell && !visible
+            BackgroundWork.finish(applicationContext, "model",
+                if (!away) null
+                else if (failed) BackgroundWork.tr("La instalación de la IA no ha terminado",
+                    "The AI installation did not finish")
+                else BackgroundWork.tr("La IA ya está lista", "The AI is ready"),
+                if (!away) null else BackgroundWork.tr("Toca para abrir LifeQuest.",
+                    "Tap to open LifeQuest."))
         }
     }
 
@@ -269,6 +313,21 @@ class MainActivity : FlutterActivity() {
                     state
                 }
                 "takeIncoming" -> result.success(takeIncoming())
+                "language" -> {
+                    BackgroundWork.english = call.arguments == "en"
+                    result.success(null)
+                }
+                "work" -> {
+                    BackgroundWork.show(applicationContext, call.argument<String>("id")!!,
+                        call.argument<String>("title")!!, call.argument<String>("text") ?: "",
+                        call.argument<Int>("percent") ?: -1, call.argument<Boolean>("now") != false)
+                    result.success(null)
+                }
+                "workDone" -> {
+                    BackgroundWork.finish(applicationContext, call.argument<String>("id")!!,
+                        call.argument<String>("title"), call.argument<String>("text"))
+                    result.success(null)
+                }
                 "welcome" -> welcome(result)
                 "scanQr" -> scanQr(result)
                 "allowInstalls" -> {
@@ -279,6 +338,7 @@ class MainActivity : FlutterActivity() {
                 "googleSignature" -> async(result){SignInSupport.signature(applicationContext)}
                 "googleSettings" -> result.success(SignInSupport.openSettings(this,call.arguments as? String))
                 "model" -> async(result,true){installedStatus()}
+                "working" -> result.success(working)
                 "checkModel" -> checkModel(call, result)
                 "download" -> {
                     val current = offer
@@ -338,7 +398,7 @@ class MainActivity : FlutterActivity() {
                     check(recovery == null)
                     val guard = getSystemService(android.app.KeyguardManager::class.java)
                     @Suppress("DEPRECATION")
-                    val intent = guard.createConfirmDeviceCredentialIntent("LifeQuest", "Quitar la contraseña de apertura")
+                    val intent = guard.createConfirmDeviceCredentialIntent("LifeQuest", BackgroundWork.tr("Quitar la contraseña de apertura", "Remove the opening password"))
                     if(intent==null) result.success(false)
                     else {
                         recovery=result
@@ -472,7 +532,8 @@ class MainActivity : FlutterActivity() {
             request=null
         }else super.onRequestPermissionsResult(code,permissions,results)
     }
-    override fun onPause(){ offerToken++;exchange.stop();media.pause();super.onPause() }
+    override fun onPause(){ visible = false;offerToken++;exchange.stop();media.pause();super.onPause() }
+    override fun onResume(){ super.onResume();visible = true }
     override fun cleanUpFlutterEngine(engine:FlutterEngine) {
         observe(false)
         updates?.setMethodCallHandler(null)

@@ -1,6 +1,7 @@
 import 'motion.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'i18n.dart';
 
 class DashboardLayout extends StatefulWidget {
   final SharedPreferences prefs;
@@ -46,7 +47,7 @@ class _DashboardLayoutState extends State<DashboardLayout> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, update) => AlertDialog(
-          title: const Text('Personalizar inicio'),
+          title: Text(tr('Personalizar inicio', 'Customize home')),
           content: SizedBox(
             width: 420,
             height: 360,
@@ -62,8 +63,12 @@ class _DashboardLayoutState extends State<DashboardLayout> {
                 for (final k in order)
                   ListTile(
                     key: ValueKey(k),
-                    title: Text(k),
+                    title: Text(trData(k)),
                     leading: Checkbox(
+                      semanticLabel: tr(
+                        'Mostrar ${trData(k)}',
+                        'Show ${trData(k)}',
+                      ),
                       value: !hidden.contains(k),
                       onChanged: (v) {
                         update(() {
@@ -84,7 +89,7 @@ class _DashboardLayoutState extends State<DashboardLayout> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('Listo'),
+              child: Text(tr('Listo', 'Done')),
             ),
           ],
         ),
@@ -129,7 +134,7 @@ class _DashboardLayoutState extends State<DashboardLayout> {
           child: TextButton.icon(
             onPressed: edit,
             icon: const Icon(Icons.tune),
-            label: const Text('Personalizar inicio'),
+            label: Text(tr('Personalizar inicio', 'Customize home')),
           ),
         ),
       ],

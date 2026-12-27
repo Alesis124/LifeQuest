@@ -8,6 +8,7 @@ import 'phone.dart' show androidPhone, phone;
 import 'quick_done.dart' show notificationAction;
 
 import 'package:flutter/services.dart' show PlatformException;
+import 'i18n.dart';
 
 /// [done] es «día|tarea» cuando el aviso permite marcarla desde fuera.
 typedef Alert = ({tz.TZDateTime when, String title, String body, String? done});
@@ -23,13 +24,13 @@ String? _doneFor(Game game, Quest q, DateTime day) =>
 /// Títulos que van rotando para que los avisos no suenen siempre igual.
 String _taskTitle(Quest q, DateTime day) {
   final options = [
-    'Es la hora',
-    '¡A por ello!',
-    '+${q.xp} XP te esperan',
-    'Tu yo de mañana te lo agradecerá',
-    'Un paso más en tu aventura',
-    'Venga, que tú puedes',
-    'Misión disponible',
+    tr('Es la hora', 'It\'s time'),
+    tr('¡A por ello!', 'Go for it!'),
+    tr('+${q.xp} XP te esperan', '+${q.xp} XP are waiting for you'),
+    tr('Tu yo de mañana te lo agradecerá', 'Tomorrow\'s you will thank you'),
+    tr('Un paso más en tu aventura', 'One more step in your adventure'),
+    tr('Venga, que tú puedes', 'Come on, you can do it'),
+    tr('Misión disponible', 'Quest available'),
   ];
   return options[_seed(q.id, day) % options.length];
 }
@@ -52,18 +53,41 @@ Alert _eveningReview(
       : title;
   final message = left.length == 1
       ? visible
-            ? 'Te queda «$short» para completar la racha de hoy.'
-            : 'Te queda una tarea para completar la racha de hoy.'
+            ? tr(
+                'Te queda «$short» para completar la racha de hoy.',
+                'You still have «$short» to complete today\'s streak.',
+              )
+            : tr(
+                'Te queda una tarea para completar la racha de hoy.',
+                'You have one task left to complete today\'s streak.',
+              )
       : left.length == requiredCount
-      ? 'Aún no has completado ninguna de las ${left.length} tareas que cuentan para tu racha.'
-      : 'Te faltan ${left.length} tareas para completar la racha de hoy.';
+      ? tr(
+          'Aún no has completado ninguna de las ${left.length} tareas que cuentan para tu racha.',
+          'You have not completed any of the ${left.length} tasks that count for your streak yet.',
+        )
+      : tr(
+          'Te faltan ${left.length} tareas para completar la racha de hoy.',
+          'You have ${left.length} tasks left to complete today\'s streak.',
+        );
   final options = left.length == 1
-      ? ['¡Solo queda una!', 'El último empujón', 'Una más y lo tienes']
-      : ['Tu racha de hoy', 'Aún estás a tiempo', 'Que no se apague la llama'];
+      ? [
+          tr('¡Solo queda una!', 'Only one left!'),
+          tr('El último empujón', 'The last push'),
+          tr('Una más y lo tienes', 'One more and you\'ve got it'),
+        ]
+      : [
+          tr('Tu racha de hoy', 'Your streak today'),
+          tr('Aún estás a tiempo', 'You still have time'),
+          tr('Que no se apague la llama', 'Don\'t let the flame go out'),
+        ];
   return (
     when: when,
     title: streak >= 2
-        ? '🔥 Tu racha de $streak días está en juego'
+        ? tr(
+            '🔥 Tu racha de $streak días está en juego',
+            '🔥 Your $streak-day streak is at stake',
+          )
         : options[_seed(q.id, when) % options.length],
     body: message,
     done: left.length == 1 ? done : null,
@@ -137,7 +161,10 @@ List<Alert> reminderPlan(
           when: at,
           title: q.medication ? 'LifeQuest' : _taskTitle(q, day),
           body: q.medication
-              ? 'Tienes un registro personal pendiente.'
+              ? tr(
+                  'Tienes un registro personal pendiente.',
+                  'You have a pending personal log.',
+                )
               : q.title,
           done: _doneFor(game, q, day),
         ));
@@ -220,10 +247,10 @@ class Reminders {
       .resolvePlatformSpecificImplementation<
         AndroidFlutterLocalNotificationsPlugin
       >();
-  static const details = NotificationDetails(
+  static NotificationDetails get details => NotificationDetails(
     android: AndroidNotificationDetails(
       'lifequest_reminders',
-      'Recordatorios',
+      tr('Recordatorios', 'Reminders'),
       importance: Importance.high,
       priority: Priority.high,
     ),
@@ -243,13 +270,15 @@ class Reminders {
 
   static NotificationDetails detailsFor(Alert item) => item.done == null
       ? details
-      : const NotificationDetails(
+      : NotificationDetails(
           android: AndroidNotificationDetails(
             'lifequest_reminders',
-            'Recordatorios',
+            tr('Recordatorios', 'Reminders'),
             importance: Importance.high,
             priority: Priority.high,
-            actions: [AndroidNotificationAction(doneAction, 'Hecho ✓')],
+            actions: [
+              AndroidNotificationAction(doneAction, tr('Hecho ✓', 'Done ✓')),
+            ],
           ),
           iOS: DarwinNotificationDetails(),
           macOS: DarwinNotificationDetails(),
@@ -268,8 +297,11 @@ class Reminders {
     final now = tz.TZDateTime.now(tz.local);
     await plugin.zonedSchedule(
       comebackId,
-      '¿Seguimos la aventura?',
-      'Hace unos días que no pasas. Entra y suma XP antes de que acabe el pase.',
+      tr('¿Seguimos la aventura?', 'Shall we continue the adventure?'),
+      tr(
+        'Hace unos días que no pasas. Entra y suma XP antes de que acabe el pase.',
+        'You have not dropped by for a few days. Come in and add XP before the pass ends.',
+      ),
       tz.TZDateTime(now.location, now.year, now.month, now.day + 3, 18),
       details,
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,

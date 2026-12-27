@@ -8,7 +8,9 @@ import 'package:home_widget/home_widget.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'cache.dart';
+import 'i18n.dart';
 import 'integrations.dart';
+import 'language.dart';
 import 'model.dart';
 import 'reminders.dart';
 
@@ -60,8 +62,8 @@ Future<void> _turn = Future.value();
 
 /// Apunta una tarea como hecha y refresca widgets y avisos. Desde el widget,
 /// tocarla otra vez antes de abrir la app la desmarca.
-Future<void> quickDone(String id, String day, {bool undo = false}) =>
-    _turn = _turn.then((_) => _quickDone(id, day, undo)).catchError((Object _) {});
+Future<void> quickDone(String id, String day, {bool undo = false}) => _turn =
+    _turn.then((_) => _quickDone(id, day, undo)).catchError((Object _) {});
 
 Future<void> _quickDone(String id, String day, bool undo) async {
   final space = await HomeWidget.getWidgetData<String>(spaceKey);
@@ -77,6 +79,8 @@ Future<void> _quickDone(String id, String day, bool undo) async {
 
   final prefs = await SharedPreferences.getInstance();
   await prefs.reload();
+  // Fuera de la app no hay nadie que haya puesto el idioma.
+  appLanguage = savedLanguage(prefs);
   // Copia de trabajo: no se guarda.
   final game = QuestCache(prefs, space).read().game;
   final mine = marks.where((m) => m.space == space).toList();

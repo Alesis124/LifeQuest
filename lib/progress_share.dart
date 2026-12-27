@@ -13,6 +13,7 @@ import 'model.dart';
 import 'progress.dart';
 import 'style.dart';
 import 'vector.dart';
+import 'i18n.dart';
 
 Future<Uint8List> pngBytes(GlobalKey key, {double ratio = 3}) async {
   final box = key.currentContext!.findRenderObject() as RenderRepaintBoundary;
@@ -39,8 +40,13 @@ Future<void> sendPng(BuildContext context, GlobalKey key, String name) async {
   } catch (_) {
     if (context.mounted)
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('No se pudo compartir la imagen. Inténtalo otra vez.'),
+        SnackBar(
+          content: Text(
+            tr(
+              'No se pudo compartir la imagen. Inténtalo otra vez.',
+              'Could not share the image. Try again.',
+            ),
+          ),
         ),
       );
   }
@@ -74,7 +80,11 @@ class _ProgressShareState extends State<ProgressShare> {
   Future<void> share() async {
     setState(() => busy = true);
     try {
-      await sendPng(context, graphic, 'LifeQuest-progreso.png');
+      await sendPng(
+        context,
+        graphic,
+        tr('LifeQuest-progreso.png', 'LifeQuest-progress.png'),
+      );
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -152,8 +162,8 @@ class _ProgressShareState extends State<ProgressShare> {
                   child: FittedBox(
                     alignment: Alignment.centerRight,
                     fit: BoxFit.scaleDown,
-                    child: const Text(
-                      'MI PROGRESO',
+                    child: Text(
+                      tr('MI PROGRESO', 'MY PROGRESS'),
                       style: TextStyle(
                         fontSize: 10,
                         letterSpacing: 1.55,
@@ -204,7 +214,10 @@ class _ProgressShareState extends State<ProgressShare> {
                       FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text(
-                          'Nivel ${widget.career.level}',
+                          tr(
+                            'Nivel ${widget.career.level}',
+                            'Level ${widget.career.level}',
+                          ),
                           style: const TextStyle(
                             fontSize: 33,
                             letterSpacing: -1.1,
@@ -225,7 +238,10 @@ class _ProgressShareState extends State<ProgressShare> {
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerLeft,
                     child: Text(
-                      '${widget.career.xp} XP totales',
+                      tr(
+                        '${widget.career.xp} XP totales',
+                        '${widget.career.xp} total XP',
+                      ),
                       style: const TextStyle(fontWeight: FontWeight.bold),
                     ),
                   ),
@@ -236,7 +252,10 @@ class _ProgressShareState extends State<ProgressShare> {
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerRight,
                     child: Text(
-                      '${widget.career.left} XP para subir',
+                      tr(
+                        '${widget.career.left} XP para subir',
+                        '${widget.career.left} XP to level up',
+                      ),
                       style: const TextStyle(color: muted, fontSize: 12),
                     ),
                   ),
@@ -244,12 +263,14 @@ class _ProgressShareState extends State<ProgressShare> {
               ],
             ),
             const SizedBox(height: 9),
-            LinearProgressIndicator(
-              value: widget.career.fraction,
-              minHeight: 7,
-              color: accent,
-              backgroundColor: white.withValues(alpha: .15),
-              borderRadius: BorderRadius.circular(20),
+            ExcludeSemantics(
+              child: LinearProgressIndicator(
+                value: widget.career.fraction,
+                minHeight: 7,
+                color: accent,
+                backgroundColor: white.withValues(alpha: .15),
+                borderRadius: BorderRadius.circular(20),
+              ),
             ),
             const Spacer(),
             Container(
@@ -263,19 +284,21 @@ class _ProgressShareState extends State<ProgressShare> {
                 children: [
                   stat(
                     '${widget.streak}',
-                    widget.streak == 1 ? 'Día de racha' : 'Días de racha',
+                    widget.streak == 1
+                        ? tr('Día de racha', 'Streak day')
+                        : tr('Días de racha', 'Streak days'),
                     Icons.local_fire_department_rounded,
                     const Color(0xffffb16e),
                   ),
                   stat(
                     '${widget.completed}',
-                    'Completadas',
+                    tr('Completadas', 'Completed'),
                     Icons.check_circle_outline_rounded,
                     const Color(0xff78e1be),
                   ),
                   stat(
                     '${widget.pass.level}',
-                    'Nivel de pase',
+                    tr('Nivel de pase', 'Pass level'),
                     Icons.shield_outlined,
                     accent,
                   ),
@@ -304,7 +327,10 @@ class _ProgressShareState extends State<ProgressShare> {
                         ),
                       ),
                       Text(
-                        '${widget.season.id} · ${widget.pass.xp} XP de temporada',
+                        tr(
+                          '${widget.season.id} · ${widget.pass.xp} XP de temporada',
+                          '${widget.season.id} · ${widget.pass.xp} season XP',
+                        ),
                         style: const TextStyle(fontSize: 12, color: muted),
                       ),
                     ],
@@ -317,7 +343,7 @@ class _ProgressShareState extends State<ProgressShare> {
       ),
     );
     return Scaffold(
-      appBar: AppBar(title: const Text('Compartir progreso')),
+      appBar: AppBar(title: Text(tr('Compartir progreso', 'Share progress'))),
       body: Aura(
         child: SafeArea(
           child: SingleChildScrollView(
@@ -342,17 +368,22 @@ class _ProgressShareState extends State<ProgressShare> {
                       contentPadding: EdgeInsets.zero,
                       value: photo,
                       onChanged: busy ? null : (v) => setState(() => photo = v),
-                      title: const Text('Incluir foto de perfil'),
+                      title: Text(
+                        tr('Incluir foto de perfil', 'Include profile photo'),
+                      ),
                     ),
                     Text(
-                      'Solo se comparte la imagen de arriba. Tu nombre personal, tus tareas y tu código quedan fuera.',
+                      tr(
+                        'Solo se comparte la imagen de arriba. Tu nombre personal, tus tareas y tu código quedan fuera.',
+                        'Only the image above is shared. Your personal name, your tasks and your code are left out.',
+                      ),
                       style: TextStyle(color: context.lq.subtle),
                     ),
                     const SizedBox(height: 18),
                     FilledButton.icon(
                       onPressed: busy ? null : share,
                       icon: const Icon(Icons.ios_share_rounded),
-                      label: const Text('Compartir imagen'),
+                      label: Text(tr('Compartir imagen', 'Share image')),
                     ),
                   ],
                 ),

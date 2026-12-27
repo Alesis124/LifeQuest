@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'model.dart';
 import 'style.dart';
+import 'i18n.dart';
 
 /// Change the year/month without letting DateTime roll 29 February into March.
 DateTime calendarMove(DateTime day, int year, int month) {
@@ -31,7 +32,7 @@ Future<int?> chooseAgendaYear(BuildContext context, int year) {
                 Row(
                   children: [
                     IconButton(
-                      tooltip: 'Años anteriores',
+                      tooltip: tr('Años anteriores', 'Previous years'),
                       icon: const Icon(Icons.chevron_left),
                       onPressed: first == 1900
                           ? null
@@ -48,7 +49,7 @@ Future<int?> chooseAgendaYear(BuildContext context, int year) {
                       ),
                     ),
                     IconButton(
-                      tooltip: 'Años siguientes',
+                      tooltip: tr('Años siguientes', 'Next years'),
                       icon: const Icon(Icons.chevron_right),
                       onPressed: first == 2189
                           ? null
@@ -94,7 +95,7 @@ Future<int?> chooseAgendaYear(BuildContext context, int year) {
                   ),
                 TextButton(
                   onPressed: () => Navigator.pop(context),
-                  child: const Text('Cancelar'),
+                  child: Text(tr('Cancelar', 'Cancel')),
                 ),
               ],
             ),
@@ -134,13 +135,13 @@ Future<DateTime?> chooseYearAndMonth(
                   Row(
                     children: [
                       IconButton(
-                        tooltip: 'Volver al año',
+                        tooltip: tr('Volver al año', 'Back to year'),
                         onPressed: () => Navigator.pop(c, 0),
                         icon: const Icon(Icons.arrow_back_rounded),
                       ),
                       Expanded(
                         child: Text(
-                          'Elige el mes de $y',
+                          tr('Elige el mes de $y', 'Choose the month of $y'),
                           style: Theme.of(c).textTheme.titleMedium,
                         ),
                       ),
@@ -172,19 +173,19 @@ Future<DateTime?> chooseYearAndMonth(
                                 child: FittedBox(
                                   fit: BoxFit.scaleDown,
                                   child: Text(
-                                    const [
-                                      'Enero',
-                                      'Febrero',
-                                      'Marzo',
-                                      'Abril',
-                                      'Mayo',
-                                      'Junio',
-                                      'Julio',
-                                      'Agosto',
-                                      'Septiembre',
-                                      'Octubre',
-                                      'Noviembre',
-                                      'Diciembre',
+                                    [
+                                      tr('Enero', 'January'),
+                                      tr('Febrero', 'February'),
+                                      tr('Marzo', 'March'),
+                                      tr('Abril', 'April'),
+                                      tr('Mayo', 'May'),
+                                      tr('Junio', 'June'),
+                                      tr('Julio', 'July'),
+                                      tr('Agosto', 'August'),
+                                      tr('Septiembre', 'September'),
+                                      tr('Octubre', 'October'),
+                                      tr('Noviembre', 'November'),
+                                      tr('Diciembre', 'December'),
                                     ][i - 1],
                                   ),
                                 ),
@@ -195,7 +196,7 @@ Future<DateTime?> chooseYearAndMonth(
                     ),
                   TextButton(
                     onPressed: () => Navigator.pop(c),
-                    child: const Text('Cancelar'),
+                    child: Text(tr('Cancelar', 'Cancel')),
                   ),
                 ],
               ),
@@ -255,11 +256,11 @@ class AgendaPicker extends StatelessWidget {
       return Expanded(
         child: Semantics(
           label: [
-            if (k == today) 'Hoy',
+            if (k == today) tr('Hoy', 'Today'),
             pretty(d),
             '$y',
-            if (task) 'con tareas',
-            if (google) 'con eventos',
+            if (task) tr('con tareas', 'with tasks'),
+            if (google) tr('con eventos', 'with events'),
           ].join(', '),
           selected: active,
           button: true,
@@ -335,7 +336,7 @@ class AgendaPicker extends StatelessWidget {
     final header = Row(
       children: [
         IconButton(
-          tooltip: 'Mes anterior',
+          tooltip: tr('Mes anterior', 'Previous month'),
           onPressed: canBack ? () => move(-1) : null,
           icon: const Icon(Icons.chevron_left),
         ),
@@ -353,8 +354,9 @@ class AgendaPicker extends StatelessWidget {
                 children: [
                   Text(
                     capitalize(
-                      MaterialLocalizations.of(context)
-                          .formatMonthYear(selected),
+                      MaterialLocalizations.of(
+                        context,
+                      ).formatMonthYear(selected),
                     ),
                     style: const TextStyle(
                       fontWeight: FontWeight.bold,
@@ -368,7 +370,7 @@ class AgendaPicker extends StatelessWidget {
           ),
         ),
         IconButton(
-          tooltip: 'Mes siguiente',
+          tooltip: tr('Mes siguiente', 'Next month'),
           onPressed: canNext ? () => move(1) : null,
           icon: const Icon(Icons.chevron_right),
         ),
@@ -424,12 +426,17 @@ class AgendaPicker extends StatelessWidget {
                 spacing: 16,
                 runSpacing: 4,
                 children: [
-                  for (final label in ['Tareas', 'Eventos'])
+                  for (final label in [
+                    tr('Tareas', 'Tasks'),
+                    tr('Eventos', 'Events'),
+                  ])
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         dot(
-                          label == 'Tareas' ? scheme.primary : scheme.tertiary,
+                          label == tr('Tareas', 'Tasks')
+                              ? scheme.primary
+                              : scheme.tertiary,
                         ),
                         const SizedBox(width: 4),
                         Text(
@@ -473,11 +480,11 @@ Future<DateTime?> chooseQuestDate(BuildContext context, DateTime initial) {
                     children: [
                       TextButton(
                         onPressed: () => Navigator.pop(c),
-                        child: const Text('Cancelar'),
+                        child: Text(tr('Cancelar', 'Cancel')),
                       ),
                       FilledButton(
                         onPressed: () => Navigator.pop(c, selected),
-                        child: const Text('Aceptar'),
+                        child: Text(tr('Aceptar', 'OK')),
                       ),
                     ],
                   ),

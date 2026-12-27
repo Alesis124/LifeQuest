@@ -1,8 +1,15 @@
 import 'dart:convert';
+import 'i18n.dart';
 
 enum NoteKind { text, list, audio, drawing, image }
 
-const noteLabels = ['Texto', 'Lista', 'Audio', 'Dibujo', 'Imagen'];
+List<String> get noteLabels => [
+  tr('Texto', 'Text'),
+  tr('Lista', 'List'),
+  'Audio',
+  tr('Dibujo', 'Drawing'),
+  tr('Imagen', 'Image'),
+];
 String noteKey(String s) {
   var out = s.toLowerCase();
   const from = 'áàäéèëíìïóòöúùü', to = 'aaaeeeiiiooouuu';

@@ -9,6 +9,7 @@ import 'look.dart';
 import 'model.dart';
 import 'phone.dart';
 import 'style.dart';
+import 'i18n.dart';
 
 class ExportPage extends StatefulWidget {
   final Game Function() read;
@@ -39,14 +40,21 @@ class _ExportPageState extends State<ExportPage> {
             children: [
               ListTile(
                 leading: const Icon(Icons.save_alt),
-                title: const Text('Guardar en el móvil'),
-                subtitle: const Text('Eliges la carpeta, por ejemplo Descargas'),
+                title: Text(tr('Guardar en el móvil', 'Save on the phone')),
+                subtitle: Text(
+                  tr(
+                    'Eliges la carpeta, por ejemplo Descargas',
+                    'You choose the folder, for example Downloads',
+                  ),
+                ),
                 onTap: () => Navigator.pop(c, true),
               ),
               ListTile(
                 leading: const Icon(Icons.share_outlined),
-                title: const Text('Enviar a otra app'),
-                subtitle: const Text('Drive, correo, mensajería…'),
+                title: Text(tr('Enviar a otra app', 'Send to another app')),
+                subtitle: Text(
+                  tr('Drive, correo, mensajería…', 'Drive, email, messaging…'),
+                ),
                 onTap: () => Navigator.pop(c, false),
               ),
             ],
@@ -65,7 +73,7 @@ class _ExportPageState extends State<ExportPage> {
           'type': type,
           'bytes': bytes,
         });
-        if (done == true) message('Guardado: $name');
+        if (done == true) message(tr('Guardado: $name', 'Saved: $name'));
       } else {
         final box = context.findRenderObject() as RenderBox?;
         await Share.shareXFiles(
@@ -80,10 +88,18 @@ class _ExportPageState extends State<ExportPage> {
       try {
         await Clipboard.setData(ClipboardData(text: content));
         message(
-          'No se pudo crear el archivo. El contenido está en el portapapeles.',
+          tr(
+            'No se pudo crear el archivo. El contenido está en el portapapeles.',
+            'Could not create the file. The content is in the clipboard.',
+          ),
         );
       } catch (_) {
-        message('No se pudo exportar. Inténtalo otra vez.');
+        message(
+          tr(
+            'No se pudo exportar. Inténtalo otra vez.',
+            'Could not export. Try again.',
+          ),
+        );
       }
     } finally {
       if (mounted) setState(() => busy = false);
@@ -115,49 +131,67 @@ class _ExportPageState extends State<ExportPage> {
   );
 
   @override
-  Widget build(BuildContext context) => SettingsBody('Exportar datos', [
-    Panel(
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const Text(
-            'Los CSV se abren con Excel, Google Sheets o LibreOffice.',
-          ),
-          const SizedBox(height: 8),
-          option(
-            Icons.task_alt,
-            'Tareas y horarios (CSV)',
-            'Fechas, repeticiones, horas y subtareas',
-            'LifeQuest tareas.csv',
-            'text/csv',
-            tasksCsv,
-          ),
-          option(
-            Icons.history,
-            'Historial de completadas (CSV)',
-            'Qué hiciste cada día y con cuánta XP',
-            'LifeQuest historial.csv',
-            'text/csv',
-            historyCsv,
-          ),
-          option(
-            Icons.sticky_note_2_outlined,
-            'Notas (CSV)',
-            'Textos y listas. Las fotos y audios no se incluyen',
-            'LifeQuest notas.csv',
-            'text/csv',
-            notesCsv,
-          ),
-          option(
-            Icons.data_object,
-            'Todo (JSON)',
-            'Tareas, progreso, logros y notas',
-            'LifeQuest completo.json',
-            'application/json',
-            (g) => fullJson(g, DateTime.now()),
-          ),
-        ],
+  Widget build(BuildContext context) => SettingsBody(
+    tr('Exportar datos', 'Export data'),
+    [
+      Panel(
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              tr(
+                'Los CSV se abren con Excel, Google Sheets o LibreOffice.',
+                'CSV files open with Excel, Google Sheets or LibreOffice.',
+              ),
+            ),
+            const SizedBox(height: 8),
+            option(
+              Icons.task_alt,
+              tr('Tareas y horarios (CSV)', 'Tasks and schedules (CSV)'),
+              tr(
+                'Fechas, repeticiones, horas y subtareas',
+                'Dates, repetitions, times and subtasks',
+              ),
+              tr('LifeQuest tareas.csv', 'LifeQuest tasks.csv'),
+              'text/csv',
+              tasksCsv,
+            ),
+            option(
+              Icons.history,
+              tr('Historial de completadas (CSV)', 'Completion history (CSV)'),
+              tr(
+                'Qué hiciste cada día y con cuánta XP',
+                'What you did each day and for how much XP',
+              ),
+              tr('LifeQuest historial.csv', 'LifeQuest history.csv'),
+              'text/csv',
+              historyCsv,
+            ),
+            option(
+              Icons.sticky_note_2_outlined,
+              tr('Notas (CSV)', 'Notes (CSV)'),
+              tr(
+                'Textos y listas. Las fotos y audios no se incluyen',
+                'Text and lists. Photos and audio are not included',
+              ),
+              tr('LifeQuest notas.csv', 'LifeQuest notes.csv'),
+              'text/csv',
+              notesCsv,
+            ),
+            option(
+              Icons.data_object,
+              tr('Todo (JSON)', 'Everything (JSON)'),
+              tr(
+                'Tareas, progreso, logros y notas',
+                'Tasks, progress, achievements and notes',
+              ),
+              tr('LifeQuest completo.json', 'LifeQuest full.json'),
+              'application/json',
+              (g) => fullJson(g, DateTime.now()),
+            ),
+          ],
+        ),
       ),
-    ),
-  ]);
+    ],
+  );
 }

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'i18n.dart';
 
 String dayKey(DateTime d) =>
     '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
@@ -109,9 +110,9 @@ class Season {
       : '${start.year}–${end.year.toString().substring(2)}';
   int daysLeft(DateTime now) => dayDistance(dateOnly(now), end);
   String remaining(DateTime now) => switch (daysLeft(now)) {
-    <= 0 => 'Último día del pase',
-    1 => 'Queda 1 día',
-    final n => 'Quedan $n días',
+    <= 0 => tr('Último día del pase', 'Last day of the pass'),
+    1 => tr('Queda 1 día', '1 day left'),
+    final n => tr('Quedan $n días', '$n days left'),
   };
   factory Season.at(DateTime d) {
     final y = d.month < 3 ? d.year - 1 : d.year;
@@ -147,16 +148,16 @@ class Season {
   }
 }
 
-const ranks = [
-  'Bronce',
-  'Plata',
-  'Oro',
-  'Platino',
-  'Diamante',
-  'Maestro',
-  'Gran maestro',
-  'Élite',
-  'Leyenda',
+List<String> get ranks => [
+  tr('Bronce', 'Bronze'),
+  tr('Plata', 'Silver'),
+  tr('Oro', 'Gold'),
+  tr('Platino', 'Platinum'),
+  tr('Diamante', 'Diamond'),
+  tr('Maestro', 'Master'),
+  tr('Gran maestro', 'Grandmaster'),
+  tr('Élite', 'Elite'),
+  tr('Leyenda', 'Legend'),
 ];
 const thresholds = [1, 10, 20, 30, 40, 50, 65, 80, 100];
 int rankIndex(int level) {
@@ -465,7 +466,7 @@ class Game {
           q.weekdays.any((n) => n < 1 || n > 7) ||
           q.months.any((n) => n < 1 || n > 12) ||
           q.monthDays.any((n) => n < 1 || n > 31))
-        throw const FormatException('Tarea dañada');
+        throw FormatException(tr('Tarea dañada', 'Damaged task'));
     }
     bool keyValid(String k) =>
         k.split('@').length == 2 && valid(k.split('@').last);
@@ -476,21 +477,22 @@ class Game {
           v['xp'] is! int ||
           v['xp'] < 0 ||
           v['xp'] > 100000)
-        throw const FormatException('Registro dañado');
+        throw FormatException(tr('Registro dañado', 'Damaged record'));
     }
     for (final e in moved.entries) {
       if (!keyValid(e.key) || !valid(e.value))
-        throw const FormatException('Traslado dañado');
+        throw FormatException(tr('Traslado dañado', 'Damaged move'));
     }
     for (final k in checks.keys) {
-      if (!keyValid(k)) throw const FormatException('Subtarea dañada');
+      if (!keyValid(k))
+        throw FormatException(tr('Subtarea dañada', 'Damaged subtask'));
     }
     if (_oldSpent < 0 ||
         claimed.any(
           (v) => !RegExp(r'^T-?\d+\|[0-8]\|\d{4}(?:–\d\d)?$').hasMatch(v),
         ) ||
         frame != 'default' && !claimed.contains(frame))
-      throw const FormatException('Perfil dañado');
+      throw FormatException(tr('Perfil dañado', 'Damaged profile'));
   }
 
   Game();

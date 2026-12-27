@@ -1,3 +1,4 @@
+import 'a11y.dart';
 import 'dart:convert';
 import 'dart:ui' as ui;
 
@@ -13,6 +14,8 @@ import 'birthdays.dart';
 import 'calendar_memory.dart';
 import 'phone.dart';
 import 'session.dart';
+import 'i18n.dart';
+import 'language.dart';
 
 /// Propone un nombre de usuario a partir del nombre o del correo de Google.
 String suggestUsername(String? name, String? email) {
@@ -33,15 +36,15 @@ String suggestUsername(String? name, String? email) {
 }
 
 /// Avatares incluidos, para quien no quiera usar una foto.
-const avatarPresets = [
-  ('Zorro', '🦊', Color(0xff7c5cff)),
+List<(String, String, Color)> get avatarPresets => [
+  (tr('Zorro', 'Fox'), '🦊', Color(0xff7c5cff)),
   ('Panda', '🐼', Color(0xff1f9d8a)),
-  ('Rana', '🐸', Color(0xffd9822b)),
-  ('Búho', '🦉', Color(0xff3565c9)),
-  ('Gato', '🐱', Color(0xffc2417a)),
-  ('Perro', '🐶', Color(0xff4f8f3a)),
-  ('León', '🦁', Color(0xff8a3fc7)),
-  ('Dragón', '🐲', Color(0xffc23b3b)),
+  (tr('Rana', 'Frog'), '🐸', Color(0xffd9822b)),
+  (tr('Búho', 'Owl'), '🦉', Color(0xff3565c9)),
+  (tr('Gato', 'Cat'), '🐱', Color(0xffc2417a)),
+  (tr('Perro', 'Dog'), '🐶', Color(0xff4f8f3a)),
+  (tr('León', 'Lion'), '🦁', Color(0xff8a3fc7)),
+  (tr('Dragón', 'Dragon'), '🐲', Color(0xffc23b3b)),
 ];
 
 Future<Uint8List> drawPreset(String emoji, Color color) async {
@@ -85,7 +88,37 @@ Uri? googlePhoto(String? url) {
   return uri != null && uri.isScheme('https') ? uri : null;
 }
 
-/// Segundo paso de la bienvenida: la foto de perfil.
+/// Segundo paso de la bienvenida: el idioma.
+class LanguageStep extends StatelessWidget {
+  final VoidCallback onNext;
+  const LanguageStep({super.key, required this.onNext});
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text(
+        tr('Elige tu idioma', 'Choose your language'),
+        textAlign: TextAlign.center,
+        style: Theme.of(context).textTheme.headlineSmall,
+      ),
+      const SizedBox(height: 8),
+      Text(
+        tr(
+          'Podrás cambiarlo cuando quieras en Ajustes.',
+          'You can change it whenever you like in Settings.',
+        ),
+        textAlign: TextAlign.center,
+      ),
+      const SizedBox(height: 20),
+      const LanguagePicker(),
+      const SizedBox(height: 24),
+      FilledButton(onPressed: onNext, child: Text(tr('Continuar', 'Continue'))),
+    ],
+  );
+}
+
+/// Tercer paso de la bienvenida: la foto de perfil.
 class PhotoStep extends StatefulWidget {
   final LifeUser user;
   final VoidCallback onNext;
@@ -123,7 +156,11 @@ class _PhotoStepState extends State<PhotoStep> {
       }
     } catch (e) {
       debugPrint('LifeQuest onboarding photo: ${apiDiagnostic(e)}');
-      if (!quiet) error = 'No se pudo guardar la foto. Prueba otra vez.';
+      if (!quiet)
+        error = tr(
+          'No se pudo guardar la foto. Prueba otra vez.',
+          'Could not save the photo. Try again.',
+        );
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -144,13 +181,16 @@ class _PhotoStepState extends State<PhotoStep> {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       Text(
-        'Tu foto de perfil',
+        tr('Tu foto de perfil', 'Your profile photo'),
         textAlign: TextAlign.center,
         style: Theme.of(context).textTheme.headlineSmall,
       ),
       const SizedBox(height: 8),
-      const Text(
-        'Toca la foto para hacer una o elegirla de la galería, o usa un avatar.',
+      Text(
+        tr(
+          'Toca la foto para hacer una o elegirla de la galería, o usa un avatar.',
+          'Tap the photo to take one or choose it from the gallery, or use an avatar.',
+        ),
         textAlign: TextAlign.center,
       ),
       const SizedBox(height: 20),
@@ -192,19 +232,21 @@ class _PhotoStepState extends State<PhotoStep> {
         TextButton.icon(
           onPressed: busy ? null : () => _useGoogle(),
           icon: const Icon(Icons.account_circle_outlined),
-          label: const Text('Usar mi foto de Google'),
+          label: Text(tr('Usar mi foto de Google', 'Use my Google photo')),
         ),
-      if (busy) const LinearProgressIndicator(),
+      if (busy) const LoadingBar(),
       if (error != null)
-        Text(
-          error!,
-          textAlign: TextAlign.center,
-          style: TextStyle(color: Theme.of(context).colorScheme.error),
+        Announce(
+          Text(
+            error!,
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
         ),
       const SizedBox(height: 16),
       FilledButton(
         onPressed: busy ? null : widget.onNext,
-        child: const Text('Continuar'),
+        child: Text(tr('Continuar', 'Continue')),
       ),
     ],
   );
@@ -248,7 +290,10 @@ class _CalendarStepState extends State<CalendarStep> {
         }
       }
     } on PlatformException {
-      error = 'No se pudieron leer los calendarios.';
+      error = tr(
+        'No se pudieron leer los calendarios.',
+        'Could not read the calendars.',
+      );
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -276,13 +321,16 @@ class _CalendarStepState extends State<CalendarStep> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'Tu calendario',
+          tr('Tu calendario', 'Your calendar'),
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.headlineSmall,
         ),
         const SizedBox(height: 8),
-        const Text(
-          'Verás tus eventos en Agenda y podrás recibir una tarea para felicitar en cada cumpleaños. Se recordará aunque reinstales la app.',
+        Text(
+          tr(
+            'Verás tus eventos en Agenda y podrás recibir una tarea para felicitar en cada cumpleaños. Se recordará aunque reinstales la app.',
+            'You will see your events in Calendar and can get a task to greet people on each birthday. It will be remembered even if you reinstall the app.',
+          ),
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: 20),
@@ -290,11 +338,16 @@ class _CalendarStepState extends State<CalendarStep> {
           OutlinedButton.icon(
             onPressed: busy ? null : connect,
             icon: const Icon(Icons.calendar_month_rounded),
-            label: const Text('Conectar Google Calendar'),
+            label: Text(
+              tr('Conectar Google Calendar', 'Connect Google Calendar'),
+            ),
           )
         else if (found.isEmpty)
-          const Text(
-            'No hay calendarios de Google en este teléfono. Puedes conectarlos más adelante desde Agenda.',
+          Text(
+            tr(
+              'No hay calendarios de Google en este teléfono. Puedes conectarlos más adelante desde Agenda.',
+              'There are no Google calendars on this phone. You can connect them later from Calendar.',
+            ),
             textAlign: TextAlign.center,
           )
         else ...[
@@ -312,24 +365,33 @@ class _CalendarStepState extends State<CalendarStep> {
             ),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Felicitar en los cumpleaños'),
-            subtitle: const Text('Crea la tarea «Felicitar a…» ese día.'),
+            title: Text(
+              tr('Felicitar en los cumpleaños', 'Greet on birthdays'),
+            ),
+            subtitle: Text(
+              tr(
+                'Crea la tarea «Felicitar a…» ese día.',
+                'Creates a task to greet them that day.',
+              ),
+            ),
             value: birthdays,
             onChanged: (v) => setState(() => birthdays = v),
           ),
         ],
         if (error != null)
-          Text(
-            error!,
-            textAlign: TextAlign.center,
-            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          Announce(
+            Text(
+              error!,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
           ),
         const SizedBox(height: 16),
-        if (busy) const LinearProgressIndicator(),
+        if (busy) const LoadingBar(),
         const SizedBox(height: 8),
         FilledButton(
           onPressed: busy ? null : save,
-          child: const Text('Comenzar mi aventura'),
+          child: Text(tr('Comenzar mi aventura', 'Start my adventure')),
         ),
       ],
     );

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_streak">Streak</string>
+    <string name="widget_pending">Pending tasks</string>
+    <string name="widget_notes">Notes</string>
+    <string name="widget_today">Summary of the day</string>
+    <string name="widget_pass">Streak and pass</string>
+    <string name="share_note">LifeQuest note</string>
+    <string name="pass_label">Pass</string>
+    <string name="progress_label">Task progress</string>
+    <string name="sample_notes">2 notes</string>
+    <string name="sample_open_notes">Open your notes</string>
+    <string name="sample_days">days</string>
+    <string name="sample_level">Lv. 21</string>
+    <string name="sample_rank">Gold</string>
+    <string name="sample_pending">Pending</string>
+    <string name="sample_tasks">3 tasks</string>
+    <string name="sample_today">Open today\'s tasks</string>
+</resources>

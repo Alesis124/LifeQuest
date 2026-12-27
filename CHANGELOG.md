@@ -2,6 +2,12 @@
 
 Cada apartado «Novedades de la X» es el texto que acompaña a la versión X en GitHub Releases.
 
+## Novedades de la 1.6.0
+
+- **English:** la app está en español y en inglés. Se elige al crear la cuenta, en la pantalla de acceso o en Ajustes › Idioma, y cambia al momento. El asistente de IA sigue entendiendo solo español.
+- **Segundo plano:** las actualizaciones, la instalación de la IA y sus respuestas lentas siguen aunque salgas de la pantalla o minimices la app, y avisan al terminar.
+- **Accesibilidad con TalkBack:** nombre en botones, casillas, fotos y logros; títulos para saltar entre secciones; esperas, errores y respuestas del asistente que se leen solos.
+
 ## Novedades de la 1.5.0
 
 - **Retos:** un reto de la semana para todos, desde Hoy o desde Ranking.

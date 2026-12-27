@@ -3,6 +3,7 @@ import 'dart:js_interop';
 import 'dart:typed_data';
 
 import 'package:web/web.dart' as web;
+import 'i18n.dart';
 
 // Keep large binary files outside the preferences used by tasks and notes.
 const _store = 'photos';
@@ -23,7 +24,9 @@ Future<web.IDBDatabase> _open() {
   }).toJS;
   void failed(web.Event e) {
     if (!done.isCompleted)
-      done.completeError(StateError('IndexedDB no disponible'));
+      done.completeError(
+        StateError(tr('IndexedDB no disponible', 'IndexedDB not available')),
+      );
   }
 
   req.onerror = failed.toJS;
@@ -59,7 +62,12 @@ Future<Uint8List?> _transaction(
     tx.onabort = ((web.Event e) {
       if (!done.isCompleted)
         done.completeError(
-          StateError('No se pudo guardar la copia de la foto'),
+          StateError(
+            tr(
+              'No se pudo guardar la copia de la foto',
+              'Could not save the photo copy',
+            ),
+          ),
         );
     }).toJS;
     return await done.future;

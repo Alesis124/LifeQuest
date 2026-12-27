@@ -1,3 +1,4 @@
+import 'a11y.dart';
 import 'dart:async';
 import 'package:crypto/crypto.dart';
 import 'package:image_picker/image_picker.dart';
@@ -16,6 +17,7 @@ import 'phone.dart';
 import 'progress.dart';
 import 'style.dart';
 import 'vector.dart';
+import 'i18n.dart';
 
 String friendCode(String id) {
   const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -60,9 +62,15 @@ String? friendTarget(String raw, {bool scanned = false}) {
 String friendIssue(Object e) {
   final message = e.toString();
   if (message.contains('User not found'))
-    return 'Comprueba el usuario o el código de otra persona.';
+    return tr(
+      'Comprueba el usuario o el código de otra persona.',
+      'Check the username or code of the other person.',
+    );
   if (message.contains('Incoming request'))
-    return 'Ya tienes una solicitud de esa persona. Ábrela en Perfil.';
+    return tr(
+      'Ya tienes una solicitud de esa persona. Ábrela en Perfil.',
+      'You already have a request from that person. Open it in Profile.',
+    );
   return apiErrorMessage(e);
 }
 
@@ -148,8 +156,13 @@ class CardSnapshot {
   }
   String get label {
     final d = DateTime.fromMillisecondsSinceEpoch(at);
-    final tag = season == Season.at(DateTime.now()).id ? 'Pase' : season;
-    return 'Nivel total $total · $tag $pass\n${d.day}/${d.month}/${d.year} · ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+    final tag = season == Season.at(DateTime.now()).id
+        ? tr('Pase', 'Pass')
+        : season;
+    return tr(
+      'Nivel total $total · $tag $pass\n${d.day}/${d.month}/${d.year} · ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}',
+      'Total level $total · $tag $pass\n${d.day}/${d.month}/${d.year} · ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}',
+    );
   }
 
   String encode() => jsonEncode({
@@ -206,7 +219,10 @@ class FriendsPanelState extends State<FriendsPanel> {
             ),
         ];
       } catch (_) {
-        error = 'No se han podido leer los amigos de este móvil.';
+        error = tr(
+          'No se han podido leer los amigos de este móvil.',
+          'Could not read the friends on this phone.',
+        );
       }
     } else {
       online();
@@ -225,10 +241,19 @@ class FriendsPanelState extends State<FriendsPanel> {
       if (!mounted) return;
       if (local) {
         error = e is StateError
-            ? 'No se pudo guardar en el móvil.'
+            ? tr(
+                'No se pudo guardar en el móvil.',
+                'Could not save on the phone.',
+              )
             : e is FormatException
-            ? 'Revisa la tarjeta. Debe ser de otra persona y estar completa.'
-            : 'No se pudo abrir la tarjeta. Comprueba el dispositivo e inténtalo otra vez.';
+            ? tr(
+                'Revisa la tarjeta. Debe ser de otra persona y estar completa.',
+                'Check the card. It must belong to another person and be complete.',
+              )
+            : tr(
+                'No se pudo abrir la tarjeta. Comprueba el dispositivo e inténtalo otra vez.',
+                'Could not open the card. Check the device and try again.',
+              );
       } else {
         error = friendIssue(e);
       }
@@ -243,7 +268,8 @@ class FriendsPanelState extends State<FriendsPanel> {
         if (action != null)
           await api('/friends/$action', method: 'POST', body: {'name': name});
         if (!mounted) return;
-        if (action == 'request') notice('Solicitud enviada.');
+        if (action == 'request')
+          notice(tr('Solicitud enviada.', 'Request sent.'));
         final results = await Future.wait([api('/profile'), api('/friends')]);
         if (!mounted) return;
         final p = results.first;
@@ -253,7 +279,10 @@ class FriendsPanelState extends State<FriendsPanel> {
         contacts = List<Map>.from(results.last);
         scores = {};
         if (code == null)
-          error = 'No se ha podido leer tu código. Actualiza el perfil.';
+          error = tr(
+            'No se ha podido leer tu código. Actualiza el perfil.',
+            'Could not read your code. Refresh your profile.',
+          );
         if (contacts.any((f) => f['accepted'] == 1)) {
           final r = await api('/ranking?period=season');
           if (!mounted) return;
@@ -275,7 +304,7 @@ class FriendsPanelState extends State<FriendsPanel> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(c, false),
-              child: const Text('Cancelar'),
+              child: Text(tr('Cancelar', 'Cancel')),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(c, true),
@@ -315,16 +344,25 @@ class FriendsPanelState extends State<FriendsPanel> {
     if (target == null) {
       notice(
         local
-            ? 'Ese enlace es de una cuenta en línea y ahora usas el modo local.'
-            : 'Ese enlace es de un perfil local y ahora usas una cuenta en línea.',
+            ? tr(
+                'Ese enlace es de una cuenta en línea y ahora usas el modo local.',
+                'That link belongs to an online account and you are now using local mode.',
+              )
+            : tr(
+                'Ese enlace es de un perfil local y ahora usas una cuenta en línea.',
+                'That link belongs to a local profile and you are now using an online account.',
+              ),
       );
       return;
     }
     if (!local) {
       if (!await confirm(
-            'Añadir amigo',
-            'Vas a enviar una solicitud de amistad a la persona del código ${codeLabel(onlineCardCode(value)!)}.',
-            'Enviar solicitud',
+            tr('Añadir amigo', 'Add friend'),
+            tr(
+              'Vas a enviar una solicitud de amistad a la persona del código ${codeLabel(onlineCardCode(value)!)}.',
+              'You are going to send a friend request to the person with code ${codeLabel(onlineCardCode(value)!)}.',
+            ),
+            tr('Enviar solicitud', 'Send request'),
           ) ||
           !mounted)
         return;
@@ -338,7 +376,12 @@ class FriendsPanelState extends State<FriendsPanel> {
       if (!mounted) return;
       if (input.toLowerCase() == handle?.toLowerCase() ||
           onlineCardCode(input) != null && onlineCardCode(input) == code) {
-        notice('Ese es tu propio perfil. Usa el de otra persona.');
+        notice(
+          tr(
+            'Ese es tu propio perfil. Usa el de otra persona.',
+            'That is your own profile. Use someone else\'s.',
+          ),
+        );
         return;
       }
       await online('request', input);
@@ -355,8 +398,10 @@ class FriendsPanelState extends State<FriendsPanel> {
         }
         if (!mounted) return;
         if (raw == null) {
-          error =
-              'No encuentro esa tarjeta. Conectaos a la misma Wi-Fi y activad la visibilidad en Mi tarjeta, o usa el QR.';
+          error = tr(
+            'No encuentro esa tarjeta. Conectaos a la misma Wi-Fi y activad la visibilidad en Mi tarjeta, o usa el QR.',
+            'I can\'t find that card. Connect to the same Wi-Fi and turn on visibility in My card, or use the QR code.',
+          );
           return;
         }
       }
@@ -374,21 +419,34 @@ class FriendsPanelState extends State<FriendsPanel> {
       final item = CardSnapshot.parse(checked['id'], checked['data']);
       final old = cards.where((x) => x.id == item.id).firstOrNull;
       if (old != null && old.at >= item.at) {
-        notice('Ya tienes esa tarjeta o una más reciente.');
+        notice(
+          tr(
+            'Ya tienes esa tarjeta o una más reciente.',
+            'You already have that card or a more recent one.',
+          ),
+        );
         return;
       }
       if (!await confirm(
-            old == null ? 'Añadir a ${item.name}' : 'Actualizar a ${old.name}',
-            '${item.name}\n${item.label}\n\nConfirma que conoces a quien te envió la tarjeta. Se guardará en este teléfono.',
-            old == null ? 'Añadir' : 'Actualizar',
+            old == null
+                ? tr('Añadir a ${item.name}', 'Add ${item.name}')
+                : tr('Actualizar a ${old.name}', 'Update to ${old.name}'),
+            tr(
+              '${item.name}\n${item.label}\n\nConfirma que conoces a quien te envió la tarjeta. Se guardará en este teléfono.',
+              '${item.name}\n${item.label}\n\nConfirm that you know the person who sent you the card. It will be saved on this phone.',
+            ),
+            old == null ? tr('Añadir', 'Add') : tr('Actualizar', 'Update'),
           ) ||
           !mounted)
         return;
       await persist([item, ...cards.where((x) => x.id != item.id)]);
       notice(
         old == null
-            ? 'Amigo añadido. Comparte tu tarjeta para que también pueda añadirte.'
-            : 'Niveles actualizados.',
+            ? tr(
+                'Amigo añadido. Comparte tu tarjeta para que también pueda añadirte.',
+                'Friend added. Share your card so they can add you too.',
+              )
+            : tr('Niveles actualizados.', 'Levels updated.'),
       );
     });
   }
@@ -411,7 +469,12 @@ class FriendsPanelState extends State<FriendsPanel> {
     final raw = value;
     if (!mounted || raw == null) return;
     if (local && (!raw.startsWith('LQ2.') || raw.split('.').length != 4)) {
-      notice('No se pudo generar la tarjeta de amistad.');
+      notice(
+        tr(
+          'No se pudo generar la tarjeta de amistad.',
+          'Could not create the friend card.',
+        ),
+      );
       return;
     }
     await showFriendCard(
@@ -437,14 +500,17 @@ class FriendsPanelState extends State<FriendsPanel> {
     isThreeLine: true,
     subtitle: Text(friend.label),
     trailing: IconButton(
-      tooltip: 'Quitar amigo',
+      tooltip: tr('Quitar amigo', 'Remove friend'),
       onPressed: busy
           ? null
           : () async {
               if (await confirm(
-                    '¿Quitar a ${friend.name}?',
-                    'Se eliminará su tarjeta de este dispositivo.',
-                    'Quitar',
+                    tr('¿Quitar a ${friend.name}?', 'Remove ${friend.name}?'),
+                    tr(
+                      'Se eliminará su tarjeta de este dispositivo.',
+                      'Their card will be deleted from this device.',
+                    ),
+                    tr('Quitar', 'Remove'),
                   ) &&
                   mounted)
                 await run(
@@ -470,10 +536,15 @@ class FriendsPanelState extends State<FriendsPanel> {
         children: [
           Text(
             !accepted
-                ? (incoming ? 'Solicitud recibida' : 'Solicitud enviada')
+                ? (incoming
+                      ? tr('Solicitud recibida', 'Request received')
+                      : tr('Solicitud enviada', 'Request sent'))
                 : score == null
-                ? 'Niveles privados'
-                : 'Nivel total ${score['level']} · Pase ${score['season_level']}',
+                ? tr('Niveles privados', 'Private levels')
+                : tr(
+                    'Nivel total ${score['level']} · Pase ${score['season_level']}',
+                    'Total level ${score['level']} · Pass ${score['season_level']}',
+                  ),
           ),
           if (accepted && about.isNotEmpty)
             Padding(padding: const EdgeInsets.only(top: 4), child: Text(about)),
@@ -484,27 +555,36 @@ class FriendsPanelState extends State<FriendsPanel> {
         children: [
           if (incoming)
             IconButton(
-              tooltip: 'Aceptar',
+              tooltip: tr('Aceptar', 'Accept'),
               onPressed: busy ? null : () => online('accept', name),
               icon: const Icon(Icons.check),
             ),
           IconButton(
             tooltip: accepted
-                ? 'Quitar amigo'
+                ? tr('Quitar amigo', 'Remove friend')
                 : incoming
-                ? 'Rechazar solicitud'
-                : 'Cancelar solicitud',
+                ? tr('Rechazar solicitud', 'Decline request')
+                : tr('Cancelar solicitud', 'Cancel request'),
             onPressed: busy
                 ? null
                 : () async {
                     if (await confirm(
                           accepted
-                              ? '¿Quitar a @$name?'
+                              ? tr('¿Quitar a @$name?', 'Remove @$name?')
                               : incoming
-                              ? '¿Rechazar la solicitud?'
-                              : '¿Cancelar la solicitud?',
-                          'Esta acción afecta a la relación con @$name.',
-                          'Confirmar',
+                              ? tr(
+                                  '¿Rechazar la solicitud?',
+                                  'Decline the request?',
+                                )
+                              : tr(
+                                  '¿Cancelar la solicitud?',
+                                  'Cancel the request?',
+                                ),
+                          tr(
+                            'Esta acción afecta a la relación con @$name.',
+                            'This affects your connection with @$name.',
+                          ),
+                          tr('Confirmar', 'Confirm'),
                         ) &&
                         mounted)
                       await online('remove', name);
@@ -528,41 +608,53 @@ class FriendsPanelState extends State<FriendsPanel> {
           Row(
             children: [
               Expanded(
-                child: Text(
-                  count == 0 ? 'Amigos' : 'Amigos · $count',
-                  style: const TextStyle(
-                    fontSize: 19,
-                    fontWeight: FontWeight.w800,
+                child: Heading(
+                  Text(
+                    count == 0
+                        ? tr('Amigos', 'Friends')
+                        : tr('Amigos · $count', 'Friends · $count'),
+                    style: const TextStyle(
+                      fontSize: 19,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                 ),
               ),
               if (!local)
                 IconButton(
-                  tooltip: 'Actualizar amigos',
+                  tooltip: tr('Actualizar amigos', 'Refresh friends'),
                   onPressed: busy ? null : () => online(),
                   icon: const Icon(Icons.refresh),
                 ),
               if (local || count > 0)
                 IconButton.filledTonal(
-                  tooltip: 'Añadir amigo',
+                  tooltip: tr('Añadir amigo', 'Add friend'),
                   onPressed: busy ? null : add,
                   icon: const Icon(Icons.person_add_alt_1_outlined),
                 ),
             ],
           ),
-          if (busy) const LinearProgressIndicator(),
+          if (busy) const LoadingBar(),
           if (error != null)
-            Text(
-              error!,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            Announce(
+              Text(
+                error!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
             ),
           if (count == 0 && contacts.isEmpty && !busy)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 10),
               child: Text(
                 local
-                    ? 'Añade a tus amigos por código o QR para ver sus niveles.'
-                    : 'Añade por @usuario, código de 12 caracteres o QR.',
+                    ? tr(
+                        'Añade a tus amigos por código o QR para ver sus niveles.',
+                        'Add your friends by code or QR to see their levels.',
+                      )
+                    : tr(
+                        'Añade por @usuario, código de 12 caracteres o QR.',
+                        'Add by @username, 12-character code or QR.',
+                      ),
                 style: TextStyle(color: context.lq.subtle),
               ),
             ),
@@ -578,17 +670,21 @@ class FriendsPanelState extends State<FriendsPanel> {
               if (count == 0)
                 FilledButton(
                   onPressed: busy ? null : add,
-                  child: const Text('Añadir amigo'),
+                  child: Text(tr('Añadir amigo', 'Add friend')),
                 ),
               OutlinedButton.icon(
                 onPressed: busy || (!local && code == null) ? null : share,
                 icon: const Icon(Icons.qr_code_rounded),
-                label: Text(local ? 'Mi tarjeta' : 'Mi código'),
+                label: Text(
+                  local
+                      ? tr('Mi tarjeta', 'My card')
+                      : tr('Mi código', 'My code'),
+                ),
               ),
               if (!local)
                 TextButton(
                   onPressed: widget.openRanking,
-                  child: const Text('Ver ranking'),
+                  child: Text(tr('Ver ranking', 'See ranking')),
                 ),
             ],
           ),
@@ -596,7 +692,10 @@ class FriendsPanelState extends State<FriendsPanel> {
             Padding(
               padding: const EdgeInsets.only(top: 10),
               child: Text(
-                'En modo local, vuelve a intercambiar la tarjeta para actualizar los niveles.',
+                tr(
+                  'En modo local, vuelve a intercambiar la tarjeta para actualizar los niveles.',
+                  'In local mode, exchange cards again to update the levels.',
+                ),
                 style: TextStyle(fontSize: 12, color: context.lq.subtle),
               ),
             ),
@@ -637,14 +736,23 @@ class _AddFriendState extends State<_AddFriend> {
       if (target == null) {
         setState(
           () => error = scanned != null || data.startsWith('LQ2.')
-              ? 'Usa el QR de una cuenta en línea.'
-              : 'Escribe un @usuario o un código de amistad válido.',
+              ? tr(
+                  'Usa el QR de una cuenta en línea.',
+                  'Use the QR code of an online account.',
+                )
+              : tr(
+                  'Escribe un @usuario o un código de amistad válido.',
+                  'Enter a valid @username or friend code.',
+                ),
         );
       } else if (target.toLowerCase() == widget.handle?.toLowerCase() ||
           (widget.ownCode != null &&
               onlineCardCode(data) == onlineCardCode(widget.ownCode))) {
         setState(
-          () => error = 'Ese es tu propio perfil. Usa el de otra persona.',
+          () => error = tr(
+            'Ese es tu propio perfil. Usa el de otra persona.',
+            'That is your own profile. Use someone else\'s.',
+          ),
         );
       } else if (scanned != null) {
         // Scanning alone should never send an invitation.
@@ -657,8 +765,10 @@ class _AddFriendState extends State<_AddFriend> {
       }
     } else {
       setState(
-        () => error =
-            'Usa un código de 12 letras y números o un QR de un perfil local.',
+        () => error = tr(
+          'Usa un código de 12 letras y números o un QR de un perfil local.',
+          'Use a code of 12 letters and numbers or a QR code from a local profile.',
+        ),
       );
     }
   }
@@ -712,8 +822,10 @@ class _AddFriendState extends State<_AddFriend> {
     } catch (_) {
       if (mounted)
         setState(
-          () => error =
-              'No pude leer el QR. Centra el código completo y prueba con más luz.',
+          () => error = tr(
+            'No pude leer el QR. Centra el código completo y prueba con más luz.',
+            'I couldn\'t read the QR code. Center the whole code and try with more light.',
+          ),
         );
     } finally {
       if (mounted) setState(() => reading = false);
@@ -731,15 +843,24 @@ class _AddFriendState extends State<_AddFriend> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Añadir amigo', style: Theme.of(context).textTheme.titleLarge),
+            Text(
+              tr('Añadir amigo', 'Add friend'),
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
             const SizedBox(height: 16),
             if (widget.local)
-              const Text(
-                'Para usar el código, conectaos a la misma Wi-Fi y pídele que active la visibilidad en Mi tarjeta. El QR funciona también a distancia.',
+              Text(
+                tr(
+                  'Para usar el código, conectaos a la misma Wi-Fi y pídele que active la visibilidad en Mi tarjeta. El QR funciona también a distancia.',
+                  'To use the code, connect to the same Wi-Fi and ask them to turn on visibility in My card. The QR code also works at a distance.',
+                ),
               )
             else
-              const Text(
-                'Usa un @usuario, un código de 12 caracteres o un QR. Comprueba los datos antes de enviar la solicitud.',
+              Text(
+                tr(
+                  'Usa un @usuario, un código de 12 caracteres o un QR. Comprueba los datos antes de enviar la solicitud.',
+                  'Use an @username, a 12-character code or a QR code. Check the details before sending the request.',
+                ),
               ),
             const SizedBox(height: 16),
             TextField(
@@ -758,14 +879,17 @@ class _AddFriendState extends State<_AddFriend> {
                 counterText: '',
                 hintText: widget.local
                     ? 'A4MT 62RK J7NY'
-                    : '@usuario o A4MT 62RK J7NY',
+                    : tr(
+                        '@usuario o A4MT 62RK J7NY',
+                        '@username or A4MT 62RK J7NY',
+                      ),
                 labelText: widget.local
-                    ? 'Código de amistad'
-                    : 'Usuario o código',
+                    ? tr('Código de amistad', 'Friend code')
+                    : tr('Usuario o código', 'Username or code'),
                 errorText: error,
                 errorMaxLines: 2,
                 suffixIcon: IconButton(
-                  tooltip: 'Pegar',
+                  tooltip: tr('Pegar', 'Paste'),
                   onPressed: () async {
                     final d = await Clipboard.getData(Clipboard.kTextPlain);
                     if (mounted && d?.text != null) {
@@ -783,15 +907,17 @@ class _AddFriendState extends State<_AddFriend> {
               const SizedBox(height: 10),
               OutlinedButton.icon(
                 onPressed: reading ? null : scanQr,
-                label: const Text('Escanear QR'),
+                label: Text(tr('Escanear QR', 'Scan QR')),
                 icon: const Icon(Icons.qr_code_scanner),
               ),
               TextButton.icon(
                 onPressed: reading ? null : () => readQr(ImageSource.gallery),
-                label: const Text('Leer QR de una imagen'),
+                label: Text(
+                  tr('Leer QR de una imagen', 'Read QR from an image'),
+                ),
                 icon: const Icon(Icons.image_outlined),
               ),
-              if (reading) const LinearProgressIndicator(),
+              if (reading) const LoadingBar(),
             ],
             OverflowBar(
               alignment: MainAxisAlignment.end,
@@ -799,12 +925,14 @@ class _AddFriendState extends State<_AddFriend> {
               children: [
                 TextButton(
                   onPressed: () => Navigator.pop(context),
-                  child: const Text('Cancelar'),
+                  child: Text(tr('Cancelar', 'Cancel')),
                 ),
                 FilledButton(
                   onPressed: reading ? null : () => apply(),
                   child: Text(
-                    widget.local ? 'Revisar tarjeta' : 'Enviar solicitud',
+                    widget.local
+                        ? tr('Revisar tarjeta', 'Review card')
+                        : tr('Enviar solicitud', 'Send request'),
                   ),
                 ),
               ],
@@ -871,14 +999,14 @@ class _FriendBadgeState extends State<_FriendBadge>
     try {
       final box = context.findRenderObject() as RenderBox?;
       await Share.share(
-        'Añádeme en LifeQuest: $link',
+        tr('Añádeme en LifeQuest: $link', 'Add me on LifeQuest: $link'),
         sharePositionOrigin: box == null
             ? null
             : box.localToGlobal(Offset.zero) & box.size,
       );
     } catch (_) {
       await Clipboard.setData(ClipboardData(text: link));
-      if (mounted) setState(() => info = 'Enlace copiado.');
+      if (mounted) setState(() => info = tr('Enlace copiado.', 'Link copied.'));
     }
   }
 
@@ -916,8 +1044,10 @@ class _FriendBadgeState extends State<_FriendBadge>
         await stop();
       }
     } catch (_) {
-      info =
-          'No se pudo iniciar en esta red. Comparte el QR o conecta el móvil a una Wi-Fi de confianza.';
+      info = tr(
+        'No se pudo iniciar en esta red. Comparte el QR o conecta el móvil a una Wi-Fi de confianza.',
+        'Could not start on this network. Share the QR code or connect the phone to a Wi-Fi you trust.',
+      );
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -931,7 +1061,9 @@ class _FriendBadgeState extends State<_FriendBadge>
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            widget.local ? 'Mi tarjeta de amistad' : 'Mi código de amistad',
+            widget.local
+                ? tr('Mi tarjeta de amistad', 'My friend card')
+                : tr('Mi código de amistad', 'My friend code'),
             style: Theme.of(context).textTheme.titleLarge,
           ),
           const SizedBox(height: 6),
@@ -955,7 +1087,7 @@ class _FriendBadgeState extends State<_FriendBadge>
                   215.0,
                 ),
                 backgroundColor: Colors.white,
-                semanticsLabel: 'Código QR de amistad',
+                semanticsLabel: tr('Código QR de amistad', 'Friend QR code'),
               ),
             ),
           ),
@@ -974,10 +1106,13 @@ class _FriendBadgeState extends State<_FriendBadge>
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Copiar código',
+                  tooltip: tr('Copiar código', 'Copy code'),
                   onPressed: () async {
                     await Clipboard.setData(ClipboardData(text: code));
-                    if (mounted) setState(() => info = 'Código copiado.');
+                    if (mounted)
+                      setState(
+                        () => info = tr('Código copiado.', 'Code copied.'),
+                      );
                   },
                   icon: const Icon(Icons.copy_rounded),
                 ),
@@ -991,37 +1126,49 @@ class _FriendBadgeState extends State<_FriendBadge>
               onChanged: busy ? null : change,
               title: Text(
                 left > 0
-                    ? 'Visible durante $left s'
-                    : 'Visible por Wi-Fi · 2 min',
+                    ? tr('Visible durante $left s', 'Visible for $left s')
+                    : tr(
+                        'Visible por Wi-Fi · 2 min',
+                        'Visible over Wi-Fi · 2 min',
+                      ),
               ),
-              subtitle: const Text(
-                'Solo en una red de confianza. Quien tenga el código podrá recibir tu usuario y niveles mientras esta pantalla esté abierta.',
+              subtitle: Text(
+                tr(
+                  'Solo en una red de confianza. Quien tenga el código podrá recibir tu usuario y niveles mientras esta pantalla esté abierta.',
+                  'Only on a network you trust. Whoever has the code can receive your username and levels while this screen is open.',
+                ),
               ),
             ),
             Text(
-              'Puedes enviar la imagen del QR sin activar esta opción.',
+              tr(
+                'Puedes enviar la imagen del QR sin activar esta opción.',
+                'You can send the QR image without turning this on.',
+              ),
               textAlign: TextAlign.center,
               style: TextStyle(color: context.lq.subtle),
             ),
           ],
           if (!widget.local)
             Text(
-              'Comparte el enlace, el código de 12 caracteres o el QR.',
+              tr(
+                'Comparte el enlace, el código de 12 caracteres o el QR.',
+                'Share the link, the 12-character code or the QR code.',
+              ),
               style: TextStyle(color: context.lq.subtle),
               textAlign: TextAlign.center,
             ),
-          if (info != null) Text(info!, textAlign: TextAlign.center),
+          if (info != null) Announce(Text(info!, textAlign: TextAlign.center)),
           const SizedBox(height: 14),
           FilledButton.icon(
             onPressed: shareLink,
             icon: const Icon(Icons.link_rounded),
-            label: const Text('Compartir enlace'),
+            label: Text(tr('Compartir enlace', 'Share link')),
           ),
           const SizedBox(height: 8),
           OutlinedButton.icon(
             onPressed: () => sendPng(context, qr, 'LifeQuest-amistad.png'),
             icon: const Icon(Icons.ios_share),
-            label: const Text('Compartir QR'),
+            label: Text(tr('Compartir QR', 'Share QR')),
           ),
         ],
       ),

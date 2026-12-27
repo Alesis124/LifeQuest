@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'spark.dart';
 import 'style.dart';
+import 'i18n.dart';
 
 /// Feedback stays visible even when the streak panel is off screen. There is
 /// just one transient reward and it never intercepts touches or queues old XP.
@@ -128,20 +129,28 @@ class RewardLayerState extends State<RewardLayer>
     final palette = c.lq;
     final accent = lit ? fireColor(streak!) : palette.mint;
     final detail = lit
-        ? "$streak ${streak == 1 ? 'día' : 'días'} de racha"
+        ? tr(
+            "$streak ${streak == 1 ? 'día' : 'días'} de racha",
+            '$streak day streak',
+          )
         : remaining == null
-        ? "Tarea completada"
+        ? tr("Tarea completada", 'Task completed')
         : remaining == 1
-        ? "Falta 1 tarea para la racha"
-        : "Faltan $remaining tareas para la racha";
+        ? tr("Falta 1 tarea para la racha", '1 task left for the streak')
+        : tr(
+            "Faltan $remaining tareas para la racha",
+            '$remaining tasks left for the streak',
+          );
     final compact =
         MediaQuery.sizeOf(c).height < 415 ||
         MediaQuery.textScalerOf(c).scale(14) > 23;
     return Semantics(
       liveRegion: true,
-      label:
-          '${lit ? "¡Racha encendida! " : ""}$detail. +$xp XP'
-          '${trophy == null ? "" : ". $trophy"}',
+      label: tr(
+        '${lit ? "¡Racha encendida! " : ""}$detail. +$xp XP'
+            '${trophy == null ? "" : ". $trophy"}',
+        '${lit ? "Streak lit! " : ""}$detail. +$xp XP${trophy == null ? "" : ". $trophy"}',
+      ),
       excludeSemantics: true,
       child: DecoratedBox(
         decoration: BoxDecoration(
@@ -210,8 +219,8 @@ class RewardLayerState extends State<RewardLayer>
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       if (lit && !compact)
-                        const Text(
-                          '¡Racha encendida!',
+                        Text(
+                          tr('¡Racha encendida!', 'Streak lit!'),
                           style: TextStyle(
                             fontSize: 17,
                             fontWeight: FontWeight.w900,

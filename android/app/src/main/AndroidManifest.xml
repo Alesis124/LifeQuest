@@ -12,6 +12,9 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-permission android:name="android.permission.VIBRATE"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- Seguir descargando o instalando con la app minimizada. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
     <application
         android:allowBackup="false"
         android:networkSecurityConfig="@xml/lifequest_network"
@@ -62,7 +65,7 @@
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="https" android:host="lifequest.alesis.es" android:path="/amigo"/>
             </intent-filter>
-            <intent-filter android:label="Nota en LifeQuest">
+            <intent-filter android:label="@string/share_note">
                 <action android:name="android.intent.action.SEND"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <data android:mimeType="text/plain"/>
@@ -77,7 +80,7 @@
             android:name="flutterEmbedding"
             android:value="2" />
     <!-- inside application -->
-<receiver android:name=".QuestWidgetProvider" android:label="Racha" android:exported="false"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/quest_widget_info"/></receiver>
+<receiver android:name=".QuestWidgetProvider" android:label="@string/widget_streak" android:exported="false"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/quest_widget_info"/></receiver>
 
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver"/>
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
@@ -88,11 +91,11 @@
             </intent-filter>
         </receiver>
     
-        <receiver android:name=".PendingWidgetProvider" android:label="Tareas pendientes" android:exported="false" xmlns:android="http://schemas.android.com/apk/res/android"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/pending_widget_info" /></receiver>
-        <receiver android:name=".NotesWidgetProvider" android:label="Notas" android:exported="false" xmlns:android="http://schemas.android.com/apk/res/android"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/notes_widget_info" /></receiver>
+        <receiver android:name=".PendingWidgetProvider" android:label="@string/widget_pending" android:exported="false" xmlns:android="http://schemas.android.com/apk/res/android"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/pending_widget_info" /></receiver>
+        <receiver android:name=".NotesWidgetProvider" android:label="@string/widget_notes" android:exported="false" xmlns:android="http://schemas.android.com/apk/res/android"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/notes_widget_info" /></receiver>
     
-        <receiver android:name=".SummaryWidgetProvider" android:label="Resumen del día" android:exported="false" xmlns:android="http://schemas.android.com/apk/res/android"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/summary_widget_info" /></receiver>
-        <receiver android:name=".PassWidgetProvider" android:label="Racha y pase" android:exported="false" xmlns:android="http://schemas.android.com/apk/res/android"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/pass_widget_info" /></receiver>
+        <receiver android:name=".SummaryWidgetProvider" android:label="@string/widget_today" android:exported="false" xmlns:android="http://schemas.android.com/apk/res/android"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/summary_widget_info" /></receiver>
+        <receiver android:name=".PassWidgetProvider" android:label="@string/widget_pass" android:exported="false" xmlns:android="http://schemas.android.com/apk/res/android"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/pass_widget_info" /></receiver>
         <!-- Marcar tareas desde los widgets y el botón «Hecho» de los avisos. -->
         <receiver android:name="es.antonborri.home_widget.HomeWidgetBackgroundReceiver" android:exported="false">
             <intent-filter>
@@ -104,6 +107,10 @@
             android:permission="android.permission.BIND_JOB_SERVICE"
             android:exported="true" />
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ActionBroadcastReceiver" />
+        <service
+            android:name=".BackgroundWork"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
         <provider
             android:name=".UpdateProvider"
             android:authorities="${applicationId}.updates"

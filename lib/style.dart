@@ -7,16 +7,17 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import 'account.dart' show lifeQuestLogoSvg;
+import 'i18n.dart';
 
-const accentChoices = <(String, int, int)>[
+List<(String, int, int)> get accentChoices => <(String, int, int)>[
   ('Iris', 0xff6641bb, 0xffc1acff),
-  ('Océano', 0xff155ac5, 0xff8dbbff),
-  ('Turquesa', 0xff006d68, 0xff62e0ce),
-  ('Bosque', 0xff23733d, 0xff85da98),
-  ('Ámbar', 0xff915200, 0xffffbf58),
+  (tr('Océano', 'Ocean'), 0xff155ac5, 0xff8dbbff),
+  (tr('Turquesa', 'Turquoise'), 0xff006d68, 0xff62e0ce),
+  (tr('Bosque', 'Forest'), 0xff23733d, 0xff85da98),
+  (tr('Ámbar', 'Amber'), 0xff915200, 0xffffbf58),
   ('Coral', 0xffb13b2c, 0xffff9986),
-  ('Rosa', 0xffab2568, 0xffff9bc9),
-  ('Grafito', 0xff434b59, 0xffc9d1de),
+  (tr('Rosa', 'Pink'), 0xffab2568, 0xffff9bc9),
+  (tr('Grafito', 'Graphite'), 0xff434b59, 0xffc9d1de),
 ];
 
 class QuestPalette extends ThemeExtension<QuestPalette> {
@@ -190,8 +191,46 @@ const weekdays = [
 ];
 String capitalize(String t) =>
     t.isEmpty ? t : t[0].toUpperCase() + t.substring(1);
-String pretty(DateTime d) =>
-    '${capitalize(weekdays[d.weekday - 1])}, ${d.day} de ${const ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"][d.month - 1]}';
+const _englishDays = [
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
+];
+const _englishMonths = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+const _spanishMonths = [
+  'enero',
+  'febrero',
+  'marzo',
+  'abril',
+  'mayo',
+  'junio',
+  'julio',
+  'agosto',
+  'septiembre',
+  'octubre',
+  'noviembre',
+  'diciembre',
+];
+String pretty(DateTime d) => english
+    ? '${_englishDays[d.weekday - 1]}, ${d.day} ${_englishMonths[d.month - 1]}'
+    : '${capitalize(weekdays[d.weekday - 1])}, ${d.day} de ${_spanishMonths[d.month - 1]}';
 ThemeData lifeTheme([Brightness mode = Brightness.dark, QuestPalette? custom]) {
   final p = custom ?? QuestPalette(mode == Brightness.light);
   final scheme =
@@ -271,6 +310,7 @@ class Brand extends StatelessWidget {
     children: [
       SvgPicture.string(
         lifeQuestLogoSvg,
+        excludeFromSemantics: true,
         width: 34,
         height: 34,
         colorFilter: ColorFilter.mode(context.lq.lilac, BlendMode.srcIn),
@@ -327,7 +367,7 @@ class Adventure extends StatelessWidget {
                     Pulse(
                       value: v.level,
                       child: Text(
-                        'Nivel total ${v.level}',
+                        tr('Nivel total ${v.level}', 'Total level ${v.level}'),
                         style: const TextStyle(
                           fontWeight: FontWeight.w900,
                           fontSize: 26,
@@ -337,7 +377,10 @@ class Adventure extends StatelessWidget {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      '${v.earned} de ${v.needed} XP',
+                      tr(
+                        '${v.earned} de ${v.needed} XP',
+                        '${v.earned} of ${v.needed} XP',
+                      ),
                       style: TextStyle(color: p.subtle),
                     ),
                   ],
@@ -356,12 +399,14 @@ class Adventure extends StatelessWidget {
                             ? Duration.zero
                             : const Duration(milliseconds: 460),
                         curve: Curves.easeOutCubic,
-                        builder: (c, x, _) => CircularProgressIndicator(
-                          value: x,
-                          color: p.lilac,
-                          backgroundColor: p.selected,
-                          strokeCap: StrokeCap.round,
-                          strokeWidth: 6,
+                        builder: (c, x, _) => ExcludeSemantics(
+                          child: CircularProgressIndicator(
+                            value: x,
+                            color: p.lilac,
+                            backgroundColor: p.selected,
+                            strokeCap: StrokeCap.round,
+                            strokeWidth: 6,
+                          ),
                         ),
                       ),
                     ),
@@ -384,7 +429,7 @@ class Adventure extends StatelessWidget {
                 value: today,
                 child: _reward(
                   Icons.trending_up_rounded,
-                  '+$today XP hoy',
+                  tr('+$today XP hoy', '+$today XP today'),
                   p.mint,
                 ),
               ),

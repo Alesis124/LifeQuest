@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'model.dart';
+import 'i18n.dart';
 
 typedef EventData = Map<String, dynamic>;
 
@@ -13,7 +14,7 @@ DateTime eventDate(Map event) => DateTime.fromMillisecondsSinceEpoch(
 
 String eventTitle(Map e) {
   final t = (e['title'] as String? ?? '').trim();
-  return t.isEmpty ? 'Evento sin título' : t;
+  return t.isEmpty ? tr('Evento sin título', 'Untitled event') : t;
 }
 
 String eventStamp(Map event) =>
@@ -31,7 +32,7 @@ EventData asEvent(Quest q, {Map? previous}) {
       ? DateTime.utc(d.year, d.month, d.day)
       : DateTime.parse('${q.start}T${q.time}:00');
   if (!all && clockText(a) != q.time)
-    throw const FormatException('Hora inexistente');
+    throw FormatException(tr('Hora inexistente', 'Time does not exist'));
   var b = all
       ? a.add(const Duration(days: 1))
       : a.add(const Duration(minutes: 30));
@@ -97,7 +98,12 @@ void applyRemote(Game g, Quest q, Map event) {
         g.completions.containsKey(newKey) ||
         g.moved.containsKey(oldKey) ||
         g.checks.containsKey(newKey)) {
-      throw const FormatException('La tarea tiene actividad registrada.');
+      throw FormatException(
+        tr(
+          'La tarea tiene actividad registrada.',
+          'The task has recorded activity.',
+        ),
+      );
     }
     final checks = g.checks.remove(oldKey);
     if (checks != null) g.checks[newKey] = checks;

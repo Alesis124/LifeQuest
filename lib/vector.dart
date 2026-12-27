@@ -127,25 +127,27 @@ class Crest extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     image: true,
     label: ranks[rank] + ' · $season · $year',
-    child: SizedBox(
-      width: size,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SvgPicture.string(
-            shieldSvg(rank, season, year),
-            width: size,
-            height: size * 112 / 120,
-          ),
-          if (size >= 90)
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                '$season · $year',
-                style: Theme.of(context).textTheme.labelSmall,
-              ),
+    child: ExcludeSemantics(
+      child: SizedBox(
+        width: size,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SvgPicture.string(
+              shieldSvg(rank, season, year),
+              width: size,
+              height: size * 112 / 120,
             ),
-        ],
+            if (size >= 90)
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  '$season · $year',
+                  style: Theme.of(context).textTheme.labelSmall,
+                ),
+              ),
+          ],
+        ),
       ),
     ),
   );

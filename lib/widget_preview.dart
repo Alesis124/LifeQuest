@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'vector.dart';
 import 'spark.dart';
+import 'i18n.dart';
 
 /// Real examples from the same privacy-filtered daily record as RemoteViews.
 class WidgetPreview extends StatelessWidget {
@@ -50,11 +51,16 @@ class WidgetPreview extends StatelessWidget {
     );
     final fire = group(StreakFlame(n, lit: lit, size: 43), [
       label('$n', size: 22, bold: true, color: Colors.white),
-      label(n == 1 ? 'día' : 'días'),
+      label(n == 1 ? tr('día', 'day') : tr('días', 'days')),
     ]);
     final pass =
         group(Crest(rank: day['rank'], season: '', year: '', size: 44), [
-          label('Nv. $level', size: 17, bold: true, color: Colors.white),
+          label(
+            tr('Nv. $level', 'Lv. $level'),
+            size: 17,
+            bold: true,
+            color: Colors.white,
+          ),
           label(day['shield']),
         ]);
     final duo = Row(
@@ -70,10 +76,10 @@ class WidgetPreview extends StatelessWidget {
       ],
     );
     final noteLabel = count == 0
-        ? 'Sin notas'
+        ? tr('Sin notas', 'No notes')
         : count == 1
-        ? '1 nota'
-        : '$count notas';
+        ? tr('1 nota', '1 note')
+        : tr('$count notas', '$count notes');
     final noteNames = data['notes'] as String;
     final titles = day['tasks'] as String;
     final notes = group(
@@ -119,13 +125,19 @@ class WidgetPreview extends StatelessWidget {
       ),
       [
         label(
-          done ? 'Estás al día' : 'Pendientes',
+          done
+              ? tr('Estás al día', 'You\'re up to date')
+              : tr('Pendientes', 'Pending'),
           color: done ? mint : accent,
         ),
         label(
           done
-              ? (total == 0 ? 'Día libre' : '$total de $total')
-              : (left == 1 ? '1 tarea' : '$left tareas'),
+              ? (total == 0
+                    ? tr('Día libre', 'Free day')
+                    : tr('$total de $total', '$total of $total'))
+              : (left == 1
+                    ? tr('1 tarea', '1 task')
+                    : tr('$left tareas', '$left tasks')),
           bold: true,
           size: 18,
           color: Colors.white,
@@ -135,9 +147,9 @@ class WidgetPreview extends StatelessWidget {
     const div = Divider(height: 20, color: Colors.white12);
     final list = label(
       done
-          ? 'Nada pendiente para hoy'
+          ? tr('Nada pendiente para hoy', 'Nothing pending for today')
           : titles.isEmpty
-          ? 'Toca para ver las pendientes'
+          ? tr('Toca para ver las pendientes', 'Tap to see the pending ones')
           : titles,
       lines: 3,
     );
@@ -166,7 +178,9 @@ class WidgetPreview extends StatelessWidget {
               notes,
               div,
               label(
-                noteNames.isEmpty ? 'Toca para abrir Notas' : noteNames,
+                noteNames.isEmpty
+                    ? tr('Toca para abrir Notas', 'Tap to open Notes')
+                    : noteNames,
                 lines: 3,
               ),
             ],

@@ -1,3 +1,4 @@
+import 'a11y.dart';
 import 'session.dart';
 import 'device_access.dart';
 import 'dart:math';
@@ -12,6 +13,7 @@ import 'account.dart';
 import 'avatar.dart';
 import 'phone.dart';
 import 'style.dart';
+import 'i18n.dart';
 
 const localProfileKey = 'lq-personal-v1';
 
@@ -34,7 +36,7 @@ Future<String> fallbackAlias(SharedPreferences prefs) async {
     final user = LifeSession.current;
     final value = user?.displayName?.trim() ?? '';
     return (
-      name: value.isEmpty ? 'Mi perfil' : value,
+      name: value.isEmpty ? tr('Mi perfil', 'My profile') : value,
       email: user?.email ?? '',
       handle: prefs.getString('lq-handle-${user?.uid}') ?? 'jugador',
     );
@@ -44,12 +46,16 @@ Future<String> fallbackAlias(SharedPreferences prefs) async {
     final p = jsonDecode(prefs.getString(localProfileKey) ?? '{}');
     final name = (p['name'] as String? ?? '').trim();
     return (
-      name: name.isEmpty ? 'Perfil local' : name,
+      name: name.isEmpty ? tr('Perfil local', 'Local profile') : name,
       email: (p['email'] as String? ?? ''),
       handle: p['handle'] as String? ?? alias,
     );
   } catch (_) {
-    return (name: 'Perfil local', email: '', handle: alias);
+    return (
+      name: tr('Perfil local', 'Local profile'),
+      email: '',
+      handle: alias,
+    );
   }
 }
 
@@ -106,10 +112,13 @@ class _StartupLockState extends State<StartupLock> {
         locked = false;
         password.clear();
       } else if (action == 'unlock') {
-        error = 'Contraseña incorrecta.';
+        error = tr('Contraseña incorrecta.', 'Wrong password.');
       }
     } catch (_) {
-      error = 'No se ha podido comprobar el bloqueo. Inténtalo otra vez.';
+      error = tr(
+        'No se ha podido comprobar el bloqueo. Inténtalo otra vez.',
+        'Could not check the lock. Try again.',
+      );
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -132,7 +141,7 @@ class _StartupLockState extends State<StartupLock> {
                   const SizedBox(height: 32),
                   if (locked == true) ...[
                     Text(
-                      'Desbloquea tu perfil',
+                      tr('Desbloquea tu perfil', 'Unlock your profile'),
                       style: Theme.of(context).textTheme.headlineSmall,
                     ),
                     const SizedBox(height: 18),
@@ -141,35 +150,40 @@ class _StartupLockState extends State<StartupLock> {
                       obscureText: true,
                       autocorrect: false,
                       enableSuggestions: false,
-                      decoration: const InputDecoration(
-                        labelText: 'Contraseña de apertura',
+                      decoration: InputDecoration(
+                        labelText: tr('Contraseña de apertura', 'App password'),
                       ),
                       onSubmitted: (_) => check('unlock'),
                     ),
                     const SizedBox(height: 12),
                     FilledButton(
                       onPressed: busy ? null : () => check('unlock'),
-                      child: const Text('Desbloquear'),
+                      child: Text(tr('Desbloquear', 'Unlock')),
                     ),
                     TextButton(
                       onPressed: busy ? null : () => check('resetLock'),
-                      child: const Text(
-                        'Quitar contraseña con el bloqueo del móvil',
+                      child: Text(
+                        tr(
+                          'Quitar contraseña con el bloqueo del móvil',
+                          'Remove password with the phone lock',
+                        ),
                       ),
                     ),
                   ],
-                  if (busy) const LinearProgressIndicator(),
+                  if (busy) const LoadingBar(),
                   if (error != null)
-                    Text(
-                      error!,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.error,
+                    Announce(
+                      Text(
+                        error!,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                        ),
                       ),
                     ),
                   if (!busy && locked == null)
                     TextButton(
                       onPressed: check,
-                      child: const Text('Reintentar'),
+                      child: Text(tr('Reintentar', 'Retry')),
                     ),
                 ],
               ),
@@ -198,7 +212,14 @@ class AccountEdit extends StatefulWidget {
 class _AccountEditState extends State<AccountEdit> {
   late final initial = person(widget.local, widget.prefs);
   late final name = TextEditingController(
-    text: initial.name == 'Perfil local' || initial.name == 'Mi perfil'
+    // El nombre puesto por defecto puede venir guardado en cualquier idioma.
+    text:
+        const {
+          'Perfil local',
+          'Mi perfil',
+          'Local profile',
+          'My profile',
+        }.contains(initial.name)
         ? ''
         : initial.name,
   );
@@ -261,19 +282,31 @@ class _AccountEditState extends State<AccountEdit> {
           RegExp(r'[\x00-\x09\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]'),
         )) {
       setState(
-        () =>
-            error = 'Revisa los caracteres de la biografía. Admite hasta 160.',
+        () => error = tr(
+          'Revisa los caracteres de la biografía. Admite hasta 160.',
+          'Check the characters in the bio. Up to 160 allowed.',
+        ),
       );
       return;
     }
     if (n.contains(RegExp(r'[\x00-\x1f\u202a-\u202e\u2066-\u2069]'))) {
-      setState(() => error = 'Revisa el nombre del perfil.');
+      setState(
+        () => error = tr(
+          'Revisa el nombre del perfil.',
+          'Check the profile name.',
+        ),
+      );
       return;
     }
     if (widget.local &&
         e.isNotEmpty &&
         !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(e)) {
-      setState(() => error = 'Revisa el correo electrónico.');
+      setState(
+        () => error = tr(
+          'Revisa el correo electrónico.',
+          'Check the email address.',
+        ),
+      );
       return;
     }
     if ((widget.local || (oldHandle != null && h != oldHandle)) &&
@@ -299,7 +332,10 @@ class _AccountEditState extends State<AccountEdit> {
           throw StateError('storage');
       } else {
         final user = LifeSession.current!;
-        if (accountUid != user.uid) throw StateError('La cuenta ha cambiado.');
+        if (accountUid != user.uid)
+          throw StateError(
+            tr('La cuenta ha cambiado.', 'The account has changed.'),
+          );
         final editBio = oldBio != null && oldBio != about;
         if (oldHandle != null && (h != oldHandle || editBio)) {
           await api(
@@ -323,7 +359,10 @@ class _AccountEditState extends State<AccountEdit> {
       if (mounted)
         setState(
           () => error = widget.local
-              ? 'No se pudo guardar en el teléfono.'
+              ? tr(
+                  'No se pudo guardar en el teléfono.',
+                  'Could not save on the phone.',
+                )
               : apiErrorMessage(e),
         );
     } finally {
@@ -337,7 +376,13 @@ class _AccountEditState extends State<AccountEdit> {
       try {
         locked = await phone.invokeMethod<bool>('hasLock') == true;
       } catch (_) {
-        if (mounted) setState(() => error = 'No se ha podido leer el bloqueo.');
+        if (mounted)
+          setState(
+            () => error = tr(
+              'No se ha podido leer el bloqueo.',
+              'Could not read the lock.',
+            ),
+          );
         return;
       }
     }
@@ -357,7 +402,7 @@ class _AccountEditState extends State<AccountEdit> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Editar perfil')),
+    appBar: AppBar(title: Text(tr('Editar perfil', 'Edit profile'))),
     body: SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(18),
@@ -377,9 +422,9 @@ class _AccountEditState extends State<AccountEdit> {
                   controller: name,
                   maxLength: 64,
                   textCapitalization: TextCapitalization.words,
-                  decoration: const InputDecoration(
-                    labelText: 'Nombre',
-                    hintText: 'Tu nombre personal',
+                  decoration: InputDecoration(
+                    labelText: tr('Nombre', 'Name'),
+                    hintText: tr('Tu nombre personal', 'Your personal name'),
                   ),
                 ),
                 if (widget.local || oldHandle != null)
@@ -387,9 +432,12 @@ class _AccountEditState extends State<AccountEdit> {
                     controller: handle,
                     maxLength: 32,
                     autocorrect: false,
-                    decoration: const InputDecoration(
-                      labelText: 'Nombre de usuario',
-                      helperText: 'Así te verán tus amigos.',
+                    decoration: InputDecoration(
+                      labelText: tr('Nombre de usuario', 'Username'),
+                      helperText: tr(
+                        'Así te verán tus amigos.',
+                        'This is how your friends will see you.',
+                      ),
                       prefixText: '@',
                     ),
                   ),
@@ -402,15 +450,27 @@ class _AccountEditState extends State<AccountEdit> {
                   maxLength: 160,
                   textCapitalization: TextCapitalization.sentences,
                   decoration: InputDecoration(
-                    labelText: 'Biografía (opcional)',
-                    hintText: 'Algo sobre ti',
+                    labelText: tr('Biografía (opcional)', 'Bio (optional)'),
+                    hintText: tr('Algo sobre ti', 'Something about you'),
                     helperText: widget.local
-                        ? 'Solo en este dispositivo.'
+                        ? tr(
+                            'Solo en este dispositivo.',
+                            'Only on this device.',
+                          )
                         : oldBio != null
-                        ? 'Solo la verán tus amigos aceptados.'
+                        ? tr(
+                            'Solo la verán tus amigos aceptados.',
+                            'Only your accepted friends will see it.',
+                          )
                         : oldHandle == null
-                        ? 'Esperando al servidor…'
-                        : 'Actualiza la API de LifeQuest para editar tu biografía.',
+                        ? tr(
+                            'Esperando al servidor…',
+                            'Waiting for the server…',
+                          )
+                        : tr(
+                            'Actualiza la API de LifeQuest para editar tu biografía.',
+                            'Update the LifeQuest API to edit your bio.',
+                          ),
                     helperMaxLines: 3,
                   ),
                 ),
@@ -419,30 +479,34 @@ class _AccountEditState extends State<AccountEdit> {
                     controller: mail,
                     keyboardType: TextInputType.emailAddress,
                     maxLength: 254,
-                    decoration: const InputDecoration(
-                      labelText: 'Correo de contacto',
-                      helperText:
-                          'Opcional y privado. Se guarda en este dispositivo.',
+                    decoration: InputDecoration(
+                      labelText: tr('Correo de contacto', 'Contact email'),
+                      helperText: tr(
+                        'Opcional y privado. Se guarda en este dispositivo.',
+                        'Optional and private. It is saved on this device.',
+                      ),
                       helperMaxLines: 2,
                     ),
                   ),
                 if (error != null)
-                  Text(
-                    error!,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
+                  Announce(
+                    Text(
+                      error!,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
                     ),
                   ),
                 FilledButton(
                   onPressed: busy ? null : save,
-                  child: const Text('Guardar perfil'),
+                  child: Text(tr('Guardar perfil', 'Save profile')),
                 ),
                 const SizedBox(height: 22),
                 const Divider(),
                 if (!widget.local)
                   ListTile(
                     leading: const Icon(Icons.alternate_email),
-                    title: const Text('Correo de la cuenta'),
+                    title: Text(tr('Correo de la cuenta', 'Account email')),
                     subtitle: Text(initial.email),
                     onTap: passwordProvider ? () => credentials(true) : null,
                     trailing: passwordProvider
@@ -454,27 +518,38 @@ class _AccountEditState extends State<AccountEdit> {
                     leading: const Icon(Icons.lock_outline),
                     title: Text(
                       widget.local
-                          ? 'Contraseña de apertura'
-                          : 'Cambiar contraseña',
+                          ? tr('Contraseña de apertura', 'App password')
+                          : tr('Cambiar contraseña', 'Change password'),
                     ),
                     subtitle: widget.local
-                        ? const Text(
-                            'Opcional. Se pide al iniciar LifeQuest en este móvil.',
+                        ? Text(
+                            tr(
+                              'Opcional. Se pide al iniciar LifeQuest en este móvil.',
+                              'Optional. It is asked when LifeQuest starts on this phone.',
+                            ),
                           )
                         : null,
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => credentials(false),
                   )
                 else if (!widget.local)
-                  const ListTile(
-                    title: Text('Inicio de sesión con Google'),
+                  ListTile(
+                    title: Text(
+                      tr('Inicio de sesión con Google', 'Sign in with Google'),
+                    ),
                     subtitle: Text(
-                      'Para entrar en otros equipos, abre Ajustes › Acceso en otros dispositivos.',
+                      tr(
+                        'Para entrar en otros equipos, abre Ajustes › Acceso en otros dispositivos.',
+                        'To sign in on other devices, open Settings › Access on other devices.',
+                      ),
                     ),
                   ),
                 if (widget.local)
                   Text(
-                    'Tu perfil local es independiente de la cuenta de Google Calendar. El correo de contacto no sirve para iniciar sesión.',
+                    tr(
+                      'Tu perfil local es independiente de la cuenta de Google Calendar. El correo de contacto no sirve para iniciar sesión.',
+                      'Your local profile is independent from your Google Calendar account. The contact email is not used to sign in.',
+                    ),
                     style: TextStyle(color: context.lq.subtle),
                   ),
               ],
@@ -519,15 +594,26 @@ class _CredentialFormState extends State<CredentialForm> {
     }
 
     if ((!widget.local || widget.locked) && current.text.isEmpty)
-      return fail('Introduce tu contraseña actual.');
+      return fail(
+        tr('Introduce tu contraseña actual.', 'Enter your current password.'),
+      );
     if (widget.email) {
       if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(next.text.trim()))
-        return fail('Revisa el correo electrónico.');
+        return fail(
+          tr('Revisa el correo electrónico.', 'Check the email address.'),
+        );
     } else if (!remove) {
       if (next.text.trim().length < 8 || next.text.length > 256)
-        return fail('Usa entre 8 y 256 caracteres.');
+        return fail(
+          tr(
+            'Usa entre 8 y 256 caracteres.',
+            'Use between 8 and 256 characters.',
+          ),
+        );
       if (next.text != confirm.text)
-        return fail('Las contraseñas no coinciden.');
+        return fail(
+          tr('Las contraseñas no coinciden.', 'The passwords do not match.'),
+        );
     }
     setState(() {
       busy = true;
@@ -539,7 +625,10 @@ class _CredentialFormState extends State<CredentialForm> {
           'old': current.text,
           'next': remove ? '' : next.text,
         });
-        if (ok != true) return fail('Revisa la contraseña actual.');
+        if (ok != true)
+          return fail(
+            tr('Revisa la contraseña actual.', 'Check the current password.'),
+          );
       } else {
         final u = LifeSession.current!;
         await u.changePasswordOrEmail(
@@ -552,28 +641,52 @@ class _CredentialFormState extends State<CredentialForm> {
         Navigator.pop(
           context,
           widget.email
-              ? 'Abre el enlace enviado al nuevo correo para confirmar el cambio.'
+              ? tr(
+                  'Abre el enlace enviado al nuevo correo para confirmar el cambio.',
+                  'Open the link sent to the new email to confirm the change.',
+                )
               : remove
-              ? 'Contraseña desactivada.'
-              : 'Contraseña actualizada.',
+              ? tr('Contraseña desactivada.', 'Password turned off.')
+              : tr('Contraseña actualizada.', 'Password updated.'),
         );
     } on FirebaseAuthException catch (e) {
       fail(switch (e.code) {
-        'email-already-in-use' => 'Esa dirección ya está en uso.',
-        'weak-password' => 'Elige una contraseña más fuerte.',
-        'too-many-requests' =>
+        'email-already-in-use' => tr(
+          'Esa dirección ya está en uso.',
+          'That address is already in use.',
+        ),
+        'weak-password' => tr(
+          'Elige una contraseña más fuerte.',
+          'Choose a stronger password.',
+        ),
+        'too-many-requests' => tr(
           'Has hecho varios intentos. Espera e inténtalo más tarde.',
-        _ =>
+          'You have tried several times. Wait and try again later.',
+        ),
+        _ => tr(
           'No se pudo completar el cambio. Comprueba tu contraseña y conexión.',
+          'Could not complete the change. Check your password and connection.',
+        ),
       });
     } on PlatformException catch (e) {
       fail(
         e.code == 'lockscreen'
-            ? 'Configura el bloqueo de pantalla de Android para poder recuperar el acceso.'
-            : 'No se pudo cambiar el bloqueo. Se necesita Android 8 o posterior.',
+            ? tr(
+                'Configura el bloqueo de pantalla de Android para poder recuperar el acceso.',
+                'Set up the Android screen lock so you can recover access.',
+              )
+            : tr(
+                'No se pudo cambiar el bloqueo. Se necesita Android 8 o posterior.',
+                'Could not change the lock. Android 8 or later is required.',
+              ),
       );
     } catch (_) {
-      fail('No se pudo completar la operación.');
+      fail(
+        tr(
+          'No se pudo completar la operación.',
+          'Could not complete the operation.',
+        ),
+      );
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -599,10 +712,10 @@ class _CredentialFormState extends State<CredentialForm> {
     appBar: AppBar(
       title: Text(
         widget.email
-            ? 'Cambiar correo'
+            ? tr('Cambiar correo', 'Change email')
             : widget.local
-            ? 'Contraseña de apertura'
-            : 'Cambiar contraseña',
+            ? tr('Contraseña de apertura', 'App password')
+            : tr('Cambiar contraseña', 'Change password'),
       ),
     ),
     body: SafeArea(
@@ -615,39 +728,52 @@ class _CredentialFormState extends State<CredentialForm> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (widget.local)
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.only(bottom: 20),
                     child: Text(
-                      'Se pedirá al iniciar la app desde cero. Si la olvidas, podrás quitarla con el bloqueo de pantalla de Android. Los avisos y el widget siguen visibles.',
+                      tr(
+                        'Se pedirá al iniciar la app desde cero. Si la olvidas, podrás quitarla con el bloqueo de pantalla de Android. Los avisos y el widget siguen visibles.',
+                        'It will be asked when the app starts from scratch. If you forget it, you can remove it with the Android screen lock. Reminders and the widget stay visible.',
+                      ),
                     ),
                   ),
                 if (widget.locked || !widget.local)
-                  field(current, 'Contraseña actual'),
+                  field(current, tr('Contraseña actual', 'Current password')),
                 field(
                   next,
-                  widget.email ? 'Nuevo correo' : 'Nueva contraseña',
+                  widget.email
+                      ? tr('Nuevo correo', 'New email')
+                      : tr('Nueva contraseña', 'New password'),
                   mail: widget.email,
                 ),
-                if (!widget.email) field(confirm, 'Repite la contraseña'),
+                if (!widget.email)
+                  field(
+                    confirm,
+                    tr('Repite la contraseña', 'Repeat the password'),
+                  ),
                 if (error != null)
-                  Text(
-                    error!,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
+                  Announce(
+                    Text(
+                      error!,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
                     ),
                   ),
                 FilledButton(
                   onPressed: busy ? null : () => apply(),
                   child: Text(
-                    widget.email ? 'Enviar verificación' : 'Guardar contraseña',
+                    widget.email
+                        ? tr('Enviar verificación', 'Send verification')
+                        : tr('Guardar contraseña', 'Save password'),
                   ),
                 ),
                 if (widget.local && widget.locked)
                   TextButton(
                     onPressed: busy ? null : () => apply(remove: true),
-                    child: const Text('Quitar contraseña'),
+                    child: Text(tr('Quitar contraseña', 'Remove password')),
                   ),
-                if (busy) const LinearProgressIndicator(),
+                if (busy) const LoadingBar(),
               ],
             ),
           ),
@@ -672,27 +798,37 @@ Future<String?> manageGoogle(
       final action = await showDialog<int>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('Google en este móvil'),
+          title: Text(tr('Google en este móvil', 'Google on this phone')),
           content: Text(
             [
               if (current != null) current,
-              'Elige la cuenta que aparecerá primero al conectar calendarios en Agenda. Tú decides qué calendarios activar.',
-              'Tu perfil sigue siendo local. Para sincronizar LifeQuest, elige Iniciar sesión o registrarme en Ajustes.',
+              tr(
+                'Elige la cuenta que aparecerá primero al conectar calendarios en Agenda. Tú decides qué calendarios activar.',
+                'Choose the account that will appear first when connecting calendars in Calendar. You decide which calendars to turn on.',
+              ),
+              tr(
+                'Tu perfil sigue siendo local. Para sincronizar LifeQuest, elige Iniciar sesión o registrarme en Ajustes.',
+                'Your profile is still local. To sync LifeQuest, choose Sign in or sign up in Settings.',
+              ),
             ].join('\n\n'),
           ),
           actions: [
             if (current != null)
               TextButton(
                 onPressed: () => Navigator.pop(ctx, 0),
-                child: const Text('Desvincular'),
+                child: Text(tr('Desvincular', 'Unlink')),
               ),
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancelar'),
+              child: Text(tr('Cancelar', 'Cancel')),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(ctx, 1),
-              child: Text(current == null ? 'Elegir cuenta' : 'Cambiar cuenta'),
+              child: Text(
+                current == null
+                    ? tr('Elegir cuenta', 'Choose account')
+                    : tr('Cambiar cuenta', 'Change account'),
+              ),
             ),
           ],
         ),
@@ -700,17 +836,31 @@ Future<String?> manageGoogle(
       if (action == null) return null;
       if (action == 0) {
         if (!await prefs.remove(localGoogleKey)) throw StateError('storage');
-        return 'Preferencia eliminada. Puedes gestionar los calendarios en Agenda.';
+        return tr(
+          'Preferencia eliminada. Puedes gestionar los calendarios en Agenda.',
+          'Preference removed. You can manage the calendars in Calendar.',
+        );
       }
       final account = await phone.invokeMethod<String>('chooseGoogle');
       if (account == null || account.isEmpty) return null;
       if (!await prefs.setString(localGoogleKey, account))
         throw StateError('storage');
-      return 'Cuenta preferida guardada. Elige sus calendarios en Agenda.';
+      return tr(
+        'Cuenta preferida guardada. Elige sus calendarios en Agenda.',
+        'Preferred account saved. Choose its calendars in Calendar.',
+      );
     }
-    if (portableAuth) return 'Vincula Google desde Android o la web.';
+    if (portableAuth)
+      return tr(
+        'Vincula Google desde Android o la web.',
+        'Link Google from Android or the web.',
+      );
     final u = FirebaseAuth.instance.currentUser!;
-    if (googleLinked(false, prefs)) return 'Ya puedes entrar con Google.';
+    if (googleLinked(false, prefs))
+      return tr(
+        'Ya puedes entrar con Google.',
+        'You can now sign in with Google.',
+      );
     if (kIsWeb) {
       await u.linkWithPopup(GoogleAuthProvider());
     } else {
@@ -720,16 +870,27 @@ Future<String?> manageGoogle(
       await u.linkWithCredential(credential);
     }
     await u.reload();
-    return 'Ya puedes entrar con Google en esta cuenta.';
+    return tr(
+      'Ya puedes entrar con Google en esta cuenta.',
+      'You can now sign in to this account with Google.',
+    );
   } on PlatformException catch (e) {
-    if (local) return 'No se pudo seleccionar la cuenta de Google.';
+    if (local)
+      return tr(
+        'No se pudo seleccionar la cuenta de Google.',
+        'Could not select the Google account.',
+      );
     final issue = googleIssue(e);
     if (issue?.code == 'cancelled') return null;
     if (androidPhone && context.mounted && issue?.configuration == true) {
       await showGoogleDetails(context, issue);
       return null;
     }
-    return issue?.message ?? 'No se pudo seleccionar la cuenta de Google.';
+    return issue?.message ??
+        tr(
+          'No se pudo seleccionar la cuenta de Google.',
+          'Could not select the Google account.',
+        );
   } on FirebaseAuthException catch (e) {
     final issue = googleIssue(e);
     if (androidPhone && context.mounted && issue?.configuration == true) {
@@ -738,16 +899,28 @@ Future<String?> manageGoogle(
     }
     if (issue != null) return issue.message;
     return switch (e.code) {
-      'credential-already-in-use' || 'email-already-in-use' =>
+      'credential-already-in-use' || 'email-already-in-use' => tr(
         'Esa cuenta de Google ya está asociada a otro perfil.',
-      'requires-recent-login' =>
+        'That Google account is already linked to another profile.',
+      ),
+      'requires-recent-login' => tr(
         'Vuelve a iniciar sesión para vincular Google.',
-      'provider-already-linked' => 'Google ya está vinculado.',
-      _ =>
+        'Sign in again to link Google.',
+      ),
+      'provider-already-linked' => tr(
+        'Google ya está vinculado.',
+        'Google is already linked.',
+      ),
+      _ => tr(
         'No se pudo vincular Google. Revisa la conexión y la configuración del proveedor.',
+        'Could not link Google. Check the connection and the provider configuration.',
+      ),
     };
   } catch (_) {
-    return 'No se pudo seleccionar la cuenta de Google.';
+    return tr(
+      'No se pudo seleccionar la cuenta de Google.',
+      'Could not select the Google account.',
+    );
   }
 }
 
@@ -775,8 +948,13 @@ Future<void> openPassword(BuildContext context, bool local) async {
   } catch (_) {
     if (context.mounted)
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('No se pudo consultar la contraseña de apertura.'),
+        SnackBar(
+          content: Text(
+            tr(
+              'No se pudo consultar la contraseña de apertura.',
+              'Could not check the app password.',
+            ),
+          ),
         ),
       );
   }
@@ -798,19 +976,22 @@ class SignedOut extends StatelessWidget {
                 const Brand(),
                 const SizedBox(height: 32),
                 Text(
-                  'Sesión cerrada',
+                  tr('Sesión cerrada', 'Signed out'),
                   style: Theme.of(context).textTheme.headlineSmall,
                 ),
                 const SizedBox(height: 8),
-                const Text(
-                  'Tus datos siguen guardados en este dispositivo.',
+                Text(
+                  tr(
+                    'Tus datos siguen guardados en este dispositivo.',
+                    'Your data is still saved on this device.',
+                  ),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 20),
                 FilledButton.icon(
                   onPressed: enter,
                   icon: const Icon(Icons.login),
-                  label: const Text('Abrir perfil local'),
+                  label: Text(tr('Abrir perfil local', 'Open local profile')),
                 ),
               ],
             ),

@@ -104,7 +104,7 @@ void main() {
         core.FirebasePlatform.instance = oldCore;
         auth.FirebaseAuthPlatform.instance = oldAuth;
       });
-      SharedPreferences.setMockInitialValues({});
+      SharedPreferences.setMockInitialValues({'language': 'es'});
       final today = dayKey(DateTime.now());
       final game = Game()
         ..quests.add(
@@ -207,7 +207,7 @@ void main() {
           core.FirebasePlatform.instance = oldCore;
           auth.FirebaseAuthPlatform.instance = oldAuth;
         });
-        SharedPreferences.setMockInitialValues({});
+        SharedPreferences.setMockInitialValues({'language': 'es'});
         final prefs = await SharedPreferences.getInstance();
         final uid = outcome == 'another' ? 'someone-else' : 'same-uid';
         final game = Game()

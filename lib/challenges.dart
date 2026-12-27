@@ -1,32 +1,82 @@
+import 'a11y.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'api.dart';
 import 'calendar_memory.dart' show Server;
 import 'model.dart';
 import 'style.dart';
+import 'i18n.dart';
 
 Future<dynamic> _server(String path, {String method = 'GET', Object? body}) =>
     api(path, method: method, body: body);
 
 /// Retos de la semana: cosas que puede hacer cualquiera. A todo el mundo le
 /// toca el mismo y se marca como una tarea más.
-const weeklyChallenges = [
-  ('Sal a caminar 20 minutos', 3),
-  ('Lee diez páginas', 4),
-  ('Haz tu cama al levantarte', 5),
-  ('Acuéstate antes de medianoche', 4),
-  ('Estira diez minutos', 4),
-  ('Prepara una comida casera', 2),
-  ('Apunta tres cosas buenas del día', 3),
-  ('Ordena un rincón de casa', 2),
-  ('Dedica 20 minutos a algo que te guste', 3),
-  ('Aprende algo nuevo durante 15 minutos', 3),
-  ('Deja el móvil un rato antes de dormir', 4),
-  ('Bebe un vaso de agua al levantarte', 5),
-  ('Sal a que te dé el aire sin mirar el móvil', 2),
-  ('Planifica el día siguiente', 4),
-  ('Escribe o llama a alguien con quien hace tiempo que no hablas', 1),
-  ('Borra del móvil lo que ya no uses', 1),
+List<(String, int)> get weeklyChallenges => [
+  (tr('Sal a caminar 20 minutos', 'Walk for 20 minutes'), 3),
+  (tr('Lee diez páginas', 'Read ten pages'), 4),
+  (tr('Haz tu cama al levantarte', 'Make your bed when you get up'), 5),
+  (tr('Acuéstate antes de medianoche', 'Go to bed before midnight'), 4),
+  (tr('Estira diez minutos', 'Stretch for ten minutes'), 4),
+  (tr('Prepara una comida casera', 'Cook a homemade meal'), 2),
+  (
+    tr(
+      'Apunta tres cosas buenas del día',
+      'Write down three good things from your day',
+    ),
+    3,
+  ),
+  (tr('Ordena un rincón de casa', 'Tidy up a corner at home'), 2),
+  (
+    tr(
+      'Dedica 20 minutos a algo que te guste',
+      'Spend 20 minutes on something you enjoy',
+    ),
+    3,
+  ),
+  (
+    tr(
+      'Aprende algo nuevo durante 15 minutos',
+      'Learn something new for 15 minutes',
+    ),
+    3,
+  ),
+  (
+    tr(
+      'Deja el móvil un rato antes de dormir',
+      'Put your phone away for a while before sleeping',
+    ),
+    4,
+  ),
+  (
+    tr(
+      'Bebe un vaso de agua al levantarte',
+      'Drink a glass of water when you get up',
+    ),
+    5,
+  ),
+  (
+    tr(
+      'Sal a que te dé el aire sin mirar el móvil',
+      'Get some fresh air without looking at your phone',
+    ),
+    2,
+  ),
+  (tr('Planifica el día siguiente', 'Plan the next day'), 4),
+  (
+    tr(
+      'Escribe o llama a alguien con quien hace tiempo que no hablas',
+      'Text or call someone you haven\'t talked to in a while',
+    ),
+    1,
+  ),
+  (
+    tr(
+      'Borra del móvil lo que ya no uses',
+      'Delete what you no longer use from your phone',
+    ),
+    1,
+  ),
 ];
 
 class Weekly {
@@ -46,7 +96,7 @@ class Weekly {
   /// La tarea de esta semana, desde hoy hasta el domingo. No afecta a la racha.
   Quest quest(DateTime now) => Quest(
     id: id,
-    title: 'Reto: $title',
+    title: tr('Reto: $title', 'Challenge: $title'),
     start: dayKey(now),
     end: dayKey(sunday),
     frequency: 'repeat',
@@ -96,7 +146,8 @@ class Duel {
   });
   bool get habit => kind == 'habit';
   String get questId => 'reto-f$id';
-  String get label => habit ? title : 'Quién suma más XP';
+  String get label =>
+      habit ? title : tr('Quién suma más XP', 'Who earns more XP');
 
   static List<Duel> list(Object? data) => [
     if (data is List)
@@ -124,7 +175,7 @@ class Duel {
       ? null
       : Quest(
           id: questId,
-          title: 'Reto con @$name: $title',
+          title: tr('Reto con @$name: $title', 'Challenge with @$name: $title'),
           start: start,
           end: end,
           frequency: 'repeat',
@@ -184,23 +235,38 @@ class ChallengeCard extends StatelessWidget {
       child: ListTile(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         leading: Icon(Icons.flag_rounded, color: context.lq.lilac),
-        title: const Text(
-          'Retos',
+        title: Text(
+          tr('Retos', 'Challenges'),
           style: TextStyle(fontWeight: FontWeight.w700),
         ),
         subtitle: Text(
           [
             done >= week.target
-                ? '¡Reto de la semana conseguido!'
-                : '${week.title} · ${joined ? "$done de ${week.target}" : "apúntate"}',
+                ? tr(
+                    '¡Reto de la semana conseguido!',
+                    'Challenge of the week completed!',
+                  )
+                : tr(
+                    '${week.title} · ${joined ? "$done de ${week.target}" : "apúntate"}',
+                    '${week.title} · ${joined ? "$done of ${week.target}" : "join"}',
+                  ),
             if (invites > 0)
               invites == 1
-                  ? '1 invitación por responder'
-                  : '$invites invitaciones por responder',
+                  ? tr('1 invitación por responder', '1 invitation to answer')
+                  : tr(
+                      '$invites invitaciones por responder',
+                      '$invites invitations to answer',
+                    ),
             if (running > 0)
               running == 1
-                  ? '1 reto con amigos en marcha'
-                  : '$running retos con amigos en marcha',
+                  ? tr(
+                      '1 reto con amigos en marcha',
+                      '1 challenge with friends in progress',
+                    )
+                  : tr(
+                      '$running retos con amigos en marcha',
+                      '$running challenges with friends in progress',
+                    ),
           ].join('\n'),
         ),
         trailing: const Icon(Icons.chevron_right),
@@ -291,7 +357,12 @@ class _ChallengesPageState extends State<ChallengesPage> {
     });
     if (!mounted || error != null) return;
     if (friends.isEmpty) {
-      setState(() => error = 'Añade primero un amigo desde Perfil.');
+      setState(
+        () => error = tr(
+          'Añade primero un amigo desde Perfil.',
+          'First add a friend from Profile.',
+        ),
+      );
       return;
     }
     final value = await showDialog<Map<String, Object>>(
@@ -317,29 +388,41 @@ class _ChallengesPageState extends State<ChallengesPage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Reto de la semana',
+            tr('Reto de la semana', 'Challenge of the week'),
             style: TextStyle(color: context.lq.subtle, fontSize: 13),
           ),
           const SizedBox(height: 4),
-          Text(
-            week.title,
-            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 19),
+          Heading(
+            Text(
+              week.title,
+              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 19),
+            ),
           ),
           const SizedBox(height: 10),
-          LinearProgressIndicator(
-            value: (done / week.target).clamp(0, 1).toDouble(),
-            minHeight: 8,
-            borderRadius: BorderRadius.circular(8),
+          ExcludeSemantics(
+            child: LinearProgressIndicator(
+              value: (done / week.target).clamp(0, 1).toDouble(),
+              minHeight: 8,
+              borderRadius: BorderRadius.circular(8),
+            ),
           ),
           const SizedBox(height: 6),
           Text(
             done >= week.target
-                ? '¡Conseguido! $done de ${week.target}'
-                : '$done de ${week.target} ${week.target == 1 ? "vez" : "días"} · hasta el domingo',
+                ? tr(
+                    '¡Conseguido! $done de ${week.target}',
+                    'Done! $done of ${week.target}',
+                  )
+                : tr(
+                    '$done de ${week.target} ${week.target == 1 ? "vez" : "días"} · hasta el domingo',
+                    '$done of ${week.target} ${week.target == 1 ? "time" : "days"} · until Sunday',
+                  ),
           ),
           if (wins > 0)
             Text(
-              wins == 1 ? '1 semana conseguida' : '$wins semanas conseguidas',
+              wins == 1
+                  ? tr('1 semana conseguida', '1 week completed')
+                  : tr('$wins semanas conseguidas', '$wins weeks completed'),
               style: TextStyle(color: context.lq.subtle, fontSize: 13),
             ),
           const SizedBox(height: 12),
@@ -350,7 +433,7 @@ class _ChallengesPageState extends State<ChallengesPage> {
                 setState(() {});
               },
               icon: const Icon(Icons.flag_outlined),
-              label: const Text('Apuntarme'),
+              label: Text(tr('Apuntarme', 'Join')),
             )
           else if (quest != null && game.due(now).contains(quest))
             FilledButton.tonalIcon(
@@ -359,7 +442,11 @@ class _ChallengesPageState extends State<ChallengesPage> {
                 setState(() {});
               },
               icon: Icon(today ? Icons.undo_rounded : Icons.check_rounded),
-              label: Text(today ? 'Deshacer lo de hoy' : 'Hecho hoy'),
+              label: Text(
+                today
+                    ? tr('Deshacer lo de hoy', 'Undo today\'s mark')
+                    : tr('Hecho hoy', 'Done today'),
+              ),
             ),
         ],
       ),
@@ -367,7 +454,7 @@ class _ChallengesPageState extends State<ChallengesPage> {
   }
 
   Widget duel(Duel d) {
-    final unit = d.habit ? 'de ${d.days} días' : 'XP';
+    final unit = d.habit ? tr('de ${d.days} días', 'of ${d.days} days') : 'XP';
     final top = [
       d.mine,
       d.theirs,
@@ -380,10 +467,12 @@ class _ChallengesPageState extends State<ChallengesPage> {
         children: [
           Text('$who: $value $unit'),
           const SizedBox(height: 4),
-          LinearProgressIndicator(
-            value: value / top,
-            minHeight: 7,
-            borderRadius: BorderRadius.circular(7),
+          ExcludeSemantics(
+            child: LinearProgressIndicator(
+              value: value / top,
+              minHeight: 7,
+              borderRadius: BorderRadius.circular(7),
+            ),
           ),
         ],
       ),
@@ -398,15 +487,26 @@ class _ChallengesPageState extends State<ChallengesPage> {
               '@${d.name}',
               style: TextStyle(color: context.lq.subtle, fontSize: 13),
             ),
-            Text(
-              d.label,
-              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
+            Heading(
+              Text(
+                d.label,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 17,
+                ),
+              ),
             ),
             if (!d.accepted) ...[
               Text(
                 d.incoming
-                    ? 'Te reta durante ${d.days} días. Al aceptar verá tu marca de este reto.'
-                    : 'Esperando a que acepte · ${d.days} días',
+                    ? tr(
+                        'Te reta durante ${d.days} días. Al aceptar verá tu marca de este reto.',
+                        'Challenges you for ${d.days} days. If you accept, they will see your score in this challenge.',
+                      )
+                    : tr(
+                        'Esperando a que acepte · ${d.days} días',
+                        'Waiting for them to accept · ${d.days} days',
+                      ),
               ),
               const SizedBox(height: 8),
               Wrap(
@@ -415,34 +515,42 @@ class _ChallengesPageState extends State<ChallengesPage> {
                   if (d.incoming)
                     FilledButton(
                       onPressed: busy ? null : () => answer(d, 'accept'),
-                      child: const Text('Aceptar'),
+                      child: Text(tr('Aceptar', 'Accept')),
                     ),
                   TextButton(
                     onPressed: busy ? null : () => answer(d, 'remove'),
-                    child: Text(d.incoming ? 'Rechazar' : 'Cancelar'),
+                    child: Text(
+                      d.incoming
+                          ? tr('Rechazar', 'Decline')
+                          : tr('Cancelar', 'Cancel'),
+                    ),
                   ),
                 ],
               ),
             ] else ...[
-              score('Tú', d.mine),
+              score(tr('Tú', 'You'), d.mine),
               score('@${d.name}', d.theirs),
               const SizedBox(height: 8),
               Text(
                 d.over
                     ? d.mine == d.theirs
-                          ? 'Empate.'
+                          ? tr('Empate.', 'Tie.')
                           : d.mine > d.theirs
-                          ? '🏆 Has ganado.'
-                          : 'Ha ganado @${d.name}.'
+                          ? tr('🏆 Has ganado.', '🏆 You won.')
+                          : tr('Ha ganado @${d.name}.', '@${d.name} won.')
                     : d.left == 1
-                    ? 'Termina hoy.'
-                    : 'Quedan ${d.left} días.',
+                    ? tr('Termina hoy.', 'Ends today.')
+                    : tr('Quedan ${d.left} días.', '${d.left} days left.'),
               ),
               Align(
                 alignment: Alignment.centerRight,
                 child: TextButton(
                   onPressed: busy ? null : () => answer(d, 'remove'),
-                  child: Text(d.over ? 'Quitar' : 'Abandonar'),
+                  child: Text(
+                    d.over
+                        ? tr('Quitar', 'Remove')
+                        : tr('Abandonar', 'Give up'),
+                  ),
                 ),
               ),
             ],
@@ -455,11 +563,11 @@ class _ChallengesPageState extends State<ChallengesPage> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: const Text('Retos'),
+      title: Text(tr('Retos', 'Challenges')),
       actions: [
         if (widget.online)
           IconButton(
-            tooltip: 'Actualizar retos',
+            tooltip: tr('Actualizar retos', 'Refresh challenges'),
             onPressed: busy ? null : load,
             icon: const Icon(Icons.refresh_rounded),
           ),
@@ -474,30 +582,39 @@ class _ChallengesPageState extends State<ChallengesPage> {
             children: [
               weekly(),
               const SizedBox(height: 20),
-              const Text(
-                'Con amigos',
-                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 19),
+              Heading(
+                Text(
+                  tr('Con amigos', 'With friends'),
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 19),
+                ),
               ),
               if (!widget.online)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(top: 8),
-                  child: Text('Con una cuenta puedes retar a tus amigos.'),
+                  child: Text(
+                    tr(
+                      'Con una cuenta puedes retar a tus amigos.',
+                      'With an account you can challenge your friends.',
+                    ),
+                  ),
                 )
               else ...[
                 const SizedBox(height: 8),
                 FilledButton.icon(
                   onPressed: busy ? null : create,
                   icon: const Icon(Icons.sports_kabaddi_rounded),
-                  label: const Text('Retar a un amigo'),
+                  label: Text(tr('Retar a un amigo', 'Challenge a friend')),
                 ),
-                if (busy) const LinearProgressIndicator(),
+                if (busy) const LoadingBar(),
                 if (error != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Text(
-                      error!,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.error,
+                  Announce(
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(
+                        error!,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                        ),
                       ),
                     ),
                   ),
@@ -514,10 +631,16 @@ class _ChallengesPageState extends State<ChallengesPage> {
 String challengeIssue(Object e) {
   final text = e.toString();
   if (text.contains('Too many challenges')) {
-    return 'Ya tenéis cinco retos sin terminar.';
+    return tr(
+      'Ya tenéis cinco retos sin terminar.',
+      'You already have five unfinished challenges together.',
+    );
   }
   if (text.contains('Not found')) {
-    return 'El servidor todavía no tiene los retos. Actualízalo.';
+    return tr(
+      'El servidor todavía no tiene los retos. Actualízalo.',
+      'The server does not have challenges yet. Update it.',
+    );
   }
   return apiErrorMessage(e);
 }
@@ -544,7 +667,7 @@ class _NewDuelState extends State<_NewDuel> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Retar a un amigo'),
+    title: Text(tr('Retar a un amigo', 'Challenge a friend')),
     content: SingleChildScrollView(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -552,7 +675,7 @@ class _NewDuelState extends State<_NewDuel> {
           DropdownButtonFormField<String>(
             isExpanded: true,
             initialValue: friend,
-            decoration: const InputDecoration(labelText: 'Amigo'),
+            decoration: InputDecoration(labelText: tr('Amigo', 'Friend')),
             items: [
               for (final f in widget.friends)
                 DropdownMenuItem(value: f, child: Text('@$f')),
@@ -563,12 +686,17 @@ class _NewDuelState extends State<_NewDuel> {
           DropdownButtonFormField<String>(
             isExpanded: true,
             initialValue: kind,
-            decoration: const InputDecoration(labelText: 'Tipo de reto'),
-            items: const [
-              DropdownMenuItem(value: 'xp', child: Text('Quién suma más XP')),
+            decoration: InputDecoration(
+              labelText: tr('Tipo de reto', 'Type of challenge'),
+            ),
+            items: [
+              DropdownMenuItem(
+                value: 'xp',
+                child: Text(tr('Quién suma más XP', 'Who earns more XP')),
+              ),
               DropdownMenuItem(
                 value: 'habit',
-                child: Text('Un hábito los dos'),
+                child: Text(tr('Un hábito los dos', 'A habit for both')),
               ),
             ],
             onChanged: (v) => setState(() => kind = v!),
@@ -580,7 +708,7 @@ class _NewDuelState extends State<_NewDuel> {
               maxLength: 80,
               textCapitalization: TextCapitalization.sentences,
               decoration: InputDecoration(
-                labelText: '¿Qué vais a hacer?',
+                labelText: tr('¿Qué vais a hacer?', 'What will you do?'),
                 errorText: error,
               ),
             ),
@@ -589,11 +717,14 @@ class _NewDuelState extends State<_NewDuel> {
           DropdownButtonFormField<int>(
             isExpanded: true,
             initialValue: days,
-            decoration: const InputDecoration(labelText: 'Duración'),
-            items: const [
-              DropdownMenuItem(value: 3, child: Text('3 días')),
-              DropdownMenuItem(value: 7, child: Text('7 días')),
-              DropdownMenuItem(value: 14, child: Text('14 días')),
+            decoration: InputDecoration(labelText: tr('Duración', 'Duration')),
+            items: [
+              DropdownMenuItem(value: 3, child: Text(tr('3 días', '3 days'))),
+              DropdownMenuItem(value: 7, child: Text(tr('7 días', '7 days'))),
+              DropdownMenuItem(
+                value: 14,
+                child: Text(tr('14 días', '14 days')),
+              ),
             ],
             onChanged: (v) => days = v!,
           ),
@@ -603,12 +734,14 @@ class _NewDuelState extends State<_NewDuel> {
     actions: [
       TextButton(
         onPressed: () => Navigator.pop(context),
-        child: const Text('Cancelar'),
+        child: Text(tr('Cancelar', 'Cancel')),
       ),
       FilledButton(
         onPressed: () {
           if (kind == 'habit' && title.text.trim().isEmpty) {
-            setState(() => error = 'Escribe el hábito.');
+            setState(
+              () => error = tr('Escribe el hábito.', 'Write the habit.'),
+            );
             return;
           }
           Navigator.pop(context, <String, Object>{
@@ -618,7 +751,7 @@ class _NewDuelState extends State<_NewDuel> {
             'days': days,
           });
         },
-        child: const Text('Enviar'),
+        child: Text(tr('Enviar', 'Send')),
       ),
     ],
   );

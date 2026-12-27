@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'calendar_memory.dart';
 import 'model.dart';
 import 'phone.dart';
+import 'i18n.dart';
 
 final _birthdayCalendar = RegExp(r'cumplea|birthday', caseSensitive: false);
 bool isBirthdayCalendar(String label) => _birthdayCalendar.hasMatch(label);
@@ -71,8 +72,11 @@ String? birthdayName(String title, {bool birthdayCalendar = false}) {
 }
 
 String birthdayTitle(String name) => name.startsWith('el ')
-    ? 'Felicitar al ${name.substring(3)}'
-    : 'Felicitar a $name';
+    ? tr(
+        'Felicitar al ${name.substring(3)}',
+        'Wish ${name.substring(3)} a happy birthday',
+      )
+    : tr('Felicitar a $name', 'Wish $name a happy birthday');
 
 /// Identificador estable: el mismo cumpleaños no se crea dos veces.
 String birthdayId(String name, DateTime day) {

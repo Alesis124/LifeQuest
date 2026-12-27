@@ -127,7 +127,7 @@ void main() {
         final previous = LifeSession.desktop;
         addTearDown(() => LifeSession.desktop = previous);
         final vault = MemoryVault();
-        SharedPreferences.setMockInitialValues({});
+        SharedPreferences.setMockInitialValues({'language': 'es'});
         final prefs = await SharedPreferences.getInstance();
         final cache = QuestCache(prefs, 'user98');
         final now = DateTime.now();

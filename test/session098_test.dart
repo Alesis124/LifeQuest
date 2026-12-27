@@ -243,7 +243,7 @@ void main() {
       final session = LifeSession.desktop = PortableSession(
         vault: MemoryVault(),
       );
-      SharedPreferences.setMockInitialValues({});
+      SharedPreferences.setMockInitialValues({'language': 'es'});
       final game = Game()
         ..quests.add(
           Quest(id: 'w', title: 'Paseo', start: dayKey(DateTime.now()), xp: 10),
@@ -339,6 +339,7 @@ void main() {
         addTearDown(t.view.resetDevicePixelRatio);
         const localKey = 'lifequest-state-7-offline:__offline_v7__';
         SharedPreferences.setMockInitialValues({
+          'language': 'es',
           localKey: 'copia local separada',
         });
         final game = Game()

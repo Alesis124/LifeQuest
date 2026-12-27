@@ -1,3 +1,4 @@
+import 'a11y.dart';
 import 'dart:convert';
 import 'dart:math' as math;
 
@@ -17,6 +18,7 @@ import 'photo_colors.dart';
 import 'phone.dart';
 
 import 'package:shared_preferences/shared_preferences.dart';
+import 'i18n.dart';
 
 enum _PhotoAction { pick, edit, remove }
 
@@ -78,34 +80,53 @@ class _ProfilePhotoState extends State<ProfilePhoto> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Foto de perfil', style: Theme.of(ctx).textTheme.titleLarge),
+              Text(
+                tr('Foto de perfil', 'Profile photo'),
+                style: Theme.of(ctx).textTheme.titleLarge,
+              ),
               const SizedBox(height: 8),
               Text(
                 widget.localStore != null
-                    ? 'La foto y el encuadre se guardan en este dispositivo.'
-                    : 'Solo se sube el recorte. La copia para editar se guarda en este dispositivo.',
+                    ? tr(
+                        'La foto y el encuadre se guardan en este dispositivo.',
+                        'The photo and framing are stored on this device.',
+                      )
+                    : tr(
+                        'Solo se sube el recorte. La copia para editar se guarda en este dispositivo.',
+                        'Only the crop is uploaded. The editable copy stays on this device.',
+                      ),
               ),
               const SizedBox(height: 12),
               if (cameraAvailable)
                 ListTile(
                   leading: const Icon(Icons.photo_camera_outlined),
-                  title: const Text('Hacer una foto'),
-                  subtitle: const Text(
-                    'Usar la cámara para tu foto de perfil.',
+                  title: Text(tr('Hacer una foto', 'Take a photo')),
+                  subtitle: Text(
+                    tr(
+                      'Usar la cámara para tu foto de perfil.',
+                      'Use the camera for your profile photo.',
+                    ),
                   ),
                   onTap: () => Navigator.pop(ctx, ImageSource.camera),
                 ),
               ListTile(
                 leading: const Icon(Icons.photo_library_outlined),
                 title: Text(
-                  cameraAvailable ? 'Elegir de la galería' : 'Elegir imagen',
+                  cameraAvailable
+                      ? tr('Elegir de la galería', 'Choose from gallery')
+                      : tr('Elegir imagen', 'Choose image'),
                 ),
-                subtitle: const Text('Acceso solo a la foto que elijas.'),
+                subtitle: Text(
+                  tr(
+                    'Acceso solo a la foto que elijas.',
+                    'Access only to the photo you choose.',
+                  ),
+                ),
                 onTap: () => Navigator.pop(ctx, ImageSource.gallery),
               ),
               TextButton(
                 onPressed: () => Navigator.pop(ctx),
-                child: const Text('Cancelar'),
+                child: Text(tr('Cancelar', 'Cancel')),
               ),
             ],
           ),
@@ -115,8 +136,9 @@ class _ProfilePhotoState extends State<ProfilePhoto> {
   );
   void notify(String text) {
     if (mounted)
-      ScaffoldMessenger.maybeOf(context)
-          ?.showSnackBar(SnackBar(content: Text(text)));
+      ScaffoldMessenger.maybeOf(
+        context,
+      )?.showSnackBar(SnackBar(content: Text(text)));
   }
 
   Future<AvatarEdit?> _pick() async {
@@ -138,7 +160,12 @@ class _ProfilePhotoState extends State<ProfilePhoto> {
     );
     if (file == null || !mounted) return null;
     if (await file.length() > 12000000) {
-      notify('La foto supera los 12 MB. Elige otra imagen.');
+      notify(
+        tr(
+          'La foto supera los 12 MB. Elige otra imagen.',
+          'The photo is over 12 MB. Choose another image.',
+        ),
+      );
       return null;
     }
     return AvatarEdit(
@@ -150,18 +177,23 @@ class _ProfilePhotoState extends State<ProfilePhoto> {
       (await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('¿Eliminar la foto de perfil?'),
-          content: const Text(
-            'También se borrará la copia para editar en este dispositivo. La foto de tu galería se conserva.',
+          title: Text(
+            tr('¿Eliminar la foto de perfil?', 'Delete the profile photo?'),
+          ),
+          content: Text(
+            tr(
+              'También se borrará la copia para editar en este dispositivo. La foto de tu galería se conserva.',
+              'The editable copy on this device will also be deleted. The photo in your gallery is kept.',
+            ),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancelar'),
+              child: Text(tr('Cancelar', 'Cancel')),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Eliminar'),
+              child: Text(tr('Eliminar', 'Delete')),
             ),
           ],
         ),
@@ -189,7 +221,12 @@ class _ProfilePhotoState extends State<ProfilePhoto> {
     final store = widget.localStore;
     final uid = store == null ? LifeSession.current?.uid : null;
     if (store == null && uid == null) {
-      notify('Vuelve a iniciar sesión para editar la foto.');
+      notify(
+        tr(
+          'Vuelve a iniciar sesión para editar la foto.',
+          'Sign in again to edit the photo.',
+        ),
+      );
       return;
     }
     final archive = AvatarArchive.forProfile(uid);
@@ -290,28 +327,50 @@ class _ProfilePhotoState extends State<ProfilePhoto> {
       } catch (e) {
         debugPrint('LifeQuest photo storage: ${e.runtimeType}');
         warning = pending == null
-            ? 'Foto eliminada del perfil. No se pudo borrar la copia de este dispositivo.'
-            : 'Foto guardada. No se pudo guardar la copia para volver a editarla en este dispositivo.';
+            ? tr(
+                'Foto eliminada del perfil. No se pudo borrar la copia de este dispositivo.',
+                'Photo removed from the profile. The copy on this device could not be deleted.',
+              )
+            : tr(
+                'Foto guardada. No se pudo guardar la copia para volver a editarla en este dispositivo.',
+                'Photo saved. The editable copy could not be saved on this device.',
+              );
       }
       if (active()) {
         setState(() => photo = Future.value(updated));
         notify(
           warning ??
-              (value == null ? 'Foto eliminada' : 'Foto de perfil guardada'),
+              (value == null
+                  ? tr('Foto eliminada', 'Photo deleted')
+                  : tr('Foto de perfil guardada', 'Profile photo saved')),
         );
       }
     } on PlatformException catch (e) {
       notify(
         e.code.contains('access') || e.code.contains('permission')
-            ? 'No se ha autorizado el acceso. Revisa los permisos en Ajustes.'
-            : 'No se pudo abrir la cámara o el selector de fotos.',
+            ? tr(
+                'No se ha autorizado el acceso. Revisa los permisos en Ajustes.',
+                'Access was not allowed. Check permissions in Settings.',
+              )
+            : tr(
+                'No se pudo abrir la cámara o el selector de fotos.',
+                'Could not open the camera or the photo picker.',
+              ),
       );
     } on FormatException {
-      notify('No se pudo leer la imagen. Prueba a elegir otra foto.');
+      notify(
+        tr(
+          'No se pudo leer la imagen. Prueba a elegir otra foto.',
+          'Could not read the image. Try another photo.',
+        ),
+      );
     } catch (e) {
       notify(
         isConnectionError(e)
-            ? 'No se pudo confirmar la foto. Comprueba tu conexión y vuelve a abrir el perfil.'
+            ? tr(
+                'No se pudo confirmar la foto. Comprueba tu conexión y vuelve a abrir el perfil.',
+                'Could not confirm the photo. Check your connection and reopen the profile.',
+              )
             : apiErrorMessage(e),
       );
     } finally {
@@ -363,54 +422,60 @@ class _ProfilePhotoState extends State<ProfilePhoto> {
         if (!widget.quickEdit || widget.name != null) return framed;
         final cs = Theme.of(context).colorScheme;
         final label = s.hasError
-            ? 'Recargar foto'
+            ? tr('Recargar foto', 'Reload photo')
             : hasPhoto
-            ? 'Editar foto de perfil'
-            : 'Cambiar foto';
+            ? tr('Editar foto de perfil', 'Edit profile photo')
+            : tr('Cambiar foto', 'Change photo');
         return Tooltip(
           message: label,
-          child: InkWell(
-            customBorder: const CircleBorder(),
-            onTap: !canEdit
-                ? null
-                : () {
-                    if (s.hasError) {
-                      setState(() => photo = fetch());
-                      return;
-                    }
-                    change(hasPhoto ? _PhotoAction.edit : _PhotoAction.pick);
-                  },
-            child: Stack(
-              children: [
-                framed,
-                Positioned(
-                  right: 0,
-                  bottom: 0,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: cs.primary,
-                      border: Border.all(color: cs.surface, width: 2),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(6),
-                      child: busy
-                          ? SizedBox.square(
-                              dimension: 14,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
+          child: Semantics(
+            button: true,
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: !canEdit
+                  ? null
+                  : () {
+                      if (s.hasError) {
+                        setState(() => photo = fetch());
+                        return;
+                      }
+                      change(hasPhoto ? _PhotoAction.edit : _PhotoAction.pick);
+                    },
+              child: Stack(
+                children: [
+                  framed,
+                  Positioned(
+                    right: 0,
+                    bottom: 0,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: cs.primary,
+                        border: Border.all(color: cs.surface, width: 2),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(6),
+                        child: busy
+                            ? SizedBox.square(
+                                dimension: 14,
+                                child: CircularProgressIndicator(
+                                  semanticsLabel: tr('Cargando', 'Loading'),
+                                  strokeWidth: 2,
+                                  color: cs.onPrimary,
+                                ),
+                              )
+                            : Icon(
+                                s.hasError
+                                    ? Icons.refresh
+                                    : Icons.edit_outlined,
                                 color: cs.onPrimary,
+                                size: 14,
                               ),
-                            )
-                          : Icon(
-                              s.hasError ? Icons.refresh : Icons.edit_outlined,
-                              color: cs.onPrimary,
-                              size: 14,
-                            ),
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         );
@@ -429,7 +494,7 @@ class _ProfilePhotoState extends State<ProfilePhoto> {
             child: avatar,
           ),
           const SizedBox(height: 8),
-          if (busy) const LinearProgressIndicator(),
+          if (busy) const LoadingBar(),
           if (s.hasError)
             TextButton.icon(
               onPressed: busy
@@ -441,7 +506,7 @@ class _ProfilePhotoState extends State<ProfilePhoto> {
                       });
                     },
               icon: const Icon(Icons.refresh),
-              label: const Text('Recargar foto'),
+              label: Text(tr('Recargar foto', 'Reload photo')),
             ),
           if (hasPhoto)
             FilledButton.tonalIcon(
@@ -449,7 +514,7 @@ class _ProfilePhotoState extends State<ProfilePhoto> {
                   ? () => change(_PhotoAction.edit)
                   : null,
               icon: const Icon(Icons.crop_rotate_outlined),
-              label: const Text('Editar foto de perfil'),
+              label: Text(tr('Editar foto de perfil', 'Edit profile photo')),
             ),
           Wrap(
             spacing: 12,
@@ -458,12 +523,12 @@ class _ProfilePhotoState extends State<ProfilePhoto> {
             children: [
               TextButton(
                 onPressed: busy ? null : () => change(_PhotoAction.pick),
-                child: const Text('Cambiar foto'),
+                child: Text(tr('Cambiar foto', 'Change photo')),
               ),
               if (hasPhoto)
                 TextButton(
                   onPressed: busy ? null : () => change(_PhotoAction.remove),
-                  child: const Text('Eliminar foto'),
+                  child: Text(tr('Eliminar foto', 'Delete photo')),
                 ),
             ],
           ),
@@ -490,9 +555,10 @@ class AvatarCropRequest {
 
 PreparedAvatar prepareAvatarImage(Uint8List rawBytes) {
   final decoded = img.decodeImage(rawBytes, frame: 0);
-  if (decoded == null) throw const FormatException('Imagen no admitida');
+  if (decoded == null)
+    throw FormatException(tr('Imagen no admitida', 'Unsupported image'));
   if (decoded.width * decoded.height > 16000000)
-    throw const FormatException('Foto demasiado grande');
+    throw FormatException(tr('Foto demasiado grande', 'Photo too large'));
   var baked = img.bakeOrientation(decoded);
   baked.exif = img.ExifData();
   if (math.max(baked.width, baked.height) > 2048) {
@@ -524,7 +590,8 @@ Rect computeAvatarCropRect({
 
 String cropAvatarBytes(AvatarCropRequest req) {
   var decoded = img.decodeImage(req.bytes, frame: 0);
-  if (decoded == null) throw const FormatException('Imagen no admitida');
+  if (decoded == null)
+    throw FormatException(tr('Imagen no admitida', 'Unsupported image'));
   final turns = req.quarterTurns % 4;
   if (turns != 0) {
     decoded = img.copyRotate(decoded, angle: turns * 90);
@@ -642,7 +709,11 @@ class _AvatarCropPageState extends State<AvatarCropPage> {
       if (!mounted) return;
       setState(() => _saving = false);
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        const SnackBar(content: Text('No se pudo recortar la imagen.')),
+        SnackBar(
+          content: Text(
+            tr('No se pudo recortar la imagen.', 'Could not crop the image.'),
+          ),
+        ),
       );
     }
   }
@@ -666,42 +737,46 @@ class _AvatarCropPageState extends State<AvatarCropPage> {
           data: MediaQuery.of(context).copyWith(
             gestureSettings: const DeviceGestureSettings(touchSlop: 2),
           ),
-          child: GestureDetector(
-            key: const ValueKey('avatar-viewport'),
-            behavior: HitTestBehavior.opaque,
-            dragStartBehavior: DragStartBehavior.down,
-            onDoubleTapDown: (d) => _tap = relative(d.localPosition),
-            onDoubleTap: () => _zoom(_frame.value.scale > 1.05 ? 1 : 2, _tap),
-            onScaleStart: (_) => _startScale = _frame.value.scale,
-            onScaleUpdate: (details) {
-              if (_saving || !details.scale.isFinite || details.scale <= 0)
-                return;
-              final next = _frame.value.move(
-                widget.prepared,
-                zoom: _startScale * details.scale,
-                focal: relative(details.localFocalPoint),
-                delta: details.focalPointDelta / diameter,
-              );
-              _update(next);
-            },
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                Flow(
-                  delegate: _AvatarFlow(widget.prepared, _frame, diameter),
-                  children: [_image],
-                ),
-                IgnorePointer(
-                  child: RepaintBoundary(
-                    child: CustomPaint(
-                      painter: _AvatarMaskPainter(
-                        cropSize: diameter,
-                        ringColor: color,
+          child: Semantics(
+            image: true,
+            label: tr('Vista previa de la foto', 'Photo preview'),
+            child: GestureDetector(
+              key: const ValueKey('avatar-viewport'),
+              behavior: HitTestBehavior.opaque,
+              dragStartBehavior: DragStartBehavior.down,
+              onDoubleTapDown: (d) => _tap = relative(d.localPosition),
+              onDoubleTap: () => _zoom(_frame.value.scale > 1.05 ? 1 : 2, _tap),
+              onScaleStart: (_) => _startScale = _frame.value.scale,
+              onScaleUpdate: (details) {
+                if (_saving || !details.scale.isFinite || details.scale <= 0)
+                  return;
+                final next = _frame.value.move(
+                  widget.prepared,
+                  zoom: _startScale * details.scale,
+                  focal: relative(details.localFocalPoint),
+                  delta: details.focalPointDelta / diameter,
+                );
+                _update(next);
+              },
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Flow(
+                    delegate: _AvatarFlow(widget.prepared, _frame, diameter),
+                    children: [_image],
+                  ),
+                  IgnorePointer(
+                    child: RepaintBoundary(
+                      child: CustomPaint(
+                        painter: _AvatarMaskPainter(
+                          cropSize: diameter,
+                          ringColor: color,
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -720,7 +795,7 @@ class _AvatarCropPageState extends State<AvatarCropPage> {
           delta: delta * .04,
         );
         return IconButton(
-          tooltip: 'Mover foto $label',
+          tooltip: tr('Mover foto $label', 'Move photo $label'),
           color: Colors.white,
           disabledColor: Colors.white38,
           onPressed: _saving || next.offset == view.offset
@@ -746,11 +821,12 @@ class _AvatarCropPageState extends State<AvatarCropPage> {
             liveRegion: true,
             child: Text(
               x == 0 && y == 0
-                  ? 'Foto centrada'
+                  ? tr('Foto centrada', 'Photo centered')
                   : [
                       if (x != 0)
-                        '${x.abs()} % ${x < 0 ? "a la izquierda" : "a la derecha"}',
-                      if (y != 0) '${y.abs()} % ${y < 0 ? "arriba" : "abajo"}',
+                        '${x.abs()} % ${x < 0 ? tr("a la izquierda", "to the left") : tr("a la derecha", "to the right")}',
+                      if (y != 0)
+                        '${y.abs()} % ${y < 0 ? tr("arriba", "up") : tr("abajo", "down")}',
                     ].join(', '),
               textAlign: TextAlign.center,
               style: const TextStyle(color: Colors.white),
@@ -760,22 +836,22 @@ class _AvatarCropPageState extends State<AvatarCropPage> {
             alignment: WrapAlignment.center,
             children: [
               arrow(
-                'a la izquierda',
+                tr('a la izquierda', 'left'),
                 Icons.arrow_back_rounded,
                 const Offset(-1, 0),
               ),
               arrow(
-                'hacia arriba',
+                tr('hacia arriba', 'up'),
                 Icons.arrow_upward_rounded,
                 const Offset(0, -1),
               ),
               arrow(
-                'hacia abajo',
+                tr('hacia abajo', 'down'),
                 Icons.arrow_downward_rounded,
                 const Offset(0, 1),
               ),
               arrow(
-                'a la derecha',
+                tr('a la derecha', 'right'),
                 Icons.arrow_forward_rounded,
                 const Offset(1, 0),
               ),
@@ -790,8 +866,14 @@ class _AvatarCropPageState extends State<AvatarCropPage> {
     final scale = _frame.value.scale;
     final canZoomIn = scale < AvatarFraming.maxScale;
     final info = widget.limited
-        ? 'Solo queda el recorte en este dispositivo. Elige la original para recuperar los bordes.'
-        : 'Arrastra para encuadrar. Pellizca o usa la barra para ampliar.';
+        ? tr(
+            'Solo queda el recorte en este dispositivo. Elige la original para recuperar los bordes.',
+            'Only the crop is left on this device. Choose the original to recover the edges.',
+          )
+        : tr(
+            'Arrastra para encuadrar. Pellizca o usa la barra para ampliar.',
+            'Drag to frame. Pinch or use the bar to zoom.',
+          );
     return ColoredBox(
       color: const Color(0xff13151a),
       child: SafeArea(
@@ -804,8 +886,9 @@ class _AvatarCropPageState extends State<AvatarCropPage> {
               Text(
                 info,
                 textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodySmall
-                    ?.copyWith(color: Colors.white70),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: Colors.white70),
               ),
               if (widget.limited && widget.onReplace != null)
                 TextButton.icon(
@@ -816,13 +899,13 @@ class _AvatarCropPageState extends State<AvatarCropPage> {
                           Navigator.pop(context);
                         },
                   icon: const Icon(Icons.image_outlined),
-                  label: const Text('Elegir original'),
+                  label: Text(tr('Elegir original', 'Choose original')),
                 ),
               const SizedBox(height: 6),
               Row(
                 children: [
                   IconButton(
-                    tooltip: 'Alejar',
+                    tooltip: tr('Alejar', 'Zoom out'),
                     color: Colors.white70,
                     onPressed: _saving || scale <= 1
                         ? null
@@ -831,7 +914,7 @@ class _AvatarCropPageState extends State<AvatarCropPage> {
                   ),
                   Expanded(
                     child: Semantics(
-                      label: 'Zoom de la foto',
+                      label: tr('Zoom de la foto', 'Photo zoom'),
                       child: Slider(
                         value: scale,
                         min: 1,
@@ -843,7 +926,7 @@ class _AvatarCropPageState extends State<AvatarCropPage> {
                     ),
                   ),
                   IconButton(
-                    tooltip: 'Acercar',
+                    tooltip: tr('Acercar', 'Zoom in'),
                     color: Colors.white70,
                     onPressed: _saving || !canZoomIn
                         ? null
@@ -868,7 +951,7 @@ class _AvatarCropPageState extends State<AvatarCropPage> {
                         ? null
                         : () => _update(_frame.value.rotate(widget.prepared)),
                     icon: const Icon(Icons.rotate_right),
-                    label: const Text('Girar'),
+                    label: Text(tr('Girar', 'Rotate')),
                   ),
                   FilledButton.icon(
                     onPressed: _saving ? null : _confirm,
@@ -880,10 +963,10 @@ class _AvatarCropPageState extends State<AvatarCropPage> {
                         : const Icon(Icons.check),
                     label: Text(
                       _saving
-                          ? 'Guardando…'
+                          ? tr('Guardando…', 'Saving…')
                           : widget.editing
-                          ? 'Guardar cambios'
-                          : 'Usar esta foto',
+                          ? tr('Guardar cambios', 'Save changes')
+                          : tr('Usar esta foto', 'Use this photo'),
                     ),
                   ),
                 ],
@@ -902,17 +985,23 @@ class _AvatarCropPageState extends State<AvatarCropPage> {
       backgroundColor: const Color(0xff13151a),
       foregroundColor: Colors.white,
       leading: IconButton(
-        tooltip: 'Cancelar',
+        tooltip: tr('Cancelar', 'Cancel'),
         onPressed: _saving ? null : () => Navigator.of(context).pop(),
         icon: const Icon(Icons.close),
       ),
       title: FittedBox(
         fit: BoxFit.scaleDown,
-        child: Text(widget.editing ? 'Editar foto de perfil' : 'Ajustar foto'),
+        child: Text(
+          widget.editing
+              ? tr('Editar foto de perfil', 'Edit profile photo')
+              : tr('Ajustar foto', 'Adjust photo'),
+        ),
       ),
       actions: [
         IconButton(
-          tooltip: _showArrows ? 'Ocultar flechas' : 'Mover foto con flechas',
+          tooltip: _showArrows
+              ? tr('Ocultar flechas', 'Hide arrows')
+              : tr('Mover foto con flechas', 'Move photo with arrows'),
           isSelected: _showArrows,
           onPressed: _saving
               ? null
@@ -923,7 +1012,7 @@ class _AvatarCropPageState extends State<AvatarCropPage> {
           TextButton(
             style: TextButton.styleFrom(foregroundColor: Colors.white),
             onPressed: _saving ? null : () => _update(const AvatarFraming()),
-            child: const Text('Restablecer'),
+            child: Text(tr('Restablecer', 'Reset')),
           ),
       ],
     ),

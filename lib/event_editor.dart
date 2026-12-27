@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'agenda_picker.dart';
 import 'calendar_link.dart';
 import 'style.dart';
+import 'i18n.dart';
 
 EventData eventFields(
   DateTime date,
@@ -13,12 +14,16 @@ EventData eventFields(
   String place = '',
   String details = '',
 }) {
-  if (title.trim().isEmpty) throw const FormatException('Escribe un título.');
+  if (title.trim().isEmpty)
+    throw FormatException(tr('Escribe un título.', 'Write a title.'));
   DateTime at(TimeOfDay t) {
     final d = DateTime(date.year, date.month, date.day, t.hour, t.minute);
     if (d.day != date.day || d.hour != t.hour || d.minute != t.minute) {
-      throw const FormatException(
-        'Esa hora no existe por el cambio horario. Elige otra.',
+      throw FormatException(
+        tr(
+          'Esa hora no existe por el cambio horario. Elige otra.',
+          'That time does not exist because of the clock change. Choose another.',
+        ),
       );
     }
     return d;
@@ -29,8 +34,11 @@ EventData eventFields(
       ? DateTime.utc(date.year, date.month, date.day + 1)
       : at(until);
   if (!end.isAfter(start))
-    throw const FormatException(
-      'El final debe ser posterior al inicio, en el mismo día.',
+    throw FormatException(
+      tr(
+        'El final debe ser posterior al inicio, en el mismo día.',
+        'The end must be after the start, on the same day.',
+      ),
     );
   return {
     'title': title.trim(),
@@ -98,17 +106,17 @@ class _EventEditorState extends State<EventEditor> {
       final yes = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('¿Eliminar este evento?'),
+          title: Text(tr('¿Eliminar este evento?', 'Delete this event?')),
           content: Text(title.text),
           scrollable: true,
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancelar'),
+              child: Text(tr('Cancelar', 'Cancel')),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Eliminar'),
+              child: Text(tr('Eliminar', 'Delete')),
             ),
           ],
         ),
@@ -139,11 +147,19 @@ class _EventEditorState extends State<EventEditor> {
       message = e.message;
     } on PlatformException catch (e) {
       message = e.code == 'permission'
-          ? 'Revisa el permiso de calendario y el acceso a la cuenta.'
-          : 'Comprueba el calendario de destino antes de reintentar.';
+          ? tr(
+              'Revisa el permiso de calendario y el acceso a la cuenta.',
+              'Check the calendar permission and access to the account.',
+            )
+          : tr(
+              'Comprueba el calendario de destino antes de reintentar.',
+              'Check the destination calendar before retrying.',
+            );
     } catch (_) {
-      message =
-          'No se ha podido guardar el cambio. Revisa el espacio disponible y el calendario.';
+      message = tr(
+        'No se ha podido guardar el cambio. Revisa el espacio disponible y el calendario.',
+        'Could not save the change. Check the available space and the calendar.',
+      );
     }
     if (!mounted) return;
     setState(() {
@@ -154,10 +170,16 @@ class _EventEditorState extends State<EventEditor> {
       Navigator.of(context).pop((
         remove ? widget.day : day,
         remove
-            ? 'Evento eliminado'
+            ? tr('Evento eliminado', 'Event deleted')
             : destination < 0
-            ? 'Evento guardado en este dispositivo'
-            : 'Evento añadido al calendario de Google en Android',
+            ? tr(
+                'Evento guardado en este dispositivo',
+                'Event saved on this device',
+              )
+            : tr(
+                'Evento añadido al calendario de Google en Android',
+                'Event added to Google Calendar on Android',
+              ),
       ));
   }
 
@@ -190,12 +212,16 @@ class _EventEditorState extends State<EventEditor> {
       canPop: !busy,
       child: Scaffold(
         appBar: AppBar(
-          title: Text(editing ? 'Editar evento' : 'Nuevo evento'),
+          title: Text(
+            editing
+                ? tr('Editar evento', 'Edit event')
+                : tr('Nuevo evento', 'New event'),
+          ),
           actions: [
             if (editing)
               IconButton(
                 icon: const Icon(Icons.delete_outline),
-                tooltip: 'Eliminar evento',
+                tooltip: tr('Eliminar evento', 'Delete event'),
                 onPressed: busy ? null : () => commit(remove: true),
               ),
           ],
@@ -217,9 +243,12 @@ class _EventEditorState extends State<EventEditor> {
                       maxLength: 150,
                       textInputAction: TextInputAction.done,
                       textCapitalization: TextCapitalization.sentences,
-                      decoration: const InputDecoration(
-                        labelText: 'Título del evento',
-                        hintText: 'Por ejemplo, reunión de equipo',
+                      decoration: InputDecoration(
+                        labelText: tr('Título del evento', 'Event title'),
+                        hintText: tr(
+                          'Por ejemplo, reunión de equipo',
+                          'For example, team meeting',
+                        ),
                         counterText: '',
                       ),
                     ),
@@ -230,13 +259,13 @@ class _EventEditorState extends State<EventEditor> {
                         initialValue: destination,
                         isExpanded: true,
                         itemHeight: null,
-                        decoration: const InputDecoration(
-                          labelText: 'Guardar en',
+                        decoration: InputDecoration(
+                          labelText: tr('Guardar en', 'Save in'),
                         ),
                         items: [
-                          const DropdownMenuItem(
+                          DropdownMenuItem(
                             value: -1,
-                            child: Text('Este dispositivo'),
+                            child: Text(tr('Este dispositivo', 'This device')),
                           ),
                           for (final (i, name) in widget.destinations.indexed)
                             DropdownMenuItem(
@@ -262,9 +291,9 @@ class _EventEditorState extends State<EventEditor> {
                             color: context.lq.mint,
                           ),
                           const SizedBox(width: 8),
-                          const Expanded(
+                          Expanded(
                             child: Text(
-                              'Este dispositivo',
+                              tr('Este dispositivo', 'This device'),
                               style: TextStyle(fontWeight: FontWeight.w600),
                             ),
                           ),
@@ -274,12 +303,24 @@ class _EventEditorState extends State<EventEditor> {
                       padding: const EdgeInsets.only(top: 8, bottom: 16),
                       child: Text(
                         destination >= 0
-                            ? 'Se añadirá a Google Calendar mediante la sincronización de Android.'
+                            ? tr(
+                                'Se añadirá a Google Calendar mediante la sincronización de Android.',
+                                'It will be added to Google Calendar through Android sync.',
+                              )
                             : editing
-                            ? 'Este evento solo está en LifeQuest.'
+                            ? tr(
+                                'Este evento solo está en LifeQuest.',
+                                'This event is only in LifeQuest.',
+                              )
                             : widget.destinations.isEmpty
-                            ? 'Para guardar en Google, conecta un calendario con permiso de escritura en Agenda.'
-                            : 'Solo se guardará en LifeQuest. Para sincronizar, elige tu calendario de Google.',
+                            ? tr(
+                                'Para guardar en Google, conecta un calendario con permiso de escritura en Agenda.',
+                                'To save in Google, connect a calendar with write permission in Calendar.',
+                              )
+                            : tr(
+                                'Solo se guardará en LifeQuest. Para sincronizar, elige tu calendario de Google.',
+                                'It will only be saved in LifeQuest. To sync, choose your Google calendar.',
+                              ),
                         style: TextStyle(
                           color: context.lq.subtle,
                           fontSize: 13,
@@ -288,7 +329,12 @@ class _EventEditorState extends State<EventEditor> {
                     ),
                     OutlinedButton.icon(
                       icon: const Icon(Icons.calendar_today_outlined),
-                      label: Text('${pretty(day)} de ${day.year}'),
+                      label: Text(
+                        tr(
+                          '${pretty(day)} de ${day.year}',
+                          '${pretty(day)}, ${day.year}',
+                        ),
+                      ),
                       onPressed: () async {
                         FocusScope.of(context).unfocus();
                         final d = await chooseQuestDate(context, day);
@@ -301,7 +347,7 @@ class _EventEditorState extends State<EventEditor> {
                     ),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
-                      title: const Text('Todo el día'),
+                      title: Text(tr('Todo el día', 'All day')),
                       value: all,
                       onChanged: (v) => setState(() {
                         all = v;
@@ -315,18 +361,27 @@ class _EventEditorState extends State<EventEditor> {
                         children: [
                           OutlinedButton(
                             onPressed: () => changeTime(true),
-                            child: Text('Inicio · ${fmt(start)}'),
+                            child: Text(
+                              tr(
+                                'Inicio · ${fmt(start)}',
+                                'Start · ${fmt(start)}',
+                              ),
+                            ),
                           ),
                           OutlinedButton(
                             onPressed: () => changeTime(false),
-                            child: Text('Fin · ${fmt(end)}'),
+                            child: Text(
+                              tr('Fin · ${fmt(end)}', 'End · ${fmt(end)}'),
+                            ),
                           ),
                         ],
                       ),
                     const SizedBox(height: 12),
                     ExpansionTile(
                       tilePadding: EdgeInsets.zero,
-                      title: const Text('Lugar y descripción'),
+                      title: Text(
+                        tr('Lugar y descripción', 'Place and description'),
+                      ),
                       initiallyExpanded:
                           place.text.isNotEmpty || details.text.isNotEmpty,
                       children: [
@@ -334,8 +389,8 @@ class _EventEditorState extends State<EventEditor> {
                         TextField(
                           controller: place,
                           maxLength: 200,
-                          decoration: const InputDecoration(
-                            labelText: 'Lugar',
+                          decoration: InputDecoration(
+                            labelText: tr('Lugar', 'Place'),
                             counterText: '',
                           ),
                         ),
@@ -345,8 +400,8 @@ class _EventEditorState extends State<EventEditor> {
                           maxLength: 1500,
                           minLines: 2,
                           maxLines: 5,
-                          decoration: const InputDecoration(
-                            labelText: 'Descripción',
+                          decoration: InputDecoration(
+                            labelText: tr('Descripción', 'Description'),
                           ),
                         ),
                         const SizedBox(height: 12),
@@ -371,10 +426,16 @@ class _EventEditorState extends State<EventEditor> {
                       icon: const Icon(Icons.check),
                       label: Text(
                         busy
-                            ? 'Guardando…'
+                            ? tr('Guardando…', 'Saving…')
                             : destination >= 0
-                            ? 'Añadir a Google Calendar'
-                            : 'Guardar en el dispositivo',
+                            ? tr(
+                                'Añadir a Google Calendar',
+                                'Add to Google Calendar',
+                              )
+                            : tr(
+                                'Guardar en el dispositivo',
+                                'Save on the device',
+                              ),
                       ),
                     ),
                   ],

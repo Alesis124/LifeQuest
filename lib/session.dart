@@ -6,6 +6,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'firebase_options.dart';
+import 'i18n.dart';
 
 /// Android and the web keep their existing FlutterFire sessions.
 /// Desktop and Apple use the same project's public Auth REST API, never a
@@ -37,6 +38,7 @@ class LifeUser {
   final PortableSession? _client;
   String? _name;
   String? get displayName => _sdk?.displayName ?? _name;
+
   /// Foto de la cuenta de Google, si la hay.
   String? get photo => _sdk?.photoURL;
   Future<String?> token({bool force = false}) async {
@@ -255,7 +257,7 @@ class PortableSession {
       {'key': _key},
     );
     final req = http.Request('POST', uri)..followRedirects = false;
-    req.headers['X-Firebase-Locale'] = 'es';
+    req.headers['X-Firebase-Locale'] = appLanguage;
     if (refresh) {
       req.bodyFields = data.cast<String, String>();
     } else {

@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'look.dart';
 import 'phone.dart';
 import 'style.dart';
+import 'i18n.dart';
 
 const soundsKey = 'lifequest-sounds';
 bool soundsEnabled(SharedPreferences prefs) => prefs.getBool(soundsKey) ?? true;
@@ -35,16 +36,19 @@ class _SoundsPageState extends State<SoundsPage> {
   );
 
   @override
-  Widget build(BuildContext context) => SettingsBody('Sonidos', [
+  Widget build(BuildContext context) => SettingsBody(tr('Sonidos', 'Sounds'), [
     Panel(
       Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Sonidos de recompensa'),
-            subtitle: const Text(
-              'Se callan con el móvil en silencio y usan el volumen del sistema.',
+            title: Text(tr('Sonidos de recompensa', 'Reward sounds')),
+            subtitle: Text(
+              tr(
+                'Se callan con el móvil en silencio y usan el volumen del sistema.',
+                'They are muted when the phone is silent and use the system volume.',
+              ),
             ),
             value: soundsEnabled(widget.prefs),
             onChanged: (v) async {
@@ -53,9 +57,9 @@ class _SoundsPageState extends State<SoundsPage> {
               if (v) playSound(widget.prefs, 'done');
             },
           ),
-          sample('done', 'Tarea completada'),
-          sample('streak', 'Racha del día'),
-          sample('trophy', 'Logro nuevo'),
+          sample('done', tr('Tarea completada', 'Task completed')),
+          sample('streak', tr('Racha del día', 'Streak of the day')),
+          sample('trophy', tr('Logro nuevo', 'New achievement')),
         ],
       ),
     ),

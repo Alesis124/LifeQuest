@@ -1,3 +1,5 @@
+import 'a11y.dart';
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
@@ -5,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api.dart';
+import 'background.dart';
 
 import 'package:flutter/foundation.dart'
     show kIsWeb, defaultTargetPlatform, TargetPlatform;
@@ -19,6 +22,7 @@ import 'package:http/http.dart' as http;
 
 import 'style.dart';
 import 'quick_phrase.dart';
+import 'i18n.dart';
 
 /// Opt-in preview. Never sends a request to modify the real task catalog.
 class LifeQuestAiPage extends StatefulWidget {
@@ -63,8 +67,8 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
         data?['language_version'] ??
         data?['engine_version'];
     return language == null || language == 0
-        ? 'LifeQuest IA'
-        : 'LifeQuest IA $language';
+        ? tr('LifeQuest IA', 'LifeQuest AI')
+        : tr('LifeQuest IA $language', 'LifeQuest AI $language');
   }
 
   String get wordsKey => 'lifequest40-expressions-${widget.uid}';
@@ -117,7 +121,10 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
       if (mounted)
         setState(() {
           if (device) {
-            error = 'No está disponible el módulo local en esta instalación.';
+            error = tr(
+              'No está disponible el módulo local en esta instalación.',
+              'The local module is not available in this installation.',
+            );
           } else {
             quick = true;
           }
@@ -127,21 +134,45 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
         setState(() {
           final info = e.toString();
           error = info.contains('409')
-              ? 'La sesión ha cambiado. Actualiza el borrador o inicia otra conversación.'
+              ? tr(
+                  'La sesión ha cambiado. Actualiza el borrador o inicia otra conversación.',
+                  'The session has changed. Refresh the draft or start another conversation.',
+                )
               : device
               ? (info.contains('413') || info.contains('422')
-                    ? 'El mensaje o la conversación son demasiado largos. Divide el texto o inicia otra conversación.'
-                    : 'No se pudo procesar el mensaje en este dispositivo. El texto sigue disponible. Vuelve a intentarlo.')
+                    ? tr(
+                        'El mensaje o la conversación son demasiado largos. Divide el texto o inicia otra conversación.',
+                        'The message or the conversation is too long. Split the text or start another conversation.',
+                      )
+                    : tr(
+                        'No se pudo procesar el mensaje en este dispositivo. El texto sigue disponible. Vuelve a intentarlo.',
+                        'Could not process the message on this device. The text is still available. Try again.',
+                      ))
               : info.contains('503') && widget.local
-              ? 'La IA necesita sus dependencias. Ejecuta instalar-ia.cmd y vuelve a abrir LifeQuest.'
+              ? tr(
+                  'La IA necesita sus dependencias. Ejecuta instalar-ia.cmd y vuelve a abrir LifeQuest.',
+                  'The AI needs its dependencies. Run instalar-ia.cmd and open LifeQuest again.',
+                )
               : info.contains('422') || info.contains('413')
-              ? 'Divide tu mensaje en partes más cortas.'
+              ? tr(
+                  'Divide tu mensaje en partes más cortas.',
+                  'Split your message into shorter parts.',
+                )
               : info.contains('403')
-              ? 'El asistente no está activado para esta cuenta.'
+              ? tr(
+                  'El asistente no está activado para esta cuenta.',
+                  'The assistant is not turned on for this account.',
+                )
               : widget.local
               ? kIsWeb
-                    ? 'Abre LifeQuest desde Iniciar.cmd.'
-                    : 'Comprueba Iniciar.cmd, el USB y Conectar-movil.cmd. Puedes volver al modo sin conexión.'
+                    ? tr(
+                        'Abre LifeQuest desde Iniciar.cmd.',
+                        'Open LifeQuest from Iniciar.cmd.',
+                      )
+                    : tr(
+                        'Comprueba Iniciar.cmd, el USB y Conectar-movil.cmd. Puedes volver al modo sin conexión.',
+                        'Check Iniciar.cmd, the USB cable and Conectar-movil.cmd. You can go back to offline mode.',
+                      )
               : apiErrorMessage(e);
         });
     } finally {
@@ -167,13 +198,19 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
       );
       final result = jsonDecode(reply!) as Map;
       if (result['status'] == 409) {
-        throw const FormatException(
-          'Las expresiones han cambiado. Cierra este panel y pulsa Actualizar.',
+        throw FormatException(
+          tr(
+            'Las expresiones han cambiado. Cierra este panel y pulsa Actualizar.',
+            'The expressions have changed. Close this panel and tap Refresh.',
+          ),
         );
       }
       if (result['status'] == 422) {
-        throw const FormatException(
-          'Comprueba que no tengas la misma expresión con otra tilde.',
+        throw FormatException(
+          tr(
+            'Comprueba que no tengas la misma expresión con otra tilde.',
+            'Check that you do not have the same expression with a different accent mark.',
+          ),
         );
       }
       if (result['expressions'] is! Map) return false;
@@ -197,7 +234,10 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
         children: [
           if (confirm)
             Text(
-              'Podrás editarla o borrarla en Mis expresiones. El significado se guarda solo en tu perfil de este móvil.',
+              tr(
+                'Podrás editarla o borrarla en Mis expresiones. El significado se guarda solo en tu perfil de este móvil.',
+                'You can edit or delete it in My expressions. The meaning is saved only in your profile on this phone.',
+              ),
               style: TextStyle(color: context.lq.subtle),
             ),
           const SizedBox(height: 8),
@@ -207,20 +247,30 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
             children: [
               if (confirm)
                 FilledButton.icon(
-                  onPressed: busy ? null : () => send('Recordar'),
+                  onPressed: busy
+                      ? null
+                      : () => send(tr('Recordar', 'Remember')),
                   icon: const Icon(Icons.bookmark_add_outlined),
-                  label: const Text('Recordar'),
+                  label: Text(tr('Recordar', 'Remember')),
                 ),
               if (applies)
                 OutlinedButton(
                   onPressed: busy
                       ? null
-                      : () => send(confirm ? 'Solo esta vez' : 'Tal cual'),
-                  child: Text(confirm ? 'Solo esta vez' : 'Tal cual'),
+                      : () => send(
+                          confirm
+                              ? tr('Solo esta vez', 'Just this once')
+                              : tr('Tal cual', 'As is'),
+                        ),
+                  child: Text(
+                    confirm
+                        ? tr('Solo esta vez', 'Just this once')
+                        : tr('Tal cual', 'As is'),
+                  ),
                 ),
               TextButton(
-                onPressed: busy ? null : () => send('Cancelar'),
-                child: const Text('Cancelar'),
+                onPressed: busy ? null : () => send(tr('Cancelar', 'Cancel')),
+                child: Text(tr('Cancelar', 'Cancel')),
               ),
             ],
           ),
@@ -247,7 +297,10 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
         } else {
           v['notice'] = [
             if (v['notice'] != null) v['notice'].toString(),
-            'Algunas expresiones antiguas no se han importado. Las originales siguen en el móvil. Revisa Mis expresiones.',
+            tr(
+              'Algunas expresiones antiguas no se han importado. Las originales siguen en el móvil. Revisa Mis expresiones.',
+              'Some old expressions were not imported. The originals are still on the phone. Check My expressions.',
+            ),
           ].join('\n');
         }
         legacyExpressions = null;
@@ -271,12 +324,15 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
       if (r is Map) {
         messages.add({
           'role': 'LifeQuest AI',
-          'text': (r['answer'] ?? r['message'] ?? 'Revisa el borrador.')
-              .toString()
-              .replaceFirst(
-                '\n\nNo he guardado ni cambiado tareas reales.',
-                '',
-              ),
+          'text':
+              (r['answer'] ??
+                      r['message'] ??
+                      tr('Revisa el borrador.', 'Review the draft.'))
+                  .toString()
+                  .replaceFirst(
+                    '\n\nNo he guardado ni cambiado tareas reales.',
+                    '',
+                  ),
         });
       }
       if (v['notice'] != null)
@@ -295,8 +351,10 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
       } catch (e) {
         if (!e.toString().contains('404')) rethrow;
         raw = await request(prefix, method: 'POST');
-        raw['notice'] =
-            'La conversación previa ya no está disponible. Se ha iniciado otra.';
+        raw['notice'] = tr(
+          'La conversación previa ya no está disponible. Se ha iniciado otra.',
+          'The previous conversation is no longer available. A new one has been started.',
+        );
         messages.clear();
       }
     }
@@ -311,8 +369,10 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
     if (t.isEmpty) return;
     if ((value ?? input.text).runes.length > limit) {
       setState(
-        () => error =
-            'El máximo son 16.000 caracteres. Divide el mensaje para enviar todo el texto.',
+        () => error = tr(
+          'El máximo son 16.000 caracteres. Divide el mensaje para enviar todo el texto.',
+          'The maximum is 16,000 characters. Split the message to send all the text.',
+        ),
       );
       return;
     }
@@ -328,7 +388,52 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
             'text': t,
           };
     retry = body;
-    final raw = await request('$prefix/$sid/turns', method: 'POST', body: body);
+    // Si tarda, puedes salir o minimizar la app: la respuesta se guarda en la
+    // conversación y se avisa al llegar.
+    unawaited(
+      work(
+        'ai',
+        assistantTitle,
+        text: tr('Preparando la respuesta…', 'Preparing the answer…'),
+        now: false,
+      ),
+    );
+    var answered = false;
+    dynamic raw;
+    try {
+      raw = await request('$prefix/$sid/turns', method: 'POST', body: body);
+      answered = true;
+    } finally {
+      unawaited(
+        workDone(
+          'ai',
+          title: appVisible
+              ? null
+              : answered
+              ? tr('El asistente ha respondido', 'The assistant has answered')
+              : tr(
+                  'El asistente no ha podido responder',
+                  'The assistant could not answer',
+                ),
+          text: appVisible
+              ? null
+              : tr('Toca para abrir LifeQuest.', 'Tap to open LifeQuest.'),
+        ),
+      );
+      if (!mounted && appVisible) {
+        say(
+          answered
+              ? tr(
+                  'El asistente ya ha respondido. Ábrelo para verlo.',
+                  'The assistant has answered. Open it to see the reply.',
+                )
+              : tr(
+                  'El asistente no ha podido responder.',
+                  'The assistant could not answer.',
+                ),
+        );
+      }
+    }
     if (!mounted) return;
     retry = null;
     await update(raw, sent: t);
@@ -348,20 +453,26 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('Nueva conversación'),
+        title: Text(tr('Nueva conversación', 'New conversation')),
         content: Text(
           device
-              ? 'La conversación actual pasará al Historial y los borradores que no hayas añadido se descartarán. Tus tareas y expresiones se conservarán.'
-              : 'La conversación actual pasará al Historial. ¿Quieres iniciar otra?',
+              ? tr(
+                  'La conversación actual pasará al Historial y los borradores que no hayas añadido se descartarán. Tus tareas y expresiones se conservarán.',
+                  'The current conversation will move to History and the drafts you have not added will be discarded. Your tasks and expressions are kept.',
+                )
+              : tr(
+                  'La conversación actual pasará al Historial. ¿Quieres iniciar otra?',
+                  'The current conversation will move to History. Do you want to start another?',
+                ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(c, false),
-            child: const Text('Cancelar'),
+            child: Text(tr('Cancelar', 'Cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(c, true),
-            child: const Text('Iniciar'),
+            child: Text(tr('Iniciar', 'Start')),
           ),
         ],
       ),
@@ -424,8 +535,11 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
             icon: const Icon(Icons.playlist_add_check_rounded),
             label: Text(
               chosen.length == 1
-                  ? 'Añadir 1 tarea marcada'
-                  : 'Añadir ${chosen.length} tareas marcadas',
+                  ? tr('Añadir 1 tarea marcada', 'Add 1 selected task')
+                  : tr(
+                      'Añadir ${chosen.length} tareas marcadas',
+                      'Add ${chosen.length} selected tasks',
+                    ),
             ),
           ),
           TextButton(
@@ -437,7 +551,9 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
               }
             }),
             child: Text(
-              chosen.length == ready.length ? 'Desmarcar todas' : 'Marcar todas',
+              chosen.length == ready.length
+                  ? tr('Desmarcar todas', 'Unselect all')
+                  : tr('Marcar todas', 'Select all'),
             ),
           ),
         ],
@@ -445,7 +561,12 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
           alignment: Alignment.centerLeft,
           child: TextButton.icon(
             icon: const Icon(Icons.add_comment_outlined),
-            label: const Text('Falta algo o hay que cambiarlo'),
+            label: Text(
+              tr(
+                'Falta algo o hay que cambiarlo',
+                'Something is missing or needs changing',
+              ),
+            ),
             onPressed: () {
               focus.requestFocus();
             },
@@ -460,18 +581,21 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('Borrar conversación'),
-        content: const Text(
-          'Se borrarán los mensajes y borradores. Tus tareas y las entradas de Mis expresiones se conservarán.',
+        title: Text(tr('Borrar conversación', 'Delete conversation')),
+        content: Text(
+          tr(
+            'Se borrarán los mensajes y borradores. Tus tareas y las entradas de Mis expresiones se conservarán.',
+            'Messages and drafts will be deleted. Your tasks and the entries in My expressions are kept.',
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(c, false),
-            child: const Text('Cancelar'),
+            child: Text(tr('Cancelar', 'Cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(c, true),
-            child: const Text('Borrar'),
+            child: Text(tr('Borrar', 'Delete')),
           ),
         ],
       ),
@@ -546,7 +670,7 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
       return api(path, method: method, body: body, expectedUser: widget.uid);
     final origin = kIsWeb ? Uri.base : Uri.parse('http://127.0.0.1:8765');
     if (origin.host != '127.0.0.1' || origin.scheme != 'http')
-      throw StateError('Usa el inicio local.');
+      throw StateError(tr('Usa el inicio local.', 'Use the local start.'));
     const key = 'lifequest-v7-ai-key';
     final stored = widget.prefs.getString(key), client = stored ?? id();
     if (stored == null && !await widget.prefs.setString(key, client))
@@ -591,7 +715,7 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
     ),
   );
   Widget offlinePage() => Scaffold(
-    appBar: AppBar(title: const Text('Asistente')),
+    appBar: AppBar(title: Text(tr('Asistente', 'Assistant'))),
     body: SafeArea(
       child: Align(
         alignment: Alignment.topCenter,
@@ -606,7 +730,7 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
                   SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'En este dispositivo',
+                      tr('En este dispositivo', 'On this device'),
                       style: TextStyle(
                         color: context.lq.mint,
                         fontWeight: FontWeight.w700,
@@ -618,13 +742,22 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
               const SizedBox(height: 12),
               Text(
                 device
-                    ? 'Modo básico · Una tarea por frase'
-                    : 'Crea una tarea con una frase',
+                    ? tr(
+                        'Modo básico · Una tarea por frase',
+                        'Basic mode · One task per sentence',
+                      )
+                    : tr(
+                        'Crea una tarea con una frase',
+                        'Create a task with a sentence',
+                      ),
                 style: Theme.of(context).textTheme.headlineSmall,
               ),
               const SizedBox(height: 8),
               Text(
-                'Escribe una acción, un día o una repetición y, si quieres, una hora en formato de 24 horas. Podrás revisarla antes de guardar.',
+                tr(
+                  'Escribe una acción, un día o una repetición y, si quieres, una hora en formato de 24 horas. Podrás revisarla antes de guardar.',
+                  'Write, in Spanish, an action, a day or a repetition and, if you like, a time in 24-hour format. You can review it before saving.',
+                ),
                 style: TextStyle(height: 1.45, color: context.lq.subtle),
               ),
               const SizedBox(height: 20),
@@ -635,8 +768,11 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
                 maxLines: 4,
                 maxLength: limit,
                 maxLengthEnforcement: MaxLengthEnforcement.none,
-                decoration: const InputDecoration(
-                  hintText: 'Ej. Llamar a Ana mañana a las 17:00',
+                decoration: InputDecoration(
+                  hintText: tr(
+                    'Ej. Llamar a Ana mañana a las 17:00',
+                    'E.g. Llamar a Ana mañana a las 17:00',
+                  ),
                 ),
                 onChanged: (_) {
                   if (quickError != null) setState(() => quickError = null);
@@ -652,7 +788,7 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
                 ),
               FilledButton.icon(
                 icon: const Icon(Icons.edit_outlined),
-                label: const Text('Revisar en el editor'),
+                label: Text(tr('Revisar en el editor', 'Review in the editor')),
                 onPressed: () {
                   final q = quickPhrase(input.text, DateTime.now());
                   if (q != null) {
@@ -660,8 +796,10 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
                     return;
                   }
                   setState(
-                    () => quickError =
-                        'Prueba con un solo verbo en infinitivo y una hora como 18:30.',
+                    () => quickError = tr(
+                      'Prueba con un solo verbo en infinitivo y una hora como 18:30.',
+                      'Try a single verb in the infinitive and a time such as 18:30.',
+                    ),
                   );
                 },
               ),
@@ -675,17 +813,29 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
                 ExpansionTile(
                   tilePadding: EdgeInsets.zero,
                   leading: Icon(Icons.auto_awesome, color: context.lq.lilac),
-                  title: const Text('Asistente de escritorio'),
-                  subtitle: const Text('Conversación completa con tu PC'),
+                  title: Text(
+                    tr('Asistente de escritorio', 'Desktop assistant'),
+                  ),
+                  subtitle: Text(
+                    tr(
+                      'Conversación completa con tu PC',
+                      'Full conversation with your PC',
+                    ),
+                  ),
                   children: [
-                    const Text(
-                      '1. En un PC de confianza, instala la IA y abre Iniciar.cmd.\n2. Conecta el móvil por USB y ejecuta Conectar-movil.cmd con ADB.\n3. Pulsa Conectar. Solo se enviará al PC lo que escribas en el chat. La agenda se queda en el móvil.',
+                    Text(
+                      tr(
+                        '1. En un PC de confianza, instala la IA y abre Iniciar.cmd.\n2. Conecta el móvil por USB y ejecuta Conectar-movil.cmd con ADB.\n3. Pulsa Conectar. Solo se enviará al PC lo que escribas en el chat. La agenda se queda en el móvil.',
+                        '1. On a PC you trust, install the AI and open Iniciar.cmd.\n2. Connect the phone by USB and run Conectar-movil.cmd with ADB.\n3. Tap Connect. Only what you write in the chat is sent to the PC. Your schedule stays on the phone.',
+                      ),
                       style: TextStyle(height: 1.55),
                     ),
                     const SizedBox(height: 16),
                     OutlinedButton.icon(
                       icon: const Icon(Icons.usb_rounded),
-                      label: const Text('Conectar con el PC'),
+                      label: Text(
+                        tr('Conectar con el PC', 'Connect to the PC'),
+                      ),
                       onPressed: () {
                         input.clear();
                         setState(() {
@@ -711,13 +861,13 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
         ? context.lq.lilac
         : context.lq.mint;
     final caption =
-        const {
-          'pending': 'Por decidir',
-          'draft': 'Propuesta',
-          'habit': 'Hábito',
-          'confirmed': 'Aceptada en borrador',
+        {
+          'pending': tr('Por decidir', 'To be decided'),
+          'draft': tr('Propuesta', 'Proposal'),
+          'habit': tr('Hábito', 'Habit'),
+          'confirmed': tr('Aceptada en borrador', 'Accepted in draft'),
         }[status] ??
-        'Borrador';
+        tr('Borrador', 'Draft');
     final f = d['fields'] as Map? ?? {};
     final extras = d['details'] as Map? ?? {};
     final cond = extras['condition'];
@@ -740,8 +890,10 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
       ])
         if (f[k] is List)
           '${k == "end_time" ? "hasta " : ""}${(f[k] as List).join(k == "time_window" ? " – " : ", ")}${k == "duration" ? " min" : ""}',
-      if (extras['suggested_time'] != null) 'Hora por confirmar',
-      if (extras['schedule_unresolved'] == true) 'Horario por decidir',
+      if (extras['suggested_time'] != null)
+        tr('Hora por confirmar', 'Time to be confirmed'),
+      if (extras['schedule_unresolved'] == true)
+        tr('Horario por decidir', 'Schedule to be decided'),
     ].join(' · ');
     final suggestion = suggestionFor(d);
     final id = '${d["id"]}';
@@ -771,7 +923,7 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
               Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: Text(
-                  'Ya añadida a tus tareas',
+                  tr('Ya añadida a tus tareas', 'Already added to your tasks'),
                   style: TextStyle(color: context.lq.mint),
                 ),
               )
@@ -780,12 +932,13 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
                 contentPadding: EdgeInsets.zero,
                 controlAffinity: ListTileControlAffinity.leading,
                 dense: true,
-                title: const Text('Incluir'),
+                title: Text(tr('Incluir', 'Include')),
                 value: !excluded.contains(id),
                 onChanged: busy
                     ? null
                     : (v) => setState(
-                        () => v == true ? excluded.remove(id) : excluded.add(id),
+                        () =>
+                            v == true ? excluded.remove(id) : excluded.add(id),
                       ),
               ),
               Align(
@@ -795,14 +948,19 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
                       ? null
                       : () => Navigator.pop(context, suggestion),
                   icon: const Icon(Icons.edit_outlined, size: 17),
-                  label: const Text('Revisar en el editor'),
+                  label: Text(
+                    tr('Revisar en el editor', 'Review in the editor'),
+                  ),
                 ),
               ),
             ] else if (widget.local)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: Text(
-                  'Falta algún dato o no se puede crear sola. Acláralo en el chat.',
+                  tr(
+                    'Falta algún dato o no se puede crear sola. Acláralo en el chat.',
+                    'Some detail is missing or it cannot be created on its own. Clarify it in the chat.',
+                  ),
                   style: TextStyle(color: context.lq.subtle, fontSize: 13),
                 ),
               ),
@@ -837,15 +995,17 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
                   ? Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          assistantTitle,
-                          style: TextStyle(
-                            fontSize: 19,
-                            fontWeight: FontWeight.w700,
+                        Heading(
+                          Text(
+                            assistantTitle,
+                            style: TextStyle(
+                              fontSize: 19,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
                         Text(
-                          'En este dispositivo',
+                          tr('En este dispositivo', 'On this device'),
                           style: TextStyle(
                             fontSize: 12,
                             color: context.lq.mint,
@@ -853,10 +1013,10 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
                         ),
                       ],
                     )
-                  : const Text('Asistente IA'),
+                  : Text(tr('Asistente IA', 'AI assistant')),
               leading: widget.local && !kIsWeb && !device
                   ? IconButton(
-                      tooltip: 'Modo sin conexión',
+                      tooltip: tr('Modo sin conexión', 'Offline mode'),
                       icon: const Icon(Icons.arrow_back),
                       onPressed: busy
                           ? null
@@ -873,7 +1033,7 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
                 IconButton(
                   onPressed: busy ? null : () => load(),
                   icon: const Icon(Icons.refresh),
-                  tooltip: 'Actualizar',
+                  tooltip: tr('Actualizar', 'Refresh'),
                 ),
                 PopupMenuButton<String>(
                   enabled: !busy,
@@ -905,32 +1065,34 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
                   },
                   itemBuilder: (_) => [
                     if (widget.manageModel != null)
-                      const PopupMenuItem(
+                      PopupMenuItem(
                         value: 'install',
-                        child: Text('Gestionar modelo'),
+                        child: Text(tr('Gestionar modelo', 'Manage model')),
                       ),
                     if (device)
-                      const PopupMenuItem(
+                      PopupMenuItem(
                         value: 'expressions',
-                        child: Text('Mis expresiones'),
+                        child: Text(tr('Mis expresiones', 'My expressions')),
                       ),
                     if (device)
-                      const PopupMenuItem(
+                      PopupMenuItem(
                         value: 'about',
-                        child: Text('Cómo funciona'),
+                        child: Text(tr('Cómo funciona', 'How it works')),
                       ),
-                    const PopupMenuItem(
+                    PopupMenuItem(
                       value: 'new',
-                      child: Text('Nueva conversación'),
+                      child: Text(tr('Nueva conversación', 'New conversation')),
                     ),
-                    const PopupMenuItem(
+                    PopupMenuItem(
                       value: 'history',
-                      child: Text('Historial'),
+                      child: Text(tr('Historial', 'History')),
                     ),
                     PopupMenuItem(
                       value: 'delete',
                       enabled: data != null,
-                      child: const Text('Borrar conversación'),
+                      child: Text(
+                        tr('Borrar conversación', 'Delete conversation'),
+                      ),
                     ),
                   ],
                 ),
@@ -942,7 +1104,7 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
             constraints: const BoxConstraints(maxWidth: 820),
             child: Column(
               children: [
-                if (busy) const LinearProgressIndicator(),
+                if (busy) const LoadingBar(),
                 Expanded(
                   child: ListView(
                     controller: scroll,
@@ -950,10 +1112,19 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
                     children: [
                       Text(
                         device
-                            ? 'Todo se procesa aquí, sin conexión. Revisa cada propuesta antes de crear la tarea.'
+                            ? tr(
+                                'Todo se procesa aquí, sin conexión. Revisa cada propuesta antes de crear la tarea.',
+                                'Everything is processed here, offline. Review each proposal before creating the task.',
+                              )
                             : widget.local
-                            ? 'El PC procesa la conversación. Solo se crea una tarea si la revisas y pulsas Crear tarea.'
-                            : 'Vista previa de tus tareas sincronizadas. Los cambios se quedan en el borrador.',
+                            ? tr(
+                                'El PC procesa la conversación. Solo se crea una tarea si la revisas y pulsas Crear tarea.',
+                                'The PC processes the conversation. A task is only created if you review it and tap Create task.',
+                              )
+                            : tr(
+                                'Vista previa de tus tareas sincronizadas. Los cambios se quedan en el borrador.',
+                                'Preview of your synced tasks. Changes stay in the draft.',
+                              ),
                         style: TextStyle(
                           color: context.lq.subtle,
                           fontSize: 14,
@@ -969,8 +1140,14 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
                             onPressed: busy ? null : widget.manageModel,
                             label: Text(
                               widget.nextLanguage != null
-                                  ? 'Actualizar IA · v${widget.nextLanguage}'
-                                  : 'Actualizar IA · Datos v${widget.updateRevision}',
+                                  ? tr(
+                                      'Actualizar IA · v${widget.nextLanguage}',
+                                      'Update AI · v${widget.nextLanguage}',
+                                    )
+                                  : tr(
+                                      'Actualizar IA · Datos v${widget.updateRevision}',
+                                      'Update AI · Data v${widget.updateRevision}',
+                                    ),
                             ),
                           ),
                         ),
@@ -987,13 +1164,19 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
                         ),
                         const SizedBox(height: 20),
                         Text(
-                          '¿Qué quieres organizar?',
+                          tr(
+                            '¿Qué quieres organizar?',
+                            'What do you want to organise?',
+                          ),
                           textAlign: TextAlign.center,
                           style: Theme.of(context).textTheme.headlineSmall,
                         ),
                         const SizedBox(height: 12),
                         Text(
-                          'Puedes dictar varias tareas, corregir una hora o pegar un texto largo.',
+                          tr(
+                            'Puedes dictar varias tareas, corregir una hora o pegar un texto largo.',
+                            'You can dictate several tasks, correct a time or paste a long text. The assistant works in Spanish.',
+                          ),
                           textAlign: TextAlign.center,
                           style: TextStyle(color: context.lq.subtle),
                         ),
@@ -1018,11 +1201,13 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
                       if (device && messages.length > 2)
                         ExpansionTile(
                           tilePadding: EdgeInsets.zero,
-                          title: const Text('Mensajes anteriores'),
+                          title: Text(
+                            tr('Mensajes anteriores', 'Previous messages'),
+                          ),
                           children: [
                             for (final m in messages.take(messages.length - 2))
                               ListTile(
-                                title: Text(m['role']!),
+                                title: Text(trData(m['role']!)),
                                 subtitle: SelectableText(m['text']!),
                               ),
                           ],
@@ -1059,7 +1244,10 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
                                         overflow: TextOverflow.ellipsis,
                                       ),
                                       subtitle: Text(
-                                        'Ver mensaje · ${m["text"]!.runes.length} caracteres',
+                                        tr(
+                                          'Ver mensaje · ${m["text"]!.runes.length} caracteres',
+                                          'See message · ${m["text"]!.runes.length} characters',
+                                        ),
                                         style: TextStyle(
                                           color: context.lq.lilac,
                                           fontSize: 12,
@@ -1068,9 +1256,21 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
                                       children: [SelectableText(m['text']!)],
                                     ),
                                   )
-                                : SelectableText(
-                                    m['text']!,
-                                    style: const TextStyle(height: 1.45),
+                                : Semantics(
+                                    // Dice quién habla y lee la respuesta
+                                    // nueva en cuanto llega.
+                                    container: true,
+                                    liveRegion:
+                                        m['role'] != 'Tú' &&
+                                        identical(m, messages.last),
+                                    label:
+                                        '${m['role'] == 'Tú' ? tr('Tú', 'You') : 'LifeQuest'}: ${m['text']}',
+                                    child: ExcludeSemantics(
+                                      child: SelectableText(
+                                        m['text']!,
+                                        style: const TextStyle(height: 1.45),
+                                      ),
+                                    ),
                                   ),
                           ),
                         ),
@@ -1082,7 +1282,10 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               Text(
-                                'Propuesta para ${pending!["before"]?["title"] ?? pending!["id"]}',
+                                tr(
+                                  'Propuesta para ${pending!["before"]?["title"] ?? pending!["id"]}',
+                                  'Proposal for ${pending!["before"]?["title"] ?? pending!["id"]}',
+                                ),
                               ),
                               Text(
                                 '${pending!["effective"]} · ${pending!["patch"]}',
@@ -1094,13 +1297,18 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
                                     onPressed: busy
                                         ? null
                                         : () => send('confirma'),
-                                    child: const Text('Aceptar en borrador'),
+                                    child: Text(
+                                      tr(
+                                        'Aceptar en borrador',
+                                        'Accept in draft',
+                                      ),
+                                    ),
                                   ),
                                   OutlinedButton(
                                     onPressed: busy
                                         ? null
                                         : () => send('descarta'),
-                                    child: const Text('Descartar'),
+                                    child: Text(tr('Descartar', 'Discard')),
                                   ),
                                 ],
                               ),
@@ -1110,7 +1318,10 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
                       if (rows.isNotEmpty) ...[
                         const SizedBox(height: 24),
                         Text(
-                          'Borradores · ${rows.length}',
+                          tr(
+                            'Borradores · ${rows.length}',
+                            'Drafts · ${rows.length}',
+                          ),
                           style: Theme.of(context).textTheme.titleLarge,
                         ),
                         ...rows.map(draftCard),
@@ -1135,7 +1346,7 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
                       if (!device && data != null)
                         ExpansionTile(
                           title: Text(
-                            'Detalles técnicos',
+                            tr('Detalles técnicos', 'Technical details'),
                             style: TextStyle(
                               fontSize: 13,
                               color: context.lq.subtle,
@@ -1151,36 +1362,40 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
                       if (data == null && !busy && error == null)
                         FilledButton(
                           onPressed: () => load(fresh: true),
-                          child: const Text('Iniciar conversación'),
+                          child: Text(
+                            tr('Iniciar conversación', 'Start conversation'),
+                          ),
                         ),
                     ],
                   ),
                 ),
                 if (error != null)
-                  ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxHeight: compact
-                          ? max(0.0, min(40.0, available - (tiny ? 72 : 136)))
-                          : available * .21,
-                    ),
-                    child: SingleChildScrollView(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                error!,
-                                style: TextStyle(
-                                  color: Theme.of(context).colorScheme.error,
+                  Announce(
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxHeight: compact
+                            ? max(0.0, min(40.0, available - (tiny ? 72 : 136)))
+                            : available * .21,
+                      ),
+                      child: SingleChildScrollView(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  error!,
+                                  style: TextStyle(
+                                    color: Theme.of(context).colorScheme.error,
+                                  ),
                                 ),
                               ),
-                            ),
-                            TextButton(
-                              onPressed: busy ? null : () => load(),
-                              child: const Text('Actualizar'),
-                            ),
-                          ],
+                              TextButton(
+                                onPressed: busy ? null : () => load(),
+                                child: Text(tr('Actualizar', 'Refresh')),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -1232,8 +1447,14 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
                                   )
                                 : null,
                             hintText: expressionPrompt?['phase'] == 'ask'
-                                ? '¿Qué significa para ti?'
-                                : 'Dime qué tienes en mente…',
+                                ? tr(
+                                    '¿Qué significa para ti?',
+                                    'What does it mean to you?',
+                                  )
+                                : tr(
+                                    'Dime qué tienes en mente…',
+                                    'Tell me what you have in mind (in Spanish)…',
+                                  ),
                           ),
                         ),
                       ),
@@ -1241,7 +1462,7 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
                       IconButton.filled(
                         onPressed: busy || data == null ? null : () => send(),
                         icon: const Icon(Icons.arrow_upward_rounded),
-                        tooltip: 'Enviar',
+                        tooltip: tr('Enviar', 'Send'),
                       ),
                     ],
                   ),

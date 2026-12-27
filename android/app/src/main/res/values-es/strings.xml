@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_streak">Racha</string>
+    <string name="widget_pending">Tareas pendientes</string>
+    <string name="widget_notes">Notas</string>
+    <string name="widget_today">Resumen del día</string>
+    <string name="widget_pass">Racha y pase</string>
+    <string name="share_note">Nota en LifeQuest</string>
+    <string name="pass_label">Pase</string>
+    <string name="progress_label">Progreso de tareas</string>
+    <string name="sample_notes">2 notas</string>
+    <string name="sample_open_notes">Abre tus notas</string>
+    <string name="sample_days">días</string>
+    <string name="sample_level">Nv. 21</string>
+    <string name="sample_rank">Oro</string>
+    <string name="sample_pending">Pendientes</string>
+    <string name="sample_tasks">3 tareas</string>
+    <string name="sample_today">Abre tus tareas de hoy</string>
+</resources>

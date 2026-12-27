@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'style.dart';
+import 'i18n.dart';
 
 class FocusTimer extends StatefulWidget {
   final SharedPreferences prefs;
@@ -93,14 +94,14 @@ class _FocusTimerState extends State<FocusTimer> {
           children: [
             Icon(Icons.timelapse, color: context.lq.lilac, size: 20),
             const SizedBox(width: 8),
-            const Expanded(
+            Expanded(
               child: Text(
-                'Concentración',
+                tr('Concentración', 'Focus'),
                 style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
               ),
             ),
             PopupMenuButton<int>(
-              tooltip: 'Duración del bloque',
+              tooltip: tr('Duración del bloque', 'Block length'),
               enabled: end == null,
               onSelected: reset,
               itemBuilder: (_) => [
@@ -135,8 +136,10 @@ class _FocusTimerState extends State<FocusTimer> {
                 alignment: Alignment.centerLeft,
                 child: Text(
                   '${(remaining ~/ 60).toString().padLeft(2, "0")}:${(remaining % 60).toString().padLeft(2, "0")}',
-                  semanticsLabel:
-                      'Tiempo restante, ${remaining ~/ 60} minutos y ${remaining % 60} segundos',
+                  semanticsLabel: tr(
+                    'Tiempo restante, ${remaining ~/ 60} minutos y ${remaining % 60} segundos',
+                    'Time left, ${remaining ~/ 60} minutes and ${remaining % 60} seconds',
+                  ),
                   style: const TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: 37,
@@ -147,21 +150,25 @@ class _FocusTimerState extends State<FocusTimer> {
             ),
             IconButton.filled(
               onPressed: toggle,
-              tooltip: end == null ? 'Iniciar bloque' : 'Pausar',
+              tooltip: end == null
+                  ? tr('Iniciar bloque', 'Start block')
+                  : tr('Pausar', 'Pause'),
               icon: Icon(end == null ? Icons.play_arrow_rounded : Icons.pause),
             ),
             IconButton(
-              tooltip: 'Reiniciar',
+              tooltip: tr('Reiniciar', 'Restart'),
               onPressed: () => reset(minutes),
               icon: const Icon(Icons.restart_alt),
             ),
           ],
         ),
         const SizedBox(height: 15),
-        LinearProgressIndicator(
-          value: 1 - remaining / (minutes * 60),
-          color: context.lq.mint,
-          borderRadius: BorderRadius.circular(9),
+        ExcludeSemantics(
+          child: LinearProgressIndicator(
+            value: 1 - remaining / (minutes * 60),
+            color: context.lq.mint,
+            borderRadius: BorderRadius.circular(9),
+          ),
         ),
         if (remaining == 0)
           Padding(
@@ -169,7 +176,7 @@ class _FocusTimerState extends State<FocusTimer> {
             child: Semantics(
               liveRegion: true,
               child: Text(
-                'Bloque completado',
+                tr('Bloque completado', 'Block completed'),
                 style: TextStyle(color: context.lq.mint),
               ),
             ),
