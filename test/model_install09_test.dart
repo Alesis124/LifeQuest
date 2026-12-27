@@ -163,7 +163,8 @@ void main() {
       if (c.method == 'download') throw PlatformException(code: 'access');
       return pack();
     });
-    expect(calls.map((e) => e.method), ['model', 'checkModel']);
+    // Lo primero es preguntar si Android ya tiene una instalación a medias.
+    expect(calls.map((e) => e.method), ['working', 'model', 'checkModel']);
     await tap(t, 'Descargar IA');
     final args =
         calls.singleWhere((c) => c.method == 'download').arguments as Map;
@@ -233,7 +234,7 @@ void main() {
       expect(find.byType(LinearProgressIndicator), findsNothing);
       fails = false;
       await tap(t, 'Reintentar');
-      expect(calls, ['model', 'checkModel', 'model', 'checkModel']);
+      expect(calls, ['working', 'model', 'checkModel', 'model', 'checkModel']);
       expect(find.text('Descargar IA'), findsOneWidget);
       expect(find.textContaining('Android no pudo cargar'), findsNothing);
     });

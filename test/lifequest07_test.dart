@@ -217,7 +217,7 @@ void main() {
       expect(calls, isEmpty);
       await t.tap(find.byTooltip('Asistente de LifeQuest'));
       await t.pumpAndSettle();
-      expect(calls, ['model', 'checkModel']);
+      expect(calls, ['working', 'model', 'checkModel']);
       expect(find.text('Descargar IA'), findsOneWidget);
       expect(find.textContaining('98,44 MB'), findsOneWidget);
       expect(find.text('Instalar desde un ZIP'), findsOneWidget);
