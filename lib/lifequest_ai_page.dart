@@ -61,7 +61,102 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
       widget.local;
   static const engine = MethodChannel('es.alesis.lifequest/assistant40');
   static const limit = 16000;
+  String get classicKey => 'lifequest-ai-classic-${widget.uid}';
+  bool get classic => widget.prefs.getBool(classicKey) ?? false;
+  bool get rust => device && !classic && data?['inference_backend'] == 'rust45';
+  // Held in memory only, reset on leaving the screen. No message is stored here.
+  final _lastMs = <String, int>{};
+  String get localDetail {
+    if (rust) {
+      final lang = data?['language_version'] ?? widget.languageRevision ?? 0;
+      return lang == 0
+          ? 'Rust · Local'
+          : tr('Rust · Lenguaje $lang', 'Rust · Language $lang');
+    }
+    return data?['inference_backend'] == 'numpy'
+        ? tr('Motor clásico · Local', 'Classic · Local')
+        : tr('En este dispositivo', 'On this device');
+  }
+
+  Future<void> chooseEngine() async {
+    final available = data?['rust45_available'] == true;
+    final timings = [
+      tr('Tiempo de la última respuesta local', 'Last local response time'),
+      if (_lastMs.containsKey('rust45')) 'Rust 45 · ${_lastMs['rust45']} ms',
+      if (_lastMs.containsKey('numpy'))
+        tr(
+          'Clásico · ${_lastMs['numpy']} ms',
+          'Classic · ${_lastMs['numpy']} ms',
+        ),
+    ];
+    final value = await showDialog<bool>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text(tr('Motor de la IA', 'AI engine')),
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
+            child: Text(
+              available
+                  ? tr(
+                      'Ambos funcionan sin conexión. El cambio se aplicará al próximo mensaje y conservarás tus borradores.',
+                      'Both work offline. The change applies to the next message and keeps your drafts.',
+                    )
+                  : tr(
+                      'Rust no está disponible en esta instalación. Puedes seguir usando el motor clásico sin conexión.',
+                      'Rust is unavailable here. You can still use the classic engine offline.',
+                    ),
+            ),
+          ),
+          if (_lastMs.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 4, 24, 8),
+              child: Text(timings.join('\n')),
+            ),
+          for (final (label, old) in [
+            (tr('Rust 45 · Pruebas', 'Rust 45 · Preview'), false),
+            (tr('Clásico', 'Classic'), true),
+          ])
+            ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+              title: Text(label),
+              leading: Icon(
+                old == !rust
+                    ? Icons.radio_button_checked
+                    : Icons.radio_button_off,
+              ),
+              selected: old == !rust,
+              enabled: old || available,
+              onTap: () => Navigator.pop(context, old),
+            ),
+        ],
+      ),
+    );
+    if (!mounted || value == null || value == classic || busy) return;
+    try {
+      final saved = await widget.prefs.setBool(classicKey, value);
+      if (!mounted) return;
+      if (!saved) throw StateError('settings');
+      setState(() {
+        data?['inference_backend'] = value ? 'numpy' : 'rust45';
+      });
+    } catch (_) {
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              tr(
+                'No se pudo guardar el cambio de motor.',
+                'Could not save your engine choice.',
+              ),
+            ),
+          ),
+        );
+    }
+  }
+
   String get assistantTitle {
+    if (rust) return tr('LifeQuest IA 45', 'LifeQuest AI 45');
     final language =
         widget.languageRevision ??
         data?['language_version'] ??
@@ -401,7 +496,15 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
     var answered = false;
     dynamic raw;
     try {
+      final clock = device ? (Stopwatch()..start()) : null;
       raw = await request('$prefix/$sid/turns', method: 'POST', body: body);
+      clock?.stop();
+      if (clock != null && raw is Map) {
+        final backend = raw['inference_backend'];
+        if (backend == 'numpy' || backend == 'rust45') {
+          _lastMs[backend as String] = clock.elapsedMilliseconds;
+        }
+      }
       answered = true;
     } finally {
       unawaited(
@@ -639,6 +742,7 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
         'local',
         jsonEncode({
           'op': op,
+          if (classic) 'classic': true,
           'uid': widget.uid,
           'day': dayKey(DateTime.now()),
           if ((op == 'new' || op == 'get') && legacyExpressions != null)
@@ -1005,7 +1109,9 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
                           ),
                         ),
                         Text(
-                          tr('En este dispositivo', 'On this device'),
+                          localDetail,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 12,
                             color: context.lq.mint,
@@ -1040,6 +1146,8 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
                   onSelected: (v) {
                     if (v == 'install') {
                       widget.manageModel?.call();
+                    } else if (v == 'engine') {
+                      chooseEngine();
                     } else if (v == 'expressions') {
                       showDialog<void>(
                         context: context,
@@ -1068,6 +1176,11 @@ class _LifeQuestAiPageState extends State<LifeQuestAiPage> {
                       PopupMenuItem(
                         value: 'install',
                         child: Text(tr('Gestionar modelo', 'Manage model')),
+                      ),
+                    if (device && data?['inference_backend'] != null)
+                      PopupMenuItem(
+                        value: 'engine',
+                        child: Text(tr('Motor de la IA', 'AI engine')),
                       ),
                     if (device)
                       PopupMenuItem(

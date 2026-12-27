@@ -2,6 +2,11 @@
 
 Cada apartado «Novedades de la X» es el texto que acompaña a la versión X en GitHub Releases.
 
+## Novedades de la 1.7.0
+
+- **IA 45 en Rust:** el cálculo de la red del asistente usa ahora un motor propio en Rust. Entiende lo mismo que antes y sigue funcionando sin conexión.
+- **Motor a elegir:** en el asistente, tres puntos › Motor de la IA permite volver al clásico y ver cuánto tarda cada uno.
+
 ## Novedades de la 1.6.0
 
 - **English:** la app está en español y en inglés. Se elige al crear la cuenta, en la pantalla de acceso o en Ajustes › Idioma, y cambia al momento. El asistente de IA sigue entendiendo solo español.

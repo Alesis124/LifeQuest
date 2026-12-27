@@ -52,7 +52,7 @@ Widgets de racha, tareas pendientes, notas, pase y resumen del día. Las tareas 
 
 ### Asistente local opcional
 
-Escribe tus planes con tus palabras y el asistente propone tareas que tú revisas antes de crearlas. Se descarga aparte, funciona sin conexión y está disponible en Android ARM64.
+Escribe tus planes con tus palabras y el asistente propone tareas que tú revisas antes de crearlas. Se descarga aparte, funciona sin conexión y está disponible en Android ARM64. El cálculo lo hace un motor propio escrito en Rust, con el motor clásico como alternativa.
 
 ### A tu gusto
 

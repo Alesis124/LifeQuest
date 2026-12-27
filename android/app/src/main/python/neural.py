@@ -5,12 +5,13 @@ from pathlib import Path
 import numpy as np
 from text_features import features, tokens
 from decoder import decode
+import rust45
 
 
 @lru_cache(maxsize=8)
 def load(path):
     with np.load(Path(path).with_suffix(".npz"), allow_pickle=False) as archive:
-        return dict(archive)
+        return rust45.prepare(dict(archive), _reference)
 
 
 def linear(m, x, n):
@@ -45,8 +46,7 @@ def encode(t):
     return np.asarray([features(w) for w, _, _ in tokens(t)], np.int64).reshape(-1, 13)
 
 
-def context(m, t):
-    x = encode(t)
+def _numpy_context(m, x):
     if not len(x):
         return np.empty((0, len(m["proj.bias"])), np.float32)
     g = x[:, 1:]
@@ -68,12 +68,22 @@ def context(m, t):
     return z + linear(m, gelu(linear(m, z, "ff.0")), "ff.2")
 
 
+def _reference(m, x):
+    z = _numpy_context(m, x)
+    return z, soft(linear(m, z, "out")), soft(linear(m, z, "boundary"))
+
+
+def context(m, t):
+    x = encode(t)
+    z = rust45.forward(m, x, False)
+    return _numpy_context(m, x) if z is None else z
+
+
 def predict_hidden(m, texts):
     out = []
     for t in texts:
-        z = context(m, t)
-        p = soft(linear(m, z, "out"))
-        b = soft(linear(m, z, "boundary"))
+        x = encode(t)
+        z, p, b = rust45.forward(m, x, True) or _reference(m, x)
         out.append(
             (decode(t, p), [tok[1] for tok, v in zip(tokens(t), b) if v[1] > 0.6], z)
         )

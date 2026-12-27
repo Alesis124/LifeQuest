@@ -635,6 +635,10 @@ List<_Guide> get _guides => [
         'With the local pack available, explain your tasks in Spanish, saying days, times and what you want to leave out. For example, «Los lunes y miércoles quiero repasar inglés a las 18».',
       ),
       tr(
+        'En los tres puntos › Motor de la IA puedes cambiar entre el motor en Rust y el clásico. Los borradores se conservan.',
+        'In the three dots › AI engine you can switch between the Rust engine and the classic one. Your drafts are kept.',
+      ),
+      tr(
         'La descarga, la instalación y las respuestas lentas siguen aunque salgas de la pantalla o minimices la app, y te avisan al terminar.',
         'The download, the installation and slow replies carry on even if you leave the screen or minimise the app, and they let you know when they finish.',
       ),

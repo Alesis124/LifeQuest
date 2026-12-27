@@ -1,0 +1,16 @@
+[package]
+name = "lifequest45"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+matrixmultiply = "=0.3.10"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"

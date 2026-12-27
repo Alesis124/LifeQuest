@@ -73,6 +73,66 @@ void main() {
     'languageSize': lang == 0 ? 0 : 194450,
     if (lang != 0) 'languageHash': 'a' * 64,
   };
+  testWidgets('Rust 45 y clásico conservan el perfil y el texto pendiente', (
+    t,
+  ) async {
+    final requests = <Map>[];
+    bridge.defaultBinaryMessenger.setMockMethodCallHandler(engine, (c) async {
+      final input = jsonDecode(c.arguments as String) as Map;
+      requests.add(input);
+      return jsonEncode({
+        ...jsonDecode(await reply(c)) as Map,
+        'language_version': 44,
+        'rust45_available': true,
+        'inference_backend': input['classic'] == true ? 'numpy' : 'rust45',
+      });
+    });
+    await start(t, (c) async => words(44));
+    expect(find.text('LifeQuest IA 45'), findsOneWidget);
+    expect(find.text('Rust · Lenguaje 44'), findsOneWidget);
+    await t.enterText(find.byType(TextField).first, 'Pendiente de enviar');
+    Future<void> menu() async {
+      await t.tap(find.byType(PopupMenuButton<String>));
+      await t.pumpAndSettle();
+      await tap(t, 'Motor de la IA');
+    }
+
+    for (final classic in [true, false]) {
+      await menu();
+      await tap(t, classic ? 'Clásico' : 'Rust 45 · Pruebas');
+      expect(find.text('Pendiente de enviar'), findsOneWidget);
+      await t.tap(find.byTooltip('Actualizar'));
+      await t.pumpAndSettle();
+      expect(requests.last['op'], 'get');
+      expect(requests.last['sid'], 's');
+      expect(requests.last['classic'] == true, classic);
+      expect(
+        find.text(classic ? 'Motor clásico · Local' : 'Rust · Lenguaje 44'),
+        findsOneWidget,
+      );
+    }
+    expect(requests.where((e) => e['op'] == 'new'), hasLength(1));
+    await t.tap(find.byTooltip('Enviar'));
+    await t.pumpAndSettle();
+    expect(requests.last['op'], 'turn');
+    await menu();
+    expect(
+      find.textContaining('Tiempo de la última respuesta local'),
+      findsOneWidget,
+    );
+    await tap(t, 'Clásico');
+    await t.enterText(find.byType(TextField).first, 'Llamar a Marta mañana');
+    await t.tap(find.byTooltip('Enviar'));
+    await t.pumpAndSettle();
+    expect(requests.last['classic'], true);
+    await menu();
+    expect(
+      find.textContaining(RegExp(r'Rust 45 · [0-9]+ ms\nClásico · [0-9]+ ms')),
+      findsOneWidget,
+    );
+    await tap(t, 'Rust 45 · Pruebas');
+  });
+
   testWidgets(
     'Modelo previo · IA 44 y 45 sin descargar los pesos ni perder texto',
     (t) async {

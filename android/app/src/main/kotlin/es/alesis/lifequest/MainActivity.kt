@@ -120,7 +120,8 @@ class MainActivity : FlutterActivity() {
                 val py=Python.getInstance()
                 val words = language.current()
                 py.getModule("boot_local").callAttr("configure", pack.folder.absolutePath,
-                    words?.let { language.file(it).absolutePath } ?: "", words?.version ?: 0)
+                    words?.let { language.file(it).absolutePath } ?: "", words?.version ?: 0,
+                    app.applicationInfo.nativeLibraryDir)
                 val semantic = embedding ?: Embedding40(pack.folder).also { embedding = it }
                 val bridge = py.getModule("mobile40")
                 bridge.callAttr("dispatch",text,app.noBackupFilesDir.absolutePath,semantic).toString()
@@ -514,6 +515,17 @@ class MainActivity : FlutterActivity() {
             recovery = null
             if (resultCode == RESULT_OK) async(result) { identity.clearLock() }
             else result.success(false)
+        } else if(requestCode==4105){
+            val result = selector ?: return
+            selector = null
+            val target = selectedLanguage
+            selectedLanguage = null
+            val uri = data?.data
+            when {
+                resultCode != RESULT_OK || uri == null -> result.success(null)
+                target == null -> result.error("changed", null, null)
+                else -> installLanguage(result, target, uri = uri)
+            }
         } else if(requestCode==4101){
             val result=selector ?:return
             selector=null

@@ -1,8 +1,13 @@
 """Called only after the APK has verified the installed data."""
 import os
 
-def configure(directory, language="", revision=0):
+def configure(directory, language="", revision=0, native_dir=None):
     os.environ["LIFEQUEST_DATA"] = directory
+    if native_dir is not None:
+        os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+        os.environ.setdefault("OMP_NUM_THREADS", "1")
+        import rust45
+        rust45.configure(native_dir)
     import language_pack
     language_pack.activate(language, revision)
 

@@ -25,6 +25,7 @@ from assistant42 import Assistant42, summarize
 from frases43 import SECCIONES
 from giros43 import GIROS
 import language_pack
+import rust45
 from text_features import norm
 
 
@@ -198,6 +199,7 @@ def dispatch(raw, directory, semantic=None):
             "semantic": semantic,
         }
     )
+    mode = rust45.classic.set(req.get("classic") is True)
     try:
         s = _open(directory)
         uid = ensure_uid(req["uid"])
@@ -248,6 +250,8 @@ def dispatch(raw, directory, semantic=None):
             # Flutter holds the previous mapping. Sync only when it changed.
             current = s.words(uid) if op == "turn" else old
             tag = checksum(encode(current))
+            v["inference_backend"] = rust45.status()
+            v["rust45_available"] = rust45.available()
             v["expressions_tag"] = tag
             if op != "turn" or req.get("expressions_tag") != tag:
                 v["expressions"] = current
@@ -257,4 +261,5 @@ def dispatch(raw, directory, semantic=None):
     except sqlite3.Error:
         return encode({"error": "local_storage", "status": 507})
     finally:
+        rust45.classic.reset(mode)
         runtime.reset(cfg)
