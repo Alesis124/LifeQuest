@@ -26,6 +26,7 @@ import 'firebase_options.dart';
 import 'account.dart';
 import 'birthdays.dart';
 import 'calendar_memory.dart';
+import 'challenges.dart';
 import 'model.dart';
 import 'editor.dart';
 import 'extras.dart';
@@ -576,6 +577,91 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     );
   }
 
+  List<Duel> duels = [];
+  DateTime? _duelCheck;
+  bool _duelsLoaded = false;
+
+  /// Retos con amigos: invitaciones para la tarjeta y tareas de los hábitos.
+  Future<void> checkDuels() async {
+    if (local || !mounted || damaged || loggingOut || loadingAccount) return;
+    if (_duelCheck != null && now.difference(_duelCheck!).inMinutes < 15) {
+      return;
+    }
+    _duelCheck = now;
+    try {
+      final next = Duel.list(
+        await api('/challenges', expectedUser: widget.uid),
+      );
+      if (mounted && !loggingOut) useDuels(next);
+    } catch (_) {
+      // Se volverá a mirar; un servidor sin actualizar no tiene retos.
+    }
+  }
+
+  void useDuels(List<Duel> next) {
+    _duelsLoaded = true;
+    setState(() => duels = next);
+    adoptDuels(next);
+  }
+
+  /// Crea la tarea de cada hábito aceptado y retira la de los cancelados.
+  void adoptDuels(List<Duel> list) {
+    if (!mounted || damaged || loggingOut || loadingAccount || dirty) return;
+    final seenKey = 'lq-duels-$space';
+    final seen = widget.prefs.getStringList(seenKey) ?? [];
+    final (:fresh, :gone, seen: next) = planDuels(
+      g.quests,
+      list,
+      seen,
+      dayKey(now),
+    );
+    if (next.length != seen.length) widget.prefs.setStringList(seenKey, next);
+    if (fresh.isEmpty && gone.isEmpty) return;
+    change(() {
+      g.quests.removeWhere(gone.contains);
+      g.quests.addAll(fresh);
+    });
+    message(
+      fresh.isEmpty
+          ? 'Un reto se ha cancelado y se ha quitado de tus tareas.'
+          : 'Reto aceptado: ya está en tus tareas.',
+    );
+  }
+
+  Future<void> openChallenges() async {
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => ChallengesPage(
+          read: () => g,
+          now: () => now,
+          online: !local,
+          add: (q) {
+            if (!g.quests.any((x) => x.id == q.id)) {
+              change(() => g.quests.add(q));
+            }
+          },
+          check: (q) => change(() {
+            g.toggle(q, now);
+            if (g.done(q, now)) collectAchievements(g, now);
+          }),
+          onDuels: useDuels,
+          server: (path, {String method = 'GET', Object? body}) async {
+            // Las marcas salen de la copia del servidor: que esté al día.
+            if (dirty) await sync();
+            return api(
+              path,
+              method: method,
+              body: body,
+              expectedUser: widget.uid,
+            );
+          },
+        ),
+      ),
+    );
+    if (mounted) setState(() {});
+  }
+
   /// Aplica lo marcado como hecho desde los widgets y los avisos.
   Future<void> applyPending() async {
     if (!androidPhone || !mounted || damaged || loggingOut || loadingAccount) {
@@ -753,6 +839,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       if (mounted && !dirty) {
         syncStatus = 'Sincronizado';
         unawaited(addBirthdays());
+        // Lo que no se pudo crear con cambios pendientes, ahora sí.
+        if (_duelsLoaded) adoptDuels(duels);
+        unawaited(checkDuels());
       }
     } catch (e) {
       syncStatus = e is StateError && e.message == 'older-state'
@@ -1205,7 +1294,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   }
 
   Widget streak() {
-    final visits = g.streak(now);
+    final run = g.run(now), visits = run.days;
     return Panel(
       Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1241,6 +1330,32 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                 : 'Completa tus tareas para sumar un día.',
             style: TextStyle(fontSize: 13, color: context.lq.subtle),
           ),
+          const SizedBox(height: 8),
+          Semantics(
+            container: true,
+            child: Row(
+              children: [
+                Icon(
+                  run.shields > 0 ? Icons.shield : Icons.shield_outlined,
+                  size: 18,
+                  color: context.lq.lilac,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    [
+                      run.shields == 1
+                          ? '1 protector'
+                          : '${run.shields} protectores',
+                      if (run.shields < shieldMax)
+                        'otro en ${run.toNext} ${run.toNext == 1 ? "día" : "días"}',
+                    ].join(' · '),
+                    style: TextStyle(fontSize: 13, color: context.lq.subtle),
+                  ),
+                ),
+              ],
+            ),
+          ),
           const SizedBox(height: 15),
           Row(
             children: [
@@ -1248,6 +1363,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                 Expanded(
                   child: weekDay(
                     DateTime(now.year, now.month, now.day + i - now.weekday),
+                    run.saved,
                   ),
                 ),
             ],
@@ -1257,8 +1373,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     );
   }
 
-  Widget weekDay(DateTime d) {
+  Widget weekDay(DateTime d, Set<String> saved) {
     final done = g.completeDay(d), active = dayKey(d) == dayKey(now);
+    final shielded = !done && saved.contains(dayKey(d));
     return Semantics(
       container: true,
       button: true,
@@ -1267,6 +1384,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         pretty(d),
         if (done)
           'Racha conseguida'
+        else if (shielded)
+          'Salvado con un protector'
         else if (g.rest(d))
           'Día de descanso'
         else if (dayKey(d).compareTo(dayKey(now)) <= 0)
@@ -1319,6 +1438,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                     ),
                     child: done
                         ? Icon(Icons.check, size: 17, color: context.lq.ink)
+                        : shielded
+                        ? Icon(Icons.shield, size: 17, color: context.lq.lilac)
                         : FittedBox(
                             child: Text(
                               '${d.day}',
@@ -1362,6 +1483,12 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       panels: {
         'Nivel y experiencia': Adventure(g.xp, g.xpBetween(now, now)),
         'Misiones de hoy': quests(now),
+        'Retos': ChallengeCard(
+          game: g,
+          now: now,
+          duels: duels,
+          onOpen: openChallenges,
+        ),
         'Racha': streak(),
         'Concentración': FocusTimer(widget.prefs, space),
         'Agenda': insight(
@@ -2508,6 +2635,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     4 => SocialPage(
       frameColor: frameColor,
       sync: sync,
+      openChallenges: openChallenges,
       openFriends: () async {
         go(5);
         await WidgetsBinding.instance.endOfFrame;

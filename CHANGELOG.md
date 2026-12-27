@@ -2,6 +2,13 @@
 
 Cada apartado «Novedades de la X» es el texto que acompaña a la versión X en GitHub Releases.
 
+## Novedades de la 1.5.0
+
+- **Retos:** un reto de la semana para todos, desde Hoy o desde Ranking.
+- **Retos con amigos:** quién suma más XP o un hábito entre los dos, durante 3, 7 o 14 días.
+- **Protector de racha:** ganas uno por cada siete días cumplidos (máximo dos) y se gasta solo el día que falles.
+- En las listas de las notas ya se puede deshacer al quitar un elemento.
+
 ## Novedades de la 1.4.0
 
 - Al crear tu cuenta, un asistente en tres pasos: nombre y usuario (con propuesta automática si entras con Google), foto de perfil y calendario.

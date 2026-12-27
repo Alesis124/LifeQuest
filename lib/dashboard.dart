@@ -26,7 +26,13 @@ class _DashboardLayoutState extends State<DashboardLayout> {
     order = [...?widget.prefs.getStringList('$keyName-order')];
     order = order.toSet().toList();
     order.removeWhere((x) => !widget.panels.containsKey(x));
-    order.addAll(widget.panels.keys.where((x) => !order.contains(x)));
+    // Un panel nuevo aparece en su sitio, no al final de un orden guardado.
+    final keys = widget.panels.keys.toList();
+    for (var i = 0; i < keys.length; i++) {
+      if (!order.contains(keys[i])) {
+        order.insert(i.clamp(0, order.length), keys[i]);
+      }
+    }
     hidden = {...?widget.prefs.getStringList('$keyName-hidden')};
   }
 

@@ -96,6 +96,43 @@ void main() {
     },
   );
 
+  testWidgets('Quitar un elemento de una lista se puede deshacer', (t) async {
+    await open(t);
+    await tap(t, 'Lista');
+    await t.enterText(find.byType(TextField).at(1), 'Pan');
+    await tap(t, 'Añadir elemento');
+    await t.enterText(find.byType(TextField).at(2), 'Leche');
+    await tap(t, 'Añadir elemento');
+    await t.enterText(find.byType(TextField).at(3), 'Arroz');
+    String fields() => [
+      for (var i = 1; i <= 3; i++)
+        t.widget<TextField>(find.byType(TextField).at(i)).controller!.text,
+    ].join(',');
+    await t.tap(find.byTooltip('Quitar elemento').at(1));
+    await t.pumpAndSettle();
+    expect(find.text('Leche'), findsNothing);
+    await tap(t, 'Deshacer');
+    expect(fields(), 'Pan,Leche,Arroz');
+    // Cuando el aviso desaparece queda la flecha de arriba, y deshace de uno
+    // en uno.
+    await t.tap(find.byTooltip('Quitar elemento').first);
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Quitar elemento').first);
+    await t.pumpAndSettle();
+    await t.pump(const Duration(seconds: 7));
+    await t.pumpAndSettle();
+    expect(find.text('Elemento eliminado'), findsNothing);
+    await t.tap(find.byTooltip('Recuperar elemento eliminado'));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Recuperar elemento eliminado'));
+    await t.pumpAndSettle();
+    expect(fields(), 'Pan,Leche,Arroz');
+    expect(find.byTooltip('Recuperar elemento eliminado'), findsNothing);
+    await t.tap(find.byTooltip('Volver'));
+    await t.pumpAndSettle();
+    expect(find.text('Leche'), findsOneWidget);
+  });
+
   testWidgets('Dibujo, deshacer, rehacer y guardar en una nota sin texto', (
     t,
   ) async {

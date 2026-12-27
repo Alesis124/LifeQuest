@@ -103,6 +103,7 @@ const _guides = [
     [
       'Elige Texto, Lista, Audio, Dibujo o Imagen. El título es opcional. Los cambios se guardan automáticamente. Puedes volver atrás sin pulsar Guardar.',
       'En una lista marca lo que ya has hecho. Toca el contador de elementos marcados para desplegarlos y recuperar uno si te equivocaste.',
+      'Si quitas un elemento de una lista por error, toca Deshacer en el aviso o la flecha de arriba. Puedes recuperar varios, uno a uno, mientras sigas en la nota.',
       'Busca por el título, el texto o los elementos de la lista. Puedes escribir varias palabras y omitir las tildes.',
       'Pulsa la chincheta para fijar una nota al principio. Vuelve a tocarla para desfijarla. Usa la papelera de la nota si ya no la necesitas.',
       'Para un dibujo, traza con el dedo sobre el lienzo. Para adjuntar una foto o un audio, sigue las indicaciones del móvil.',
@@ -135,8 +136,21 @@ const _guides = [
       'El nivel total suma la experiencia de todas las temporadas. El nivel del pase solo cuenta la temporada actual. Una nueva temporada comienza el 1 de marzo, junio, septiembre y diciembre.',
       'Llegar al nivel 2 cuesta 200 XP en ambos casos. Cada salto posterior cuesta 5 XP más en el nivel total y 1 XP más en el pase. En Perfil puedes consultar cuánto falta para el siguiente nivel.',
       'Completa todas las tareas que cuentan para la racha del día para mantener tu racha. Los días sin tareas necesarias son de descanso.',
+      'Cada siete días cumplidos ganas un protector, y puedes guardar dos. Si un día no terminas, se gasta uno solo y la racha se mantiene, aunque ese día no suma.',
       'La llama se enciende al cumplir hoy. Cambia de naranja a rojo al pasar de 50 días y a violeta al superar 150. A los 365, 730 y 1000 días gana nuevos tonos y destellos. Si aún no has terminado hoy, sigues viendo el número de ayer.',
       'En Pase, pulsa Reclamar en cada rango que alcances. El pase se activa al comenzar la temporada. Las insignias que consigas aparecen en la vitrina de tu perfil.',
+    ],
+  ),
+  _Guide(
+    'hoy',
+    Icons.flag_outlined,
+    'Retos',
+    'Hoy › Retos o Ranking › Retos',
+    'reto semanal semana amigos competir duelo hábito experiencia',
+    [
+      'El reto de la semana es el mismo para todos y cambia cada lunes. Pulsa Apuntarme y marca Hecho hoy los días que lo cumplas. No afecta a tu racha.',
+      'Con una cuenta puedes retar a un amigo a ver quién suma más XP o a cumplir un hábito los dos, durante 3, 7 o 14 días. Empieza cuando acepta.',
+      'Al aceptar, cada uno ve la marca del otro en ese reto, aunque no comparta sus estadísticas. En los retos de hábito se crea una tarea diaria: márcala como las demás.',
     ],
   ),
   _Guide(

@@ -23,6 +23,9 @@ Tareas sueltas o que se repiten (por días de la semana, del mes o cada cierto n
 ### Progreso y amigos
 
 - Experiencia, nivel total y racha de días.
+- Protectores de racha: cada siete días cumplidos ganas uno, y te cubre el día que falles.
+- Reto de la semana, el mismo para todos.
+- Retos con amigos: quién suma más XP o un hábito entre los dos.
 - Un pase por temporada con rangos que reclamar, y logros (algunos secretos).
 - Amigos por usuario, código o QR, y clasificación del día, la semana, el mes o la temporada.
 - Imagen de tu progreso para compartir.
@@ -37,7 +40,7 @@ Tareas sueltas o que se repiten (por días de la semana, del mes o cada cierto n
 
 ### Notas
 
-Texto, listas, audio, dibujo e imágenes, con búsqueda y notas fijadas. Puedes compartirlas con Google Keep y exportar notas y tareas a JSON o CSV.
+Texto, listas, audio, dibujo e imágenes, con búsqueda, notas fijadas y deshacer en las listas. Puedes compartirlas con Google Keep y exportar notas y tareas a JSON o CSV.
 
 ### Widgets y avisos
 

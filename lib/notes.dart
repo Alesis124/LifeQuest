@@ -311,7 +311,8 @@ class NotesBoard extends StatelessWidget {
             ? -1
             : 1,
       );
-    final tags = {for (final m in entries.values) ...tagsOf(m)}.toList()..sort();
+    final tags = {for (final m in entries.values) ...tagsOf(m)}.toList()
+      ..sort();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -551,10 +552,11 @@ class _EditorState extends State<MemoPage> with WidgetsBindingObserver {
   Timer? timer, playTimer;
   NoteLine? focused;
   final _fields = <NoteLine, (TextEditingController, FocusNode)>{};
-  (TextEditingController, FocusNode) _field(NoteLine line) => _fields.putIfAbsent(
-    line,
-    () => (TextEditingController(text: line.text), FocusNode()),
-  );
+  (TextEditingController, FocusNode) _field(NoteLine line) =>
+      _fields.putIfAbsent(
+        line,
+        () => (TextEditingController(text: line.text), FocusNode()),
+      );
   @override
   void initState() {
     super.initState();
@@ -633,6 +635,41 @@ class _EditorState extends State<MemoPage> with WidgetsBindingObserver {
       note.lines = [
         for (final line in note.lines) line.done ? line : pending[next++],
       ];
+    });
+  }
+
+  /// Filas quitadas mientras la nota está abierta, para poder recuperarlas.
+  final _removed = <(NoteLine, int)>[];
+
+  void _remove(NoteLine line) {
+    final index = note.lines.indexOf(line);
+    if (index < 0 || _leaving) return;
+    final written = line.text.trim().isNotEmpty;
+    edit(() {
+      note.lines.removeAt(index);
+      if (focused == line) focused = null;
+      if (written) _removed.add((line, index));
+    });
+    if (!written) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: const Text('Elemento eliminado'),
+          persist: false,
+          duration: const Duration(seconds: 6),
+          action: SnackBarAction(label: 'Deshacer', onPressed: _restore),
+        ),
+      );
+  }
+
+  void _restore() {
+    if (!mounted || _leaving || _removed.isEmpty) return;
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    final (line, index) = _removed.removeLast();
+    edit(() {
+      note.lines.insert(index.clamp(0, note.lines.length), line);
+      if (line.done) expanded = true;
     });
   }
 
@@ -810,6 +847,8 @@ class _EditorState extends State<MemoPage> with WidgetsBindingObserver {
   Future<void> leave() async {
     if (waiting || _leaving) return;
     _leaving = true;
+    if (_removed.isNotEmpty)
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
     FocusScope.of(context).unfocus();
     if (recording) await record();
     if (!mounted) return;
@@ -888,7 +927,7 @@ class _EditorState extends State<MemoPage> with WidgetsBindingObserver {
         IconButton(
           tooltip: 'Quitar elemento',
           icon: const Icon(Icons.close, size: 18),
-          onPressed: () => edit(() => note.lines.remove(line)),
+          onPressed: () => _remove(line),
         ),
       ],
     );
@@ -913,6 +952,13 @@ class _EditorState extends State<MemoPage> with WidgetsBindingObserver {
             style: const TextStyle(fontSize: 19),
           ),
           actions: [
+            // Sigue disponible cuando el aviso de abajo ya se ha ido.
+            if (_removed.isNotEmpty)
+              IconButton(
+                tooltip: 'Recuperar elemento eliminado',
+                onPressed: _restore,
+                icon: const Icon(Icons.undo_rounded),
+              ),
             IconButton(
               tooltip: note.pinned ? 'Desfijar' : 'Fijar',
               onPressed: () => edit(() => note.pinned = !note.pinned),

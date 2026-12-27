@@ -38,6 +38,7 @@ def db():
             schema(c)
             avatars.schema(c)
             c.execute('CREATE TABLE IF NOT EXISTS profile_bios(uid TEXT PRIMARY KEY REFERENCES profiles(uid) ON DELETE CASCADE, bio TEXT NOT NULL)')
+            c.execute('CREATE TABLE IF NOT EXISTS challenges(id INTEGER PRIMARY KEY AUTOINCREMENT, creator TEXT NOT NULL REFERENCES profiles(uid) ON DELETE CASCADE, rival TEXT NOT NULL REFERENCES profiles(uid) ON DELETE CASCADE, kind TEXT NOT NULL, title TEXT NOT NULL, days INTEGER NOT NULL, start TEXT)')
             c.execute('CREATE TABLE IF NOT EXISTS user_settings(uid TEXT PRIMARY KEY REFERENCES profiles(uid) ON DELETE CASCADE, data TEXT NOT NULL)')
         yield c
 
@@ -77,6 +78,11 @@ class ProfileChange(Name):
 
 class Visibility(BaseModel):visible:bool
 class Settings(BaseModel):settings:dict
+class NewChallenge(BaseModel):
+    name:str=Field(max_length=64)
+    kind:str
+    title:str=Field(default='',max_length=80)
+    days:int
 class Snapshot(BaseModel):
     only_empty:bool=False
     revision:int=Field(ge=0,strict=True)
@@ -261,6 +267,91 @@ def ranking(period:str='day',uid=Depends(identity)):
         rows=c.execute('SELECT name,state FROM profiles WHERE uid=? OR (visible=1 AND uid IN (SELECT CASE WHEN sender=? THEN receiver ELSE sender END FROM links WHERE accepted=1 AND (sender=? OR receiver=?)))',(uid,uid,uid,uid)).fetchall()
     return sorted([{'name':r['name'],**scores(r['state'],today,period)} for r in rows],key=lambda x:(-x['xp'],x['name']))
 
+
+def today_madrid():
+    return datetime.now(ZoneInfo('Europe/Madrid')).date()
+
+def challenge_score(raw, challenge, first, last):
+    """XP ganada entre dos fechas, o días en que se cumplió el hábito."""
+    state = json.loads(raw or '{}')
+    totals = {}
+    habit = f"reto-f{challenge['id']}@"
+    for key,v in state.get('completions',{}).items():
+        try:
+            day = date.fromisoformat(v['date']); xp = v['xp']
+            if not first <= day <= last or key.rsplit('@',1)[-1] != day.isoformat():
+                continue
+            if challenge['kind'] == 'habit':
+                if key.startswith(habit): totals[day] = 1
+            elif type(xp) == int and xp in (10,25,50,100):
+                totals[day] = min(1000, totals.get(day,0) + xp)
+        except (ValueError,TypeError,KeyError,AttributeError):
+            continue
+    return sum(totals.values())
+
+def friends_of_each_other(c, a, b):
+    return c.execute('SELECT 1 FROM links WHERE accepted=1 AND ((sender=? AND receiver=?) OR (sender=? AND receiver=?))',(a,b,b,a)).fetchone() is not None
+
+@app.get('/challenges')
+def challenges(uid=Depends(identity)):
+    today = today_madrid()
+    out = []
+    with db() as c:
+        for row in c.execute('SELECT * FROM challenges WHERE creator=? OR rival=? ORDER BY id DESC',(uid,uid)).fetchall():
+            other = row['rival'] if row['creator'] == uid else row['creator']
+            # Si dejáis de ser amigos, el reto deja de verse y de compartir nada.
+            if not friends_of_each_other(c, uid, other):
+                continue
+            people = {p['uid']:p for p in c.execute('SELECT uid,name,state FROM profiles WHERE uid IN (?,?)',(uid,other))}
+            item = {'id':row['id'],'kind':row['kind'],'title':row['title'],'days':row['days'],
+                    'name':people[other]['name'],'incoming':row['rival'] == uid,
+                    'accepted':row['start'] is not None,'mine':0,'theirs':0,'over':False}
+            if row['start']:
+                first = date.fromisoformat(row['start'])
+                last = first + timedelta(days=row['days'] - 1)
+                item.update(start=first.isoformat(), end=last.isoformat(), over=today > last,
+                            left=max(0,(last - today).days + 1),
+                            mine=challenge_score(people[uid]['state'], row, first, last),
+                            theirs=challenge_score(people[other]['state'], row, first, last))
+            out.append(item)
+    return out
+
+@app.post('/challenges')
+def create_challenge(v:NewChallenge, uid=Depends(identity)):
+    title = ' '.join(v.title.split())
+    if v.kind not in ('xp','habit') or not 1 <= v.days <= 30 or (v.kind == 'habit' and not title):
+        raise HTTPException(422,'Invalid challenge')
+    with db() as c:
+        c.execute('BEGIN IMMEDIATE')
+        other = target(c, v.name, uid)
+        if not friends_of_each_other(c, uid, other):
+            raise HTTPException(403,'Not friends')
+        # Entre dos personas, como mucho cinco retos sin terminar.
+        open_now = 0
+        for row in c.execute('SELECT start,days FROM challenges WHERE (creator=? AND rival=?) OR (creator=? AND rival=?)',(uid,other,other,uid)):
+            if not row['start'] or date.fromisoformat(row['start']) + timedelta(days=row['days']) > today_madrid():
+                open_now += 1
+        if open_now >= 5:
+            raise HTTPException(409,'Too many challenges')
+        c.execute('INSERT INTO challenges(creator,rival,kind,title,days) VALUES(?,?,?,?,?)',(uid,other,v.kind,title if v.kind == 'habit' else '',v.days))
+    return {'ok':True}
+
+@app.post('/challenges/{challenge}/accept')
+def accept_challenge(challenge:int, uid=Depends(identity)):
+    with db() as c:
+        c.execute('BEGIN IMMEDIATE')
+        row = c.execute('SELECT creator FROM challenges WHERE id=? AND rival=? AND start IS NULL',(challenge,uid)).fetchone()
+        if not row or not friends_of_each_other(c, uid, row['creator']):
+            raise HTTPException(404,'Challenge not found')
+        c.execute('UPDATE challenges SET start=? WHERE id=?',(today_madrid().isoformat(),challenge))
+    return {'ok':True}
+
+@app.post('/challenges/{challenge}/remove')
+def remove_challenge(challenge:int, uid=Depends(identity)):
+    with db() as c:
+        if not c.execute('DELETE FROM challenges WHERE id=? AND (creator=? OR rival=?)',(challenge,uid,uid)).rowcount:
+            raise HTTPException(404,'Challenge not found')
+    return {'ok':True}
 
 def ensure_firebase():
     with firebase_lock:

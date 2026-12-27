@@ -62,6 +62,7 @@ class SocialPage extends StatefulWidget {
   final Future<void> Function(bool)? changeVisibility;
   final Future<String> Function(String)? sendInvite;
   final VoidCallback? openFriends;
+  final VoidCallback? openChallenges;
   final Color? frameColor;
   const SocialPage({
     this.frameColor,
@@ -71,6 +72,7 @@ class SocialPage extends StatefulWidget {
     this.changeVisibility,
     this.sendInvite,
     this.openFriends,
+    this.openChallenges,
   });
   @override
   State<SocialPage> createState() => _SocialPageState();
@@ -148,8 +150,9 @@ class _SocialPageState extends State<SocialPage> {
       if (mounted) setState(() => visible = value);
     } catch (e) {
       if (mounted)
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(apiErrorMessage(e))));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(apiErrorMessage(e))));
     } finally {
       if (mounted) setState(() => writing = false);
     }
@@ -180,8 +183,9 @@ class _SocialPageState extends State<SocialPage> {
         );
     } catch (e) {
       if (mounted)
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(friendIssue(e))));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(friendIssue(e))));
     } finally {
       if (mounted) setState(() => writing = false);
     }
@@ -199,6 +203,14 @@ class _SocialPageState extends State<SocialPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (widget.openChallenges != null) ...[
+          FilledButton.tonalIcon(
+            onPressed: widget.openChallenges,
+            icon: const Icon(Icons.flag_rounded),
+            label: const Text('Retos'),
+          ),
+          const SizedBox(height: 12),
+        ],
         LayoutBuilder(
           builder: (ctx, b) {
             final two =

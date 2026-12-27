@@ -83,6 +83,21 @@ class Quest {
   );
 }
 
+/// Un protector por cada siete días cumplidos, hasta dos. Cubre solo el día
+/// que falles: la racha se mantiene, pero ese día no suma.
+const shieldEvery = 7, shieldMax = 2;
+
+/// Los fallos anteriores a esta fecha rompen la racha como siempre.
+const shieldsSince = '2026-12-26';
+
+class StreakRun {
+  final int days, shields, toNext;
+
+  /// Días que un protector ha salvado.
+  final Set<String> saved;
+  const StreakRun(this.days, this.shields, this.toNext, this.saved);
+}
+
 class Season {
   final DateTime start, end;
   final int number;
@@ -159,10 +174,7 @@ class Showcase {
   bool hideAchievements = false;
   List<String>? passes; // inicio de cada temporada, en el orden elegido
   bool get isEmpty =>
-      earned.isEmpty &&
-      pinned == null &&
-      !hideAchievements &&
-      passes == null;
+      earned.isEmpty && pinned == null && !hideAchievements && passes == null;
   Map<String, dynamic> toJson() => {
     if (earned.isNotEmpty) 'earned': earned.toList()..sort(),
     if (pinned != null) 'pinned': pinned,
@@ -300,22 +312,73 @@ class Game {
   }
 
   bool rest(DateTime d) => !due(d).any((q) => q.required);
-  int streak(DateTime now) {
-    var d = dateOnly(now);
-    if (!completeDay(d)) d = DateTime(d.year, d.month, d.day - 1);
-    var count = 0;
-    for (var i = 0; i < 3660; i++) {
-      if (completeDay(d)) {
-        count++;
-      } else if (!rest(d)) {
-        break;
-      }
-      d = DateTime(d.year, d.month, d.day - 1);
-      if (quests.isEmpty ||
-          quests.every((q) => dayKey(d).compareTo(q.start) < 0))
-        break;
+  int streak(DateTime now) => run(now).days;
+
+  /// La racha y sus protectores salen del historial: no se guarda nada aparte,
+  /// así que no hay nada que sincronizar.
+  StreakRun run(DateTime now) {
+    final today = dateOnly(now), todayKey = dayKey(today);
+    String? first;
+    for (final v in completions.values) {
+      final date = v['date'] as String;
+      if (first == null || date.compareTo(first) < 0) first = date;
     }
-    return count;
+    final saved = <String>{};
+    if (first == null) return StreakRun(0, 0, shieldEvery, saved);
+    final byId = {for (final q in quests) q.id: q};
+    final once = <String, List<Quest>>{}, repeating = <Quest>[];
+    for (final q in quests) {
+      if (q.frequency == 'once') {
+        (once[q.start] ??= []).add(q);
+      } else {
+        repeating.add(q);
+      }
+    }
+    final arrivals = <String, List<Quest>>{};
+    for (final e in moved.entries) {
+      final q = byId[e.key.split('@').first];
+      if (q != null) (arrivals[e.value] ??= []).add(q);
+    }
+    var days = 0, shields = 0, since = 0;
+    final oldest = DateTime(today.year - 10, today.month, today.day);
+    var d = dateOnly(DateTime.parse(first));
+    if (d.isBefore(oldest)) d = oldest;
+    for (; !d.isAfter(today); d = DateTime(d.year, d.month, d.day + 1)) {
+      final date = dayKey(d);
+      var required = 0, missing = 0;
+      for (final q in <Quest>{
+        ...?once[date],
+        for (final q in repeating)
+          if (q.due(d)) q,
+        ...?arrivals[date],
+      }) {
+        final k = '${q.id}@$date';
+        if (!q.required || moved.containsKey(k)) continue;
+        if (q.frequency == 'once' &&
+            !q.due(d) &&
+            !(arrivals[date]?.contains(q) ?? false))
+          continue;
+        required++;
+        if (!completions.containsKey(k)) missing++;
+      }
+      // Día de descanso: ni suma ni rompe.
+      if (required == 0) continue;
+      if (missing == 0) {
+        days++;
+        if (++since == shieldEvery) {
+          since = 0;
+          if (shields < shieldMax) shields++;
+        }
+      } else if (date == todayKey) {
+        break;
+      } else if (days > 0 && shields > 0 && date.compareTo(shieldsSince) >= 0) {
+        shields--;
+        saved.add(date);
+      } else {
+        days = shields = since = 0;
+      }
+    }
+    return StreakRun(days, shields, shieldEvery - since, saved);
   }
 
   Set<String> get completedDays => completions.values
