@@ -28,6 +28,8 @@ Tareas sueltas o que se repiten (por días de la semana, del mes o cada cierto n
 - Retos con amigos: quién suma más XP o un hábito entre los dos.
 - Un pase por temporada con rangos que reclamar, y logros (algunos secretos).
 - Amigos por usuario, código o QR, y clasificación del día, la semana, el mes o la temporada.
+- Perfil de cada persona con su foto, biografía, niveles, racha y logros.
+- Cuenta pública o privada: en privada, solo tus amigos ven tu perfil.
 - Imagen de tu progreso para compartir.
 
 <img src="assets/help/compartir.png" alt="Compartir progreso" width="240">
@@ -78,7 +80,7 @@ En **Agenda** pulsa **Conectar calendario** y elige calendarios visibles y sincr
 
 ## Tus datos
 
-Sin cuenta, todo se queda en el dispositivo. Con cuenta, tu progreso se sincroniza con el servidor de LifeQuest, que también guarda qué calendarios elegiste. Las fotos y audios de las notas se guardan en los archivos privados de la app y se pierden al desinstalarla. En **Perfil › Ajustes › Tus datos** puedes hacer una copia.
+Sin cuenta, todo se queda en el dispositivo. Con cuenta, tu progreso se sincroniza con el servidor de LifeQuest, que también guarda qué calendarios elegiste. La cuenta se puede eliminar, con todos sus datos, desde **Ajustes › Eliminar cuenta**. Las fotos y audios de las notas se guardan en los archivos privados de la app y se pierden al desinstalarla. En **Perfil › Ajustes › Tus datos** puedes hacer una copia.
 
 ## Desarrollo
 

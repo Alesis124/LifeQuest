@@ -35,6 +35,9 @@ import 'cache.dart';
 import 'vector.dart';
 import 'identity.dart';
 import 'friends.dart';
+import 'friends_page.dart';
+import 'delete_account.dart';
+import 'privacy.dart';
 import 'profile_summary.dart';
 import 'manual.dart';
 import 'dashboard.dart';
@@ -336,7 +339,6 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   final eventDays = ValueNotifier<Set<String>>({});
   // Keep the same observer and connection while the month moves beside the day.
   final _calendarKey = GlobalKey<DeviceCalendarState>();
-  final _friendsKey = GlobalKey<FriendsPanelState>();
   DateTime selected = DateTime.now(), lastDay = DateTime.now();
   Timer? timer, soon;
   bool loadingAccount = false, importing = false;
@@ -446,12 +448,47 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       if (value == null) return;
       Navigator.of(context).popUntil((r) => r.isFirst);
       go(5);
-      await WidgetsBinding.instance.endOfFrame;
-      final c = _friendsKey.currentContext;
-      if (!mounted || c == null || !c.mounted) return;
-      await Scrollable.ensureVisible(c);
-      if (mounted) await _friendsKey.currentState?.receive(value);
+      await openFriends(link: value);
     } catch (_) {}
+  }
+
+  /// El apartado de amigos. Con un enlace recibido o para añadir a alguien,
+  /// sigue ahí mismo una vez abierto.
+  Future<void> openFriends({String? link, bool add = false}) async {
+    // Una clave por visita: la anterior puede estar aún cerrándose.
+    final panel = GlobalKey<FriendsPanelState>();
+    unawaited(
+      Navigator.of(context)
+          .push<void>(
+            MaterialPageRoute(
+              builder: (routeContext) => FriendsPage(
+                panelKey: panel,
+                prefs: widget.prefs,
+                local: local,
+                name: '@${person(local, widget.prefs).handle}',
+                career: career,
+                pass: pass,
+                onBio: cacheBio,
+                openRanking: () {
+                  Navigator.of(routeContext).pop();
+                  go(4);
+                },
+              ),
+            ),
+          )
+          .then((_) {
+            // Al volver, el resumen del perfil se vuelve a pedir.
+            if (mounted) setState(() => profileVersion++);
+          }),
+    );
+    if (link == null && !add) return;
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
+    if (link != null) {
+      await panel.currentState?.receive(link);
+    } else {
+      await panel.currentState?.add();
+    }
   }
 
   Future<void> cacheBio(String value) async {
@@ -909,6 +946,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       }
       if (mounted && !dirty) {
         syncStatus = tr('Sincronizado', 'Synced');
+        unawaited(publishStreak());
         unawaited(addBirthdays());
         // Lo que no se pudo crear con cambios pendientes, ahora sí.
         if (_duelsLoaded) adoptDuels(duels);
@@ -926,6 +964,26 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         soon?.cancel();
         soon = Timer(const Duration(milliseconds: 300), sync);
       }
+    }
+  }
+
+  /// La racha que se ve en tu perfil la calcula la
+  /// app; se manda solo cuando cambia, como mucho una vez al día.
+  Future<void> publishStreak() async {
+    final value = g.streak(now);
+    final key = 'lq-card-${widget.uid}';
+    final stamp = '$value|${dayKey(now)}';
+    if (widget.prefs.getString(key) == stamp) return;
+    try {
+      await api(
+        '/card',
+        method: 'PUT',
+        body: {'streak': value},
+        expectedUser: widget.uid,
+      );
+      if (mounted && !loggingOut) await widget.prefs.setString(key, stamp);
+    } catch (_) {
+      // Un servidor antiguo o sin conexión: se intenta en otro momento.
     }
   }
 
@@ -2141,6 +2199,15 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           lit: g.completeDay(now),
         ),
         const SizedBox(height: 10),
+        if (!local || androidPhone) ...[
+          FriendsEntry(
+            key: ValueKey('friends-$profileVersion'),
+            prefs: widget.prefs,
+            local: local,
+            onOpen: openFriends,
+          ),
+          const SizedBox(height: 10),
+        ],
         ProfileShowcase(
           game: g,
           now: now,
@@ -2163,17 +2230,6 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           label: Text(tr('Compartir progreso', 'Share progress')),
         ),
         const SizedBox(height: 10),
-        if (!local || androidPhone)
-          FriendsPanel(
-            key: _friendsKey,
-            onBio: cacheBio,
-            prefs: widget.prefs,
-            local: local,
-            name: '@${who.handle}',
-            career: career,
-            pass: pass,
-            openRanking: () => go(4),
-          ),
         if (!local) const ProfileArchives(),
       ],
     );
@@ -2317,6 +2373,75 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       );
       await refreshReminders();
     }
+  }
+
+  /// Borra la cuenta en el servidor y en Firebase. Lo de este dispositivo se
+  /// limpia después, cuando ya no hay nada que pueda volver a subirse.
+  Future<bool> eraseOnline(LifeUser user, String? password) async {
+    if (!await user.confirmIdentity(password: password)) return false;
+    if (LifeSession.current?.uid != widget.uid) {
+      throw StateError(
+        tr('La cuenta ha cambiado.', 'The account has changed.'),
+      );
+    }
+    // Que ninguna sincronización en marcha vuelva a escribir los datos.
+    loggingOut = true;
+    soon?.cancel();
+    try {
+      await cache.queue;
+      await _syncInFlight;
+      final result = await api(
+        '/account',
+        method: 'DELETE',
+        expectedUser: widget.uid,
+      );
+      if (result is! Map || result['auth_deleted'] != true) {
+        try {
+          await user.deleteSignIn();
+        } catch (_) {
+          throw StateError(signInLeft);
+        }
+      }
+    } catch (_) {
+      loggingOut = false;
+      rethrow;
+    }
+    return true;
+  }
+
+  Future<void> deleteAccount(BuildContext ctx) async {
+    final user = LifeSession.current;
+    if (local || loggingOut || importing || user?.uid != widget.uid) return;
+    final gone = await askDeleteAccount(
+      ctx,
+      email: user!.email,
+      password: portableAuth || user.providers.contains('password'),
+      google: !portableAuth && user.providers.contains('google.com'),
+      erase: (password) => eraseOnline(user, password),
+    );
+    if (!gone || !mounted) return;
+    final prefs = widget.prefs, uid = widget.uid;
+    try {
+      await notices.timeout(const Duration(seconds: 20));
+      await Reminders.refresh(g, enabled: false);
+      await Reminders.comeback(g, enabled: false);
+    } catch (_) {}
+    try {
+      await QuestWidget.clear();
+    } catch (_) {}
+    if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
+    try {
+      await LifeSession.signOut();
+      if (androidPhone) await googleClient().signOut();
+    } catch (_) {}
+    await forgetAccount(prefs, uid);
+    appMessenger.currentState?.showSnackBar(
+      SnackBar(
+        content: Text(
+          tr('Tu cuenta se ha eliminado.', 'Your account was deleted.'),
+        ),
+      ),
+    );
   }
 
   Future<void> importLocal(BuildContext ctx) async {
@@ -2594,9 +2719,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
             if (mounted && _calendarKey.currentState?.busy == false)
               await _calendarKey.currentState?.connect();
           case 'amigos':
-            final c = _friendsKey.currentContext;
-            if (c != null && c.mounted) await Scrollable.ensureVisible(c);
-            if (mounted) await _friendsKey.currentState?.add();
+            await openFriends(add: true);
           case 'ia':
             await openAi();
         }
@@ -2651,6 +2774,18 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                   if (ctx.mounted) reload();
                 },
               ),
+              if (!local)
+                OptionRow(
+                  tr('Tu cuenta', 'Your account'),
+                  Icons.lock_person_outlined,
+                  tr('Privacidad de la cuenta', 'Account privacy'),
+                  tr('Cuenta pública o privada', 'Public or private account'),
+                  tr(
+                    'privacidad publico privado quien ve mi perfil',
+                    'privacy public private who sees my profile',
+                  ),
+                  () => push(const PrivacyPage()),
+                ),
               if (!local || androidPhone) ...[
                 OptionRow(
                   tr('Tu cuenta', 'Your account'),
@@ -2931,6 +3066,19 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                 closeSession,
                 alert: true,
               ),
+              if (!local)
+                OptionRow(
+                  tr('Sesión', 'Session'),
+                  Icons.person_off_outlined,
+                  tr('Eliminar cuenta', 'Delete account'),
+                  tr(
+                    'Borra tu cuenta y sus datos para siempre',
+                    'Deletes your account and its data for good',
+                  ),
+                  tr('borrar baja cerrar cuenta', 'remove close account'),
+                  () => deleteAccount(ctx),
+                  alert: true,
+                ),
             ];
           },
         ),
@@ -3013,13 +3161,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       frameColor: frameColor,
       sync: sync,
       openChallenges: openChallenges,
-      openFriends: () async {
-        go(5);
-        await WidgetsBinding.instance.endOfFrame;
-        final c = _friendsKey.currentContext;
-        if (mounted && c != null && c.mounted)
-          await Scrollable.ensureVisible(c);
-      },
+      openFriends: openFriends,
     ),
     _ => profile(),
   };

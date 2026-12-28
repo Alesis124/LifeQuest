@@ -17,7 +17,7 @@ Map entry(String name, int xp) => {
   'level': 4,
   'season_level': 2,
 };
-const own = {'name': 'Vera', 'visible': 0, 'code': 'AABB1234DE'};
+const own = {'name': 'Vera', 'code': 'AABB1234DE'};
 
 void main() {
   test('Código reversible para las cuentas antiguas y QR actual', () {
@@ -152,9 +152,9 @@ void main() {
     },
   );
   testWidgets(
-    'Un participante, solo progreso. Visibilidad voluntaria y cambio rápido de periodo',
+    'Un participante, solo progreso y cambio rápido de periodo',
     (t) async {
-      var writes = 0, syncs = 0;
+      var syncs = 0;
       final slow = Completer<List>();
       await t.pumpWidget(
         app(
@@ -167,10 +167,6 @@ void main() {
               if (path.endsWith('week')) return slow.future;
               return [entry('Vera', path.endsWith('month') ? 250 : 0)];
             },
-            changeVisibility: (v) async {
-              expect(v, isTrue);
-              writes++;
-            },
           ),
         ),
       );
@@ -179,11 +175,8 @@ void main() {
       expect(find.byType(QrImageView), findsNothing);
       expect(find.text('Tu posición'), findsNothing);
       expect(find.text('Clasificación'), findsNothing);
-      expect(find.textContaining('son privados'), findsOneWidget);
-      await t.tap(find.byType(SwitchListTile));
-      await t.pumpAndSettle();
-      expect(writes, 1);
-      expect(find.textContaining('pueden ver'), findsOneWidget);
+      // La privacidad se cambia en Ajustes, no en el ranking.
+      expect(find.byType(SwitchListTile), findsNothing);
       await t.tap(find.text('Semana'));
       await t.pump();
       await t.tap(find.text('Mes'));

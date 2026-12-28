@@ -18,7 +18,7 @@ class ProgressTests(unittest.TestCase):
 
 
 class FriendLevelTests(unittest.TestCase):
-    def test_only_accepted_visible_contacts_show_levels(self):
+    def test_only_accepted_contacts_show_levels(self):
         import json
         import tempfile
         from datetime import datetime
@@ -38,8 +38,8 @@ class FriendLevelTests(unittest.TestCase):
             main.request(main.Name(name="ZZZ002"), "a")
             self.assertEqual(len(main.ranking("season", "a")), 1)
             main.accept(main.Name(name="Ana"), "b")
-            self.assertEqual(len(main.ranking("season", "a")), 1)
-            main.visibility(main.Visibility(visible=True), "b")
+            # Los amigos se ven aunque la cuenta sea privada.
+            main.privacy(main.Privacy(private=True), "b")
             rows = main.ranking("season", "a")
             friend = next(r for r in rows if r["name"] == "Dani")
             self.assertEqual((friend["level"], friend["season_level"]), (3, 4))

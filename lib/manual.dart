@@ -326,8 +326,8 @@ List<_Guide> get _guides => [
         'With an account you can challenge a friend to see who earns more XP or for both of you to keep a habit, for 3, 7 or 14 days. It starts when they accept.',
       ),
       tr(
-        'Al aceptar, cada uno ve la marca del otro en ese reto, aunque no comparta sus estadísticas. En los retos de hábito se crea una tarea diaria: márcala como las demás.',
-        'When you accept, each one sees the other\'s score in that challenge, even if they do not share their statistics. Habit challenges create a daily task: mark it like the others.',
+        'Al aceptar, cada uno ve la marca del otro en ese reto. En los retos de hábito se crea una tarea diaria: márcala como las demás.',
+        'When you accept, each one sees the other\'s score in that challenge. Habit challenges create a daily task: mark it like the others.',
       ),
     ],
   ),
@@ -346,8 +346,12 @@ List<_Guide> get _guides => [
         'When signed in, tap My code in Profile or Ranking. You can copy the 12 letters and numbers or share the QR code. In Add friend, write the @username or paste the code with or without spaces. You can also read a QR code and check the code before sending the request. Older 10-character codes are accepted.',
       ),
       tr(
-        'Acepta o rechaza solicitudes en Perfil. En Ranking compara los XP de hoy, la semana, el mes o la temporada. A igualdad de XP se comparte puesto. En Compartir mis estadísticas con amigos decides quién ve tu progreso.',
-        'Accept or decline requests in Profile. In Ranking compare the XP of today, the week, the month or the season. With equal XP the position is shared. In Share my statistics with friends you decide who sees your progress.',
+        'En Perfil toca Amigos: ahí están tu lista y las solicitudes. Toca a un amigo para ver su foto, biografía, niveles, racha y logros, o para quitarlo. Con Ver un perfil buscas a alguien por su usuario o código exactos. En Ranking compara los XP de hoy, la semana, el mes o la temporada. A igualdad de XP se comparte puesto.',
+        'In Profile tap Friends: your list and requests are there. Tap a friend to see their photo, bio, levels, streak and achievements, or to remove them. With View a profile you look someone up by their exact username or code. In Ranking compare the XP of today, the week, the month or the season. With equal XP the position is shared.',
+      ),
+      tr(
+        'Tu cuenta es pública: quien sepa tu usuario o tu código puede ver tu perfil. Para que solo lo vean tus amigos, activa Cuenta privada en Ajustes › Privacidad de la cuenta. Si envías una solicitud, esa persona puede verte para decidir.',
+        'Your account is public: anyone who knows your username or code can see your profile. So that only your friends see it, turn on Private account in Settings › Account privacy. If you send a request, that person can see you to decide.',
       ),
       tr(
         'En modo local, abre Mi tarjeta. Tu código tiene 12 letras y números. El QR de tu perfil local incluye tu usuario, niveles, temporada, fecha e identificador de amistad del dispositivo.',
@@ -416,6 +420,10 @@ List<_Guide> get _guides => [
       tr(
         'Pulsa Cerrar sesión y confirma. Para volver al perfil local desde la pantalla de acceso pulsa Usar solo este dispositivo e introduce la contraseña si la configuraste.',
         'Tap Sign out and confirm. To go back to the local profile from the sign-in screen tap Use only this device and enter the password if you set one.',
+      ),
+      tr(
+        'Para borrar una cuenta en línea abre Ajustes › Eliminar cuenta. Confirma el aviso y demuestra que eres tú con tu contraseña o con Google. Se borran para siempre tareas, progreso, notas, foto, amigos y retos. Tu Google Calendar no se toca.',
+        'To delete an online account open Settings › Delete account. Confirm the warning and prove it is you with your password or with Google. Tasks, progress, notes, photo, friends and challenges are deleted forever. Your Google Calendar is not touched.',
       ),
     ],
   ),

@@ -51,7 +51,7 @@ def close_seasons(c,today):
    for uid,xp,rank in c.execute('SELECT uid,xp,rank FROM season_results WHERE season_id=?',(sid,)).fetchall():
     c.execute('INSERT OR IGNORE INTO season_awards VALUES(?,?,?,?)',(uid,sid,rank,year))
     if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='links'").fetchone():
-     above=c.execute('SELECT COUNT(*) FROM season_results r JOIN profiles p ON p.uid=r.uid WHERE r.season_id=? AND r.xp>? AND p.visible=1 AND r.uid IN (SELECT CASE WHEN sender=? THEN receiver ELSE sender END FROM links WHERE accepted=1 AND (sender=? OR receiver=?))',(sid,xp,uid,uid,uid)).fetchone()[0]
+     above=c.execute('SELECT COUNT(*) FROM season_results r JOIN profiles p ON p.uid=r.uid WHERE r.season_id=? AND r.xp>? AND r.uid IN (SELECT CASE WHEN sender=? THEN receiver ELSE sender END FROM links WHERE accepted=1 AND (sender=? OR receiver=?))',(sid,xp,uid,uid,uid)).fetchone()[0]
      c.execute('UPDATE season_results SET friend_position=? WHERE season_id=? AND uid=?',(above+1,sid,uid))
    c.execute('UPDATE seasons SET closed=1 WHERE id=?',(sid,))
   d=end

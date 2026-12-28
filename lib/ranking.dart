@@ -61,7 +61,6 @@ class Standing {
 class SocialPage extends StatefulWidget {
   final Future<void> Function() sync;
   final Future<dynamic> Function(String) read;
-  final Future<void> Function(bool)? changeVisibility;
   final Future<String> Function(String)? sendInvite;
   final VoidCallback? openFriends;
   final VoidCallback? openChallenges;
@@ -71,7 +70,6 @@ class SocialPage extends StatefulWidget {
     super.key,
     required this.sync,
     this.read = api,
-    this.changeVisibility,
     this.sendInvite,
     this.openFriends,
     this.openChallenges,
@@ -84,7 +82,7 @@ class _SocialPageState extends State<SocialPage> {
   String period = 'day', name = '', error = '';
   String? code;
   List<Standing> rows = [];
-  bool visible = false, busy = true, writing = false, ready = false;
+  bool busy = true, writing = false, ready = false;
   int ticket = 0, revision = 0;
   Future<void>? _profileRequest;
 
@@ -105,7 +103,6 @@ class _SocialPageState extends State<SocialPage> {
     if (!mounted) return;
     name = p['name'] as String;
     code = onlineCardCode(p['code'] as String?);
-    visible = p['visible'] == 1 || p['visible'] == true;
     ready = true;
   }
 
@@ -137,26 +134,6 @@ class _SocialPageState extends State<SocialPage> {
       if (mounted && ticket == n) error = apiErrorMessage(e);
     } finally {
       if (mounted && ticket == n) setState(() => busy = false);
-    }
-  }
-
-  Future<void> visibility(bool value) async {
-    if (writing || busy) return;
-    setState(() => writing = true);
-    try {
-      if (widget.changeVisibility != null) {
-        await widget.changeVisibility!(value);
-      } else {
-        await api('/visibility', method: 'PUT', body: {'visible': value});
-      }
-      if (mounted) setState(() => visible = value);
-    } catch (e) {
-      if (mounted)
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(apiErrorMessage(e))));
-    } finally {
-      if (mounted) setState(() => writing = false);
     }
   }
 
@@ -387,8 +364,8 @@ class _SocialPageState extends State<SocialPage> {
                   Text(
                     solo
                         ? tr(
-                            'Solo tú apareces por ahora. Aquí verás a los amigos que compartan sus estadísticas.',
-                            'Only you appear for now. Friends who share their statistics will show up here.',
+                            'Solo tú apareces por ahora. Aquí verás a tus amigos cuando acepten la solicitud.',
+                            'Only you appear for now. Your friends will show up here once they accept.',
                           )
                         : tr(
                             'Invita a alguien para comparar vuestro progreso.',
@@ -419,34 +396,6 @@ class _SocialPageState extends State<SocialPage> {
               ),
               inset: 16,
             ),
-          const SizedBox(height: 14),
-          Panel(
-            SwitchListTile.adaptive(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 10),
-              title: Text(
-                tr(
-                  'Compartir mis estadísticas con amigos',
-                  'Share my statistics with friends',
-                ),
-                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
-              ),
-              subtitle: Text(
-                visible
-                    ? tr(
-                        'Tus amigos pueden ver tus XP y niveles.',
-                        'Your friends can see your XP and levels.',
-                      )
-                    : tr(
-                        'Tus XP y niveles son privados.',
-                        'Your XP and levels are private.',
-                      ),
-                style: TextStyle(color: c.subtle, fontSize: 13),
-              ),
-              value: visible,
-              onChanged: writing || busy ? null : visibility,
-            ),
-            inset: 5,
-          ),
           if (widget.openFriends != null)
             Align(
               alignment: Alignment.centerLeft,

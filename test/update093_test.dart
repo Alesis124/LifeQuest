@@ -200,6 +200,7 @@ void main() {
       await tap(t, find.text('Incluir foto de perfil'));
       expect(find.text('M'), findsOneWidget);
       await back(t);
+      await tap(t, find.byKey(const ValueKey('friends-entry')));
       await tap(t, find.text('Mi tarjeta'));
       expect(jsonDecode(data!)['name'], '@mercurio_3');
       expect(data, isNot(contains('Dato Personal')));
@@ -233,6 +234,7 @@ void main() {
       });
       final prefs = await open(t);
       await profile(t);
+      await tap(t, find.byKey(const ValueKey('friends-entry')));
       Future<void> put() async {
         await tap(t, find.byTooltip('Añadir amigo'));
         await t.enterText(

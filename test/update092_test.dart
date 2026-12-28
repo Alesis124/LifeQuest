@@ -62,7 +62,8 @@ void main() {
     expect(find.text('Nivel de pase 1'), findsNothing);
     expect(find.text('Amigos'), findsOneWidget);
     expect(find.text('Amigos · 0'), findsNothing);
-    expect(find.text('Añadir amigo'), findsOneWidget);
+    expect(find.byKey(const ValueKey('friends-entry')), findsOneWidget);
+    expect(find.text('Añadir amigo'), findsNothing);
     expect(find.text('Apariencia'), findsNothing);
     expect(find.text('Recordatorios locales'), findsNothing);
     await tap(t, find.byTooltip('Ajustes'));
@@ -189,6 +190,7 @@ void main() {
       });
       final prefs = await open(t);
       await profile(t);
+      await tap(t, find.byKey(const ValueKey('friends-entry')));
       Future<void> put(String code) async {
         await tap(t, find.byTooltip('Añadir amigo'));
         await t.enterText(find.byType(TextField).last, code);

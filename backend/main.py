@@ -1,4 +1,4 @@
-import os, sqlite3, json, secrets, re
+import os, sqlite3, json, secrets, re, time, hashlib
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 from contextlib import contextmanager, asynccontextmanager, closing, suppress
@@ -35,11 +35,16 @@ def db():
         c.row_factory=sqlite3.Row
         c.executescript('''CREATE TABLE IF NOT EXISTS profiles(uid TEXT PRIMARY KEY,name TEXT UNIQUE COLLATE NOCASE,code TEXT UNIQUE,visible INTEGER DEFAULT 0,revision INTEGER DEFAULT 0,state TEXT); CREATE TABLE IF NOT EXISTS snapshots(uid TEXT,revision INTEGER,state TEXT NOT NULL,PRIMARY KEY(uid,revision)); CREATE TABLE IF NOT EXISTS friend_aliases(code TEXT PRIMARY KEY COLLATE NOCASE,uid TEXT NOT NULL); CREATE TABLE IF NOT EXISTS links(sender TEXT,receiver TEXT,accepted INTEGER DEFAULT 0,PRIMARY KEY(sender,receiver));''')
         with schema_lock:
+            # Las cuentas son públicas salvo que su dueño las haga privadas.
+            if 'private' not in {r[1] for r in c.execute('PRAGMA table_info(profiles)')}:
+                c.execute('ALTER TABLE profiles ADD COLUMN private INTEGER NOT NULL DEFAULT 0')
             schema(c)
             avatars.schema(c)
             c.execute('CREATE TABLE IF NOT EXISTS profile_bios(uid TEXT PRIMARY KEY REFERENCES profiles(uid) ON DELETE CASCADE, bio TEXT NOT NULL)')
             c.execute('CREATE TABLE IF NOT EXISTS challenges(id INTEGER PRIMARY KEY AUTOINCREMENT, creator TEXT NOT NULL REFERENCES profiles(uid) ON DELETE CASCADE, rival TEXT NOT NULL REFERENCES profiles(uid) ON DELETE CASCADE, kind TEXT NOT NULL, title TEXT NOT NULL, days INTEGER NOT NULL, start TEXT)')
             c.execute('CREATE TABLE IF NOT EXISTS user_settings(uid TEXT PRIMARY KEY REFERENCES profiles(uid) ON DELETE CASCADE, data TEXT NOT NULL)')
+            c.execute('CREATE TABLE IF NOT EXISTS profile_cards(uid TEXT PRIMARY KEY REFERENCES profiles(uid) ON DELETE CASCADE, streak INTEGER NOT NULL, day TEXT NOT NULL)')
+            c.execute('CREATE TABLE IF NOT EXISTS deleted_accounts(digest TEXT PRIMARY KEY, at REAL NOT NULL)')
         yield c
 
 def bridged_code(old):
@@ -59,24 +64,42 @@ def friend_code(c):
             return code
     raise HTTPException(503,'Retry creating your profile')
 
-def identity(authorization:str=Header(default='')):
+def verified_token(authorization):
     if not authorization.startswith('Bearer '):raise HTTPException(401,'Authentication required')
     try:
         ensure_firebase()
-        token=auth.verify_id_token(authorization[7:],check_revoked=True)
+        return auth.verify_id_token(authorization[7:],check_revoked=True)
     except Exception:raise HTTPException(401,'Invalid Firebase session')
-    uid=token['uid']
+
+def digest(uid):
+    return hashlib.sha256(uid.encode('utf8')).hexdigest()
+
+def identity(authorization:str=Header(default='')):
+    uid=verified_token(authorization)['uid']
     with db() as c:
         if not c.execute('SELECT 1 FROM profiles WHERE uid=?',(uid,)).fetchone():
             c.execute('BEGIN IMMEDIATE')
+            # Una petición rezagada no debe resucitar una cuenta borrada.
+            if c.execute('SELECT 1 FROM deleted_accounts WHERE digest=?',(digest(uid),)).fetchone():
+                raise HTTPException(401,'Account deleted')
             c.execute('INSERT OR IGNORE INTO profiles(uid,name,code) VALUES(?,?,?)',(uid,'user_'+secrets.token_hex(6),friend_code(c)))
     return uid
+# Borrar la cuenta exige haber escrito la contraseña (o elegido Google) hace poco.
+RECENT_LOGIN_SECONDS = 600
+
+def fresh_identity(authorization:str=Header(default='')):
+    token=verified_token(authorization)
+    if time.time()-token.get('auth_time',0) > RECENT_LOGIN_SECONDS:
+        raise HTTPException(403,'Recent login required')
+    return token['uid']
+
 class Name(BaseModel):name:str=Field(min_length=3,max_length=64)
 class ProfileChange(Name):
     # Missing means "do not change". The empty string clears the bio.
     bio: str | None = Field(default=None, max_length=160)
 
 class Visibility(BaseModel):visible:bool
+class Privacy(BaseModel):private:bool=Field(strict=True)
 class Settings(BaseModel):settings:dict
 class NewChallenge(BaseModel):
     name:str=Field(max_length=64)
@@ -100,7 +123,7 @@ def health():return {'status':'ok'}
 @app.get('/profile')
 def profile(uid=Depends(identity)):
     with db() as c:
-        get='SELECT name,code,visible FROM profiles WHERE uid=?'
+        get='SELECT name,code,private FROM profiles WHERE uid=?'
         row=c.execute(get,(uid,)).fetchone()
         if len(row['code'])!=12:
             c.execute('BEGIN IMMEDIATE')
@@ -113,7 +136,9 @@ def profile(uid=Depends(identity)):
                 c.execute('UPDATE profiles SET code=? WHERE uid=?',(public,uid))
                 row=c.execute(get,(uid,)).fetchone()
         about=c.execute('SELECT bio FROM profile_bios WHERE uid=?',(uid,)).fetchone()
-        return {**dict(row), 'bio':about[0] if about else ''}
+        private=bool(row['private'])
+        # 'visible' lo siguen leyendo las versiones anteriores de la app.
+        return {'name':row['name'],'code':row['code'],'private':private,'visible':not private,'bio':about[0] if about else ''}
 def name_problem(c, name, uid):
     if not re.fullmatch(r'[A-Za-z0-9_]{3,32}',name) or re.fullmatch(r'user_[0-9a-f]{12}',name,re.I):
         return 'invalid'
@@ -176,10 +201,16 @@ def rename(v:ProfileChange, uid=Depends(identity)):
         elif bio == '':
             c.execute('DELETE FROM profile_bios WHERE uid=?',(uid,))
     return {'ok':True}
+def set_private(uid,private):
+    with db() as c:c.execute('UPDATE profiles SET private=?,visible=? WHERE uid=?',(int(private),int(not private),uid))
+    return {'ok':True}
+@app.put('/privacy')
+def privacy(v:Privacy,uid=Depends(identity)):
+    return set_private(uid,v.private)
 @app.put('/visibility')
 def visibility(v:Visibility,uid=Depends(identity)):
-    with db() as c:c.execute('UPDATE profiles SET visible=? WHERE uid=?',(int(v.visible),uid))
-    return {'ok':True}
+    """El interruptor de las versiones anteriores de la app."""
+    return set_private(uid,not v.visible)
 @app.get('/state')
 def state(uid=Depends(identity)):
     with db() as c:
@@ -249,22 +280,29 @@ def friends(uid=Depends(identity)):
         return [{k:v for k,v in dict(r).items() if v is not None} for r in rows]
 def season_start(d):
     return date(d.year-1,12,1) if d.month<3 else date(d.year,12 if d.month==12 else 3 if d.month<6 else 6 if d.month<9 else 9,1)
-def scores(raw,today,period):
-    state=json.loads(raw or '{}'); totals={}
+def daily_xp(state,today):
+    """XP válidos por día (con su tope) y cuántas tareas se han completado."""
+    totals={}; count=0
     for key,v in state.get('completions',{}).items():
         try:
             d=date.fromisoformat(v['date']);xp=v['xp']
             if key.rsplit('@',1)[-1]!=d.isoformat() or type(xp)!=int or xp not in (10,25,50,100) or d>today:continue
             totals[d]=min(1000,totals.get(d,0)+xp)
+            count+=1
         except (ValueError,TypeError,KeyError,AttributeError):continue
-    start={'day':today,'week':today-timedelta(days=today.weekday()),'month':today.replace(day=1),'season':season_start(today)}[period]
+    return totals,count
+def period_start(today,period):
+    return {'day':today,'week':today-timedelta(days=today.weekday()),'month':today.replace(day=1),'season':season_start(today)}[period]
+def scores(raw,today,period):
+    totals,_=daily_xp(json.loads(raw or '{}'),today)
+    start=period_start(today,period)
     return {'xp':sum(v for d,v in totals.items() if d>=start),'level':level_for(sum(totals.values())),'season_level':level_for(sum(v for d,v in totals.items() if d>=season_start(today)),season=True),'streak':0}
 @app.get('/ranking')
 def ranking(period:str='day',uid=Depends(identity)):
     if period not in ('day','week','month','season'):raise HTTPException(422,'Invalid period')
     today=datetime.now(ZoneInfo('Europe/Madrid')).date()
     with db() as c:
-        rows=c.execute('SELECT name,state FROM profiles WHERE uid=? OR (visible=1 AND uid IN (SELECT CASE WHEN sender=? THEN receiver ELSE sender END FROM links WHERE accepted=1 AND (sender=? OR receiver=?)))',(uid,uid,uid,uid)).fetchall()
+        rows=c.execute('SELECT name,state FROM profiles WHERE uid=? OR uid IN (SELECT CASE WHEN sender=? THEN receiver ELSE sender END FROM links WHERE accepted=1 AND (sender=? OR receiver=?))',(uid,uid,uid,uid)).fetchall()
     return sorted([{'name':r['name'],**scores(r['state'],today,period)} for r in rows],key=lambda x:(-x['xp'],x['name']))
 
 
@@ -353,6 +391,103 @@ def remove_challenge(challenge:int, uid=Depends(identity)):
             raise HTTPException(404,'Challenge not found')
     return {'ok':True}
 
+def shown_badges(state):
+    """Los logros que la persona enseña en su perfil, sin inventar ninguno."""
+    box=state.get('showcase')
+    if not isinstance(box,dict) or box.get('hideAchievements') is True:
+        return {'earned':[],'pinned':None}
+    def ids(value):
+        return [x for x in value if isinstance(x,str) and 0<len(x)<=32][:64] if isinstance(value,list) else None
+    return {'earned':ids(box.get('earned')) or [],'pinned':ids(box.get('pinned'))}
+
+def relation(c,viewer,owner):
+    if viewer==owner:return 'self'
+    row=c.execute('SELECT sender,accepted FROM links WHERE (sender=? AND receiver=?) OR (sender=? AND receiver=?) ORDER BY accepted DESC',(viewer,owner,owner,viewer)).fetchone()
+    if not row:return 'none'
+    if row['accepted']:return 'friend'
+    return 'outgoing' if row['sender']==viewer else 'incoming'
+
+def can_see(c,viewer,owner):
+    """Una cuenta pública la ve cualquiera. Una privada, sus amigos y las
+    personas a las que ella misma ha pedido amistad."""
+    if viewer==owner or relation(c,viewer,owner) in ('friend','incoming'):return True
+    row=c.execute('SELECT private FROM profiles WHERE uid=?',(owner,)).fetchone()
+    return bool(row) and not row['private']
+
+@app.get('/people/{name}')
+def person_profile(name:str,uid=Depends(identity)):
+    """El perfil de otra persona, buscada por su usuario o su código exactos."""
+    with db() as c:
+        other=target(c,name,uid)
+        row=c.execute('SELECT name,private,state FROM profiles WHERE uid=?',(other,)).fetchone()
+        item={'name':row['name'],'private':bool(row['private']),'relation':relation(c,uid,other),'open':can_see(c,uid,other)}
+        if not item['open']:
+            return item
+        about=c.execute('SELECT bio FROM profile_bios WHERE uid=?',(other,)).fetchone()
+        card=c.execute('SELECT streak,day FROM profile_cards WHERE uid=?',(other,)).fetchone()
+        try:
+            state=json.loads(row['state'] or '{}')
+        except ValueError:
+            state={}
+    today=today_madrid()
+    totals,count=daily_xp(state,today)
+    def since(period):
+        first=period_start(today,period)
+        return sum(v for d,v in totals.items() if d>=first)
+    total=sum(totals.values())
+    item.update(bio=about[0] if about else '',xp=total,level=level_for(total),
+                season_xp=since('season'),season_level=level_for(since('season'),season=True),
+                week_xp=since('week'),completed=count,badges=shown_badges(state))
+    if card:
+        item.update(streak=card['streak'],streak_day=card['day'])
+    return item
+
+class Card(BaseModel):
+    streak:int=Field(ge=0,le=3660,strict=True)
+
+@app.put('/card')
+def save_card(v:Card,uid=Depends(identity)):
+    """La racha la calcula la app (con sus protectores); aquí solo se guarda."""
+    with db() as c:
+        c.execute('INSERT INTO profile_cards(uid,streak,day) VALUES(?,?,?) ON CONFLICT(uid) DO UPDATE SET streak=excluded.streak,day=excluded.day',(uid,v.streak,today_madrid().isoformat()))
+    return {'ok':True}
+
+# Tablas con datos de una persona y la columna (o columnas) que la señalan.
+PERSONAL_TABLES = (
+    ('snapshots',('uid',)), ('friend_aliases',('uid',)), ('links',('sender','receiver')),
+    ('challenges',('creator','rival')), ('avatars',('uid',)), ('profile_bios',('uid',)),
+    ('profile_cards',('uid',)), ('user_settings',('uid',)), ('devices',('uid',)),
+    ('notifications',('uid',)), ('season_results',('uid',)), ('season_awards',('uid',)),
+    ('profiles',('uid',)),
+)
+
+def erase_sign_in(uid):
+    """Quita el acceso en Firebase. False si tiene que hacerlo la app."""
+    try:
+        ensure_firebase()
+        auth.delete_user(uid)
+        return True
+    except auth.UserNotFoundError:
+        return True
+    except Exception:
+        logging.exception('Could not delete the Firebase user')
+        return False
+
+@app.delete('/account')
+def delete_account(uid=Depends(fresh_identity)):
+    with db() as c:
+        c.execute('BEGIN IMMEDIATE')
+        for table,columns in PERSONAL_TABLES:
+            where=' OR '.join(f'{column}=?' for column in columns)
+            c.execute(f'DELETE FROM {table} WHERE {where}',(uid,)*len(columns))
+    signed_off=erase_sign_in(uid)
+    if signed_off:
+        # Basta con recordarlo mientras pueda quedar algún token sin caducar.
+        with db() as c:
+            c.execute('DELETE FROM deleted_accounts WHERE at<?',(time.time()-86400,))
+            c.execute('INSERT OR REPLACE INTO deleted_accounts VALUES(?,?)',(digest(uid),time.time()))
+    return {'ok':True,'auth_deleted':signed_off}
+
 def ensure_firebase():
     with firebase_lock:
         if not firebase_admin._apps:firebase_admin.initialize_app(options={'projectId':os.environ['FIREBASE_PROJECT_ID']})
@@ -402,7 +537,7 @@ def friend_avatar(name:str,uid=Depends(identity)):
     with db() as c:
         r=c.execute('SELECT uid FROM profiles WHERE name=? COLLATE NOCASE',(name,)).fetchone()
         if not r: raise HTTPException(404,'Avatar unavailable')
-        result=avatars.shared_avatar(c,uid,r['uid'])
+        result=avatars.shared_avatar(c,uid,r['uid'],can_see(c,uid,r['uid']))
         if result is None: raise HTTPException(404,'Avatar unavailable')
         return result
 

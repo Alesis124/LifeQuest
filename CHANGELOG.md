@@ -2,6 +2,15 @@
 
 Cada apartado «Novedades de la X» es el texto que acompaña a la versión X en GitHub Releases.
 
+## Novedades de la 1.8.0
+
+- **Apartado de Amigos:** en Perfil › Amigos están tu lista y las solicitudes. Al tocar a alguien se abre su perfil con foto, biografía, niveles, racha y logros.
+- **Ver un perfil:** busca a cualquiera por su usuario o código exactos y envíale una solicitud desde allí.
+- **Cuenta pública o privada:** pública por defecto. En privada, quien no sea tu amigo solo ve tu usuario. Se cambia en Ajustes › Privacidad de la cuenta y sustituye a «Compartir mis estadísticas con amigos».
+- **Eliminar la cuenta:** en Ajustes, con aviso y confirmación de que eres tú.
+
+Ojo si ya tenías cuenta: pasa a ser pública al actualizar el servidor, y tus amigos ven tu progreso aunque antes no compartieras las estadísticas.
+
 ## Novedades de la 1.7.0
 
 - **IA 45 en Rust:** el cálculo de la red del asistente usa ahora un motor propio en Rust. Entiende lo mismo que antes y sigue funcionando sin conexión.

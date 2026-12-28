@@ -435,8 +435,8 @@ class _AccountEditState extends State<AccountEdit> {
                     decoration: InputDecoration(
                       labelText: tr('Nombre de usuario', 'Username'),
                       helperText: tr(
-                        'Así te verán tus amigos.',
-                        'This is how your friends will see you.',
+                        'Con él te encuentran tus amigos.',
+                        'Your friends find you with it.',
                       ),
                       prefixText: '@',
                     ),
@@ -459,8 +459,8 @@ class _AccountEditState extends State<AccountEdit> {
                           )
                         : oldBio != null
                         ? tr(
-                            'Solo la verán tus amigos aceptados.',
-                            'Only your accepted friends will see it.',
+                            'La ven tus amigos y, si tu cuenta es pública, quien busque tu usuario.',
+                            'Your friends see it and, if your account is public, anyone who looks up your username.',
                           )
                         : oldHandle == null
                         ? tr(

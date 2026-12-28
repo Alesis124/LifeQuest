@@ -39,7 +39,6 @@ class _PreviewState extends State<Preview> {
       );
   }
 
-  bool visible = false;
   bool solo = false;
   final done = [true, false, false];
   final scroll = ScrollController();
@@ -65,8 +64,7 @@ class _PreviewState extends State<Preview> {
   }
 
   Future<dynamic> read(String path) async {
-    if (path == '/profile')
-      return {'name': 'vera_norte', 'code': demoCode, 'visible': visible};
+    if (path == '/profile') return {'name': 'vera_norte', 'code': demoCode};
     if (path.startsWith('/seasons/')) return [];
     final index = rankPeriods.keys.toList().indexOf(path.split('=').last);
     return [
@@ -120,7 +118,6 @@ class _PreviewState extends State<Preview> {
               icon: const Icon(Icons.replay_rounded),
               onPressed: () {
                 done.setAll(0, [true, false, false]);
-                visible = false;
                 solo = false;
                 go(0);
               },
@@ -297,9 +294,6 @@ class _PreviewState extends State<Preview> {
                                 key: ValueKey(solo),
                                 sync: () async {},
                                 read: read,
-                                changeVisibility: (v) async {
-                                  visible = v;
-                                },
                                 sendInvite: (v) async =>
                                     'Demo. No se envían solicitudes reales.',
                                 openFriends: () => go(2),

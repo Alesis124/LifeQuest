@@ -6,6 +6,8 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'firebase_options.dart';
+import 'google_access.dart';
+import 'lifequest_firebase.dart';
 import 'i18n.dart';
 
 /// Android and the web keep their existing FlutterFire sessions.
@@ -60,6 +62,41 @@ class LifeUser {
       );
       _name = name;
       await _client.store(this);
+    }
+  }
+
+  /// Vuelve a comprobar quién eres antes de algo que no tiene vuelta atrás.
+  /// Sin contraseña se usa Google. Devuelve false si se cierra su ventana.
+  Future<bool> confirmIdentity({String? password}) async {
+    if (_client != null) {
+      await _client.reauthenticate(this, password ?? '');
+      return true;
+    }
+    if (password != null) {
+      await _sdk!.reauthenticateWithCredential(
+        EmailAuthProvider.credential(email: email!, password: password),
+      );
+    } else if (kIsWeb) {
+      await _sdk!.reauthenticateWithPopup(GoogleAuthProvider());
+    } else {
+      // Sin esto Android repite la última cuenta sin preguntar.
+      try {
+        await googleClient().signOut();
+      } catch (_) {}
+      final credential = await googleCredential();
+      if (credential == null) return false;
+      await _sdk!.reauthenticateWithCredential(credential);
+    }
+    await _sdk.getIdToken(true);
+    return true;
+  }
+
+  /// Quita el acceso de esta cuenta. Hace falta haber confirmado la identidad.
+  Future<void> deleteSignIn() async {
+    if (_client != null) {
+      await _client.deleteAccount(this);
+    } else {
+      await _sdk!.delete();
     }
   }
 
@@ -425,6 +462,11 @@ class PortableSession {
     _accept(data, user.uid);
     await store(user);
     _check(user);
+  }
+
+  Future<void> deleteAccount(LifeUser user) async {
+    _check(user);
+    await _call('delete', {'idToken': await token(user)});
   }
 
   Future<void> update(LifeUser user, Map<String, dynamic> fields) async {

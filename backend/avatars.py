@@ -23,16 +23,17 @@ def write(c,uid,value):
     if value is None: c.execute('DELETE FROM avatars WHERE uid=?',(uid,)); return
     c.execute('INSERT INTO avatars VALUES(?,?,?) ON CONFLICT(uid) DO UPDATE SET avatar_base64=excluded.avatar_base64,updated_at=excluded.updated_at',(uid,value,datetime.now(timezone.utc).isoformat()))
 
-def read(c,uid,other):
-    if uid!=other and not c.execute('SELECT 1 FROM links WHERE accepted=1 AND ((sender=? AND receiver=?) OR (sender=? AND receiver=?))',(uid,other,other,uid)).fetchone(): return None
+def read(c,uid,other,allowed=False):
+    """[allowed] lo decide quien llama según la privacidad de la cuenta."""
+    if uid!=other and not allowed and not c.execute('SELECT 1 FROM links WHERE accepted=1 AND ((sender=? AND receiver=?) OR (sender=? AND receiver=?))',(uid,other,other,uid)).fetchone(): return None
     r=c.execute('SELECT avatar_base64,updated_at FROM avatars WHERE uid=?',(other,)).fetchone()
     return {'avatar_base64':r[0],'updated_at':r[1],'mime_type':'image/webp'} if r else {'avatar_base64':None}
 
 
-def shared_avatar(c, uid, other):
-    """Only accepted friends may see a selected, public colour."""
+def shared_avatar(c, uid, other, allowed=False):
+    """The photo and ring colour, for whoever may see this account."""
     import json
-    result = read(c, uid, other)
+    result = read(c, uid, other, allowed)
     if result is None:
         return None
     row = c.execute("SELECT state FROM profiles WHERE uid=?", (other,)).fetchone()

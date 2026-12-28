@@ -59,12 +59,11 @@ def check():
         post(other,'/friends/accept',{'name':'alex_lq'})
         assert get(b,'/friends')[0]['accepted']==1
         assert get(other,'/state')['state'] is None
-        assert len(get(a,'/ranking?period=day'))==1
-        put(other,'/visibility',{'visible':True})
+        put(other,'/privacy',{'private':True})
         for window in ('day','week','month','season'):
             assert len(get(a,'/ranking?period='+window))==2
-        put(other,'/visibility',{'visible':False})
-        assert len(get(a,'/ranking?period=day'))==1
+        put(other,'/privacy',{'private':False})
+        assert len(get(a,'/ranking?period=day'))==2
         print('10/12 character codes, privacy and four time windows OK')
         s1=get(a,'/state')
         s2=get(b,'/state')

@@ -12,6 +12,7 @@ import 'api.dart';
 import 'friend_link.dart';
 import 'package:share_plus/share_plus.dart';
 import 'avatar.dart';
+import 'person_profile.dart';
 import 'model.dart';
 import 'phone.dart';
 import 'progress.dart';
@@ -68,8 +69,8 @@ String friendIssue(Object e) {
     );
   if (message.contains('Incoming request'))
     return tr(
-      'Ya tienes una solicitud de esa persona. Ábrela en Perfil.',
-      'You already have a request from that person. Open it in Profile.',
+      'Ya tienes una solicitud de esa persona. Ábrela en Amigos.',
+      'You already have a request from that person. Open it in Friends.',
     );
   return apiErrorMessage(e);
 }
@@ -485,6 +486,36 @@ class FriendsPanelState extends State<FriendsPanel> {
     );
   }
 
+  Future<void> open(String name) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (_) => PersonProfilePage(name: name)),
+    );
+    // Allí se puede añadir, aceptar o quitar: la lista se vuelve a leer.
+    if (mounted) await online();
+  }
+
+  /// Ver el perfil de cualquiera sabiendo su usuario o su código.
+  Future<void> lookUp() async {
+    final target = await showDialog<String>(
+      context: context,
+      builder: (_) => const _FindPerson(),
+    );
+    if (!mounted || target == null) return;
+    await _refresh;
+    if (!mounted) return;
+    if (target.toLowerCase() == handle?.toLowerCase() ||
+        onlineCardCode(target) != null && onlineCardCode(target) == code) {
+      notice(
+        tr(
+          'Ese es tu propio perfil. Usa el de otra persona.',
+          'That is your own profile. Use someone else\'s.',
+        ),
+      );
+      return;
+    }
+    await open(target);
+  }
+
   Widget localRow(CardSnapshot friend) => ListTile(
     contentPadding: EdgeInsets.zero,
     leading: Crest(
@@ -523,76 +554,71 @@ class FriendsPanelState extends State<FriendsPanel> {
   Widget remoteRow(Map f) {
     final name = f['name'] as String;
     final score = scores[name];
-    final about = f['bio'] is String ? (f['bio'] as String).trim() : '';
     final accepted = f['accepted'] == 1,
         incoming = !accepted && f['outgoing'] != 1;
     return ListTile(
       contentPadding: EdgeInsets.zero,
-      leading: accepted ? ProfilePhoto(name: name, radius: 16) : null,
+      leading: ProfilePhoto(
+        key: ValueKey('$name-$accepted'),
+        name: name,
+        radius: 20,
+      ),
       title: Text('@$name'),
-      subtitle: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            !accepted
-                ? (incoming
-                      ? tr('Solicitud recibida', 'Request received')
-                      : tr('Solicitud enviada', 'Request sent'))
-                : score == null
-                ? tr('Niveles privados', 'Private levels')
-                : tr(
-                    'Nivel total ${score['level']} · Pase ${score['season_level']}',
-                    'Total level ${score['level']} · Pass ${score['season_level']}',
+      // Al tocar a alguien se abre su perfil.
+      onTap: busy ? null : () => open(name),
+      subtitle: Text(
+        !accepted
+            ? (incoming
+                  ? tr('Solicitud recibida', 'Request received')
+                  : tr('Solicitud enviada', 'Request sent'))
+            : score == null
+            ? tr('Toca para ver su perfil', 'Tap to see their profile')
+            : tr(
+                'Nivel total ${score['level']} · Pase ${score['season_level']}',
+                'Total level ${score['level']} · Pass ${score['season_level']}',
+              ),
+      ),
+      trailing: accepted
+          ? const Icon(Icons.chevron_right_rounded)
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (incoming)
+                  IconButton(
+                    tooltip: tr('Aceptar', 'Accept'),
+                    onPressed: busy ? null : () => online('accept', name),
+                    icon: const Icon(Icons.check),
                   ),
-          ),
-          if (accepted && about.isNotEmpty)
-            Padding(padding: const EdgeInsets.only(top: 4), child: Text(about)),
-        ],
-      ),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (incoming)
-            IconButton(
-              tooltip: tr('Aceptar', 'Accept'),
-              onPressed: busy ? null : () => online('accept', name),
-              icon: const Icon(Icons.check),
-            ),
-          IconButton(
-            tooltip: accepted
-                ? tr('Quitar amigo', 'Remove friend')
-                : incoming
-                ? tr('Rechazar solicitud', 'Decline request')
-                : tr('Cancelar solicitud', 'Cancel request'),
-            onPressed: busy
-                ? null
-                : () async {
-                    if (await confirm(
-                          accepted
-                              ? tr('¿Quitar a @$name?', 'Remove @$name?')
-                              : incoming
-                              ? tr(
-                                  '¿Rechazar la solicitud?',
-                                  'Decline the request?',
-                                )
-                              : tr(
-                                  '¿Cancelar la solicitud?',
-                                  'Cancel the request?',
+                IconButton(
+                  tooltip: incoming
+                      ? tr('Rechazar solicitud', 'Decline request')
+                      : tr('Cancelar solicitud', 'Cancel request'),
+                  onPressed: busy
+                      ? null
+                      : () async {
+                          if (await confirm(
+                                incoming
+                                    ? tr(
+                                        '¿Rechazar la solicitud?',
+                                        'Decline the request?',
+                                      )
+                                    : tr(
+                                        '¿Cancelar la solicitud?',
+                                        'Cancel the request?',
+                                      ),
+                                tr(
+                                  'Esta acción afecta a la relación con @$name.',
+                                  'This affects your connection with @$name.',
                                 ),
-                          tr(
-                            'Esta acción afecta a la relación con @$name.',
-                            'This affects your connection with @$name.',
-                          ),
-                          tr('Confirmar', 'Confirm'),
-                        ) &&
-                        mounted)
-                      await online('remove', name);
-                  },
-            icon: const Icon(Icons.close),
-          ),
-        ],
-      ),
+                                tr('Confirmar', 'Confirm'),
+                              ) &&
+                              mounted)
+                            await online('remove', name);
+                        },
+                  icon: const Icon(Icons.close),
+                ),
+              ],
+            ),
     );
   }
 
@@ -611,8 +637,8 @@ class FriendsPanelState extends State<FriendsPanel> {
                 child: Heading(
                   Text(
                     count == 0
-                        ? tr('Amigos', 'Friends')
-                        : tr('Amigos · $count', 'Friends · $count'),
+                        ? tr('Tu lista', 'Your list')
+                        : tr('Tu lista · $count', 'Your list · $count'),
                     style: const TextStyle(
                       fontSize: 19,
                       fontWeight: FontWeight.w800,
@@ -682,6 +708,12 @@ class FriendsPanelState extends State<FriendsPanel> {
                 ),
               ),
               if (!local)
+                TextButton.icon(
+                  onPressed: busy ? null : lookUp,
+                  icon: const Icon(Icons.person_search_outlined),
+                  label: Text(tr('Ver un perfil', 'View a profile')),
+                ),
+              if (!local)
                 TextButton(
                   onPressed: widget.openRanking,
                   child: Text(tr('Ver ranking', 'See ranking')),
@@ -704,6 +736,63 @@ class FriendsPanelState extends State<FriendsPanel> {
       inset: 16,
     );
   }
+}
+
+class _FindPerson extends StatefulWidget {
+  const _FindPerson();
+  @override
+  State<_FindPerson> createState() => _FindPersonState();
+}
+
+class _FindPersonState extends State<_FindPerson> {
+  final input = TextEditingController();
+  String? error;
+  @override
+  void dispose() {
+    input.dispose();
+    super.dispose();
+  }
+
+  void apply() {
+    final target = friendTarget(unwrapFriendLink(input.text));
+    if (target == null) {
+      setState(
+        () => error = tr(
+          'Escribe un @usuario o un código de amistad válido.',
+          'Enter a valid @username or friend code.',
+        ),
+      );
+    } else {
+      Navigator.pop(context, target);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    scrollable: true,
+    title: Text(tr('Ver un perfil', 'View a profile')),
+    content: TextField(
+      key: const ValueKey('find-person'),
+      controller: input,
+      autofocus: true,
+      autocorrect: false,
+      maxLength: 64,
+      textInputAction: TextInputAction.search,
+      onSubmitted: (_) => apply(),
+      decoration: InputDecoration(
+        labelText: tr('@usuario o código', '@username or code'),
+        errorText: error,
+        errorMaxLines: 3,
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: Text(tr('Cancelar', 'Cancel')),
+      ),
+      FilledButton(onPressed: apply, child: Text(tr('Ver', 'View'))),
+    ],
+  );
 }
 
 class _AddFriend extends StatefulWidget {

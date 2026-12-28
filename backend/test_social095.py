@@ -26,8 +26,6 @@ class SocialTest(TestCase):
         main.request(main.Name(name='aabb1234de'),'b')
         main.accept(main.Name(name='Vera'),'a')
         self.assertEqual(main.friends('b')[0]['accepted'],1)
-        self.assertEqual(len(main.ranking('day','b')),1)
-        main.visibility(main.Visibility(visible=True),'a')
         self.assertEqual(len(main.ranking('day','b')),2)
         main.remove(main.Name(name='L0AA BB12 34DE'),'b')
         self.assertEqual(main.friends('a'),[])
