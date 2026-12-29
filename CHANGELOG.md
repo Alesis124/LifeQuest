@@ -2,6 +2,15 @@
 
 Cada apartado «Novedades de la X» es el texto que acompaña a la versión X en GitHub Releases.
 
+## Novedades de la 1.9.0
+
+- **Bloquear usuarios:** desde el menú de su perfil. Deja de encontrarte, de ver tu perfil y de enviarte solicitudes, sin que se le avise. Se deshace en Ajustes › Privacidad de la cuenta › Personas bloqueadas.
+- **Avisos de amigos:** notificación cuando te llega una solicitud, alguien acepta la tuya o te retan. Se comprueba cada media hora más o menos y se puede apagar en Ajustes › Notificaciones.
+- **Límites contra abusos:** el servidor frena las búsquedas y solicitudes repetidas.
+- **Copia de seguridad diaria** de la base de datos del servidor, que conserva las 14 últimas.
+
+Los avisos y el bloqueo necesitan el servidor actualizado.
+
 ## Novedades de la 1.8.0
 
 - **Apartado de Amigos:** en Perfil › Amigos están tu lista y las solicitudes. Al tocar a alguien se abre su perfil con foto, biografía, niveles, racha y logros.

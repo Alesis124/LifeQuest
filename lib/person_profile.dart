@@ -36,7 +36,7 @@ class PersonProfilePage extends StatefulWidget {
   final String name;
   final Future<dynamic> Function(String) read;
 
-  /// Envía `request`, `accept` o `remove` sobre esa persona.
+  /// Envía `request`, `accept`, `remove`, `block` o `unblock` sobre esa persona.
   final Future<void> Function(String action, String name)? change;
   const PersonProfilePage({
     super.key,
@@ -106,7 +106,12 @@ class _PersonProfilePageState extends State<PersonProfilePage> {
       if (change != null) {
         await change(action, who);
       } else {
-        await api('/friends/$action', method: 'POST', body: {'name': who});
+        final path = switch (action) {
+          'block' => '/blocks',
+          'unblock' => '/blocks/remove',
+          _ => '/friends/$action',
+        };
+        await api(path, method: 'POST', body: {'name': who});
       }
     } catch (e) {
       failed = friendIssue(e);
@@ -184,6 +189,19 @@ class _PersonProfilePageState extends State<PersonProfilePage> {
       await act('remove');
   }
 
+  Future<void> block() async {
+    if (await sure(
+          tr('¿Bloquear a @$user?', 'Block @$user?'),
+          tr(
+            'Dejaréis de ser amigos y se borrarán vuestros retos. No podrá encontrarte, ver tu perfil ni enviarte solicitudes. No se le avisa.',
+            'You will stop being friends and your challenges will be deleted. They will not be able to find you, see your profile or send you requests. They are not told.',
+          ),
+          tr('Bloquear', 'Block'),
+        ) &&
+        mounted)
+      await act('block');
+  }
+
   /// Lo que se puede hacer con esta persona, según lo que seáis.
   List<Widget> actions() {
     Widget note(String text) => Padding(
@@ -228,6 +246,16 @@ class _PersonProfilePageState extends State<PersonProfilePage> {
               label: Text(tr('Rechazar', 'Decline')),
             ),
           ],
+        ),
+      ],
+      'blocked' => [
+        note(
+          tr('Has bloqueado a esta persona', 'You have blocked this person'),
+        ),
+        OutlinedButton.icon(
+          onPressed: busy ? null : () => act('unblock'),
+          icon: const Icon(Icons.lock_open_outlined),
+          label: Text(tr('Desbloquear', 'Unblock')),
         ),
       ],
       _ => const [],
@@ -375,7 +403,22 @@ class _PersonProfilePageState extends State<PersonProfilePage> {
     final open = p?['open'] == true;
     final bio = p?['bio'] is String ? (p!['bio'] as String).trim() : '';
     return Scaffold(
-      appBar: AppBar(title: Text(tr('Perfil', 'Profile'))),
+      appBar: AppBar(
+        title: Text(tr('Perfil', 'Profile')),
+        actions: [
+          if (p != null && relation != 'blocked' && relation != 'self')
+            PopupMenuButton<void>(
+              tooltip: tr('Más opciones', 'More options'),
+              enabled: !busy,
+              itemBuilder: (_) => [
+                PopupMenuItem<void>(
+                  onTap: block,
+                  child: Text(tr('Bloquear', 'Block')),
+                ),
+              ],
+            ),
+        ],
+      ),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(18),
@@ -445,7 +488,7 @@ class _PersonProfilePageState extends State<PersonProfilePage> {
                     const SizedBox(height: 12),
                   ],
                   if (p != null && open) ...numbers(p),
-                  if (p != null && !open)
+                  if (p != null && !open && relation != 'blocked')
                     Panel(
                       Column(
                         children: [

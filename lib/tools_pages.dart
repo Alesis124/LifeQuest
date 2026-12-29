@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'look.dart';
+import 'friend_notices.dart';
 import 'integrations.dart';
 import 'reminders.dart';
 import 'phone.dart';
@@ -105,6 +106,20 @@ class _AlertsPageState extends State<AlertsPage> with WidgetsBindingObserver {
     }
     return true;
   }
+
+  Future<void> toggleFriends(bool value) => run(() async {
+    if (value && !await Reminders.permission()) {
+      info = tr(
+        'Activa las notificaciones de LifeQuest en el sistema.',
+        'Turn on LifeQuest notifications in the system.',
+      );
+      return;
+    }
+    if (!await widget.prefs.setBool(friendNoticesPref, value)) {
+      throw StateError('storage');
+    }
+    await syncFriendNotices(widget.prefs, widget.space);
+  });
 
   Future<void> toggle(String id, bool value) => run(() async {
     if (id == key && value && !await allow()) return;
@@ -269,6 +284,23 @@ class _AlertsPageState extends State<AlertsPage> with WidgetsBindingObserver {
             }),
           ),
       ]),
+      // Sin cuenta en línea no hay solicitudes ni retos de los que avisar.
+      if (androidPhone && !widget.local) ...[
+        const SizedBox(height: 14),
+        OptionGroup([
+          SwitchListTile.adaptive(
+            title: Text(tr('Avisos de amigos', 'Friend alerts')),
+            subtitle: Text(
+              tr(
+                'Solicitudes de amistad y retos. Se miran cada media hora más o menos y necesitan conexión.',
+                'Friend requests and challenges. Checked about every half hour, with an internet connection.',
+              ),
+            ),
+            value: friendNoticesOn(widget.prefs),
+            onChanged: busy ? null : toggleFriends,
+          ),
+        ]),
+      ],
       const SizedBox(height: 14),
       Text(
         tr(

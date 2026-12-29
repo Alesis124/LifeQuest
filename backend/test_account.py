@@ -148,7 +148,7 @@ class DeleteAccount(Base):
         with main.db() as c:
             for (table,) in c.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall():
                 columns = {r[1] for r in c.execute(f'PRAGMA table_info({table})')}
-                if columns & {'uid', 'sender', 'receiver', 'creator', 'rival'}:
+                if columns & {'uid', 'sender', 'receiver', 'creator', 'rival', 'blocker', 'blocked'}:
                     self.assertIn(table, listed)
 
     def test_a_late_request_does_not_bring_it_back(self):

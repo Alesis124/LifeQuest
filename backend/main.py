@@ -45,7 +45,39 @@ def db():
             c.execute('CREATE TABLE IF NOT EXISTS user_settings(uid TEXT PRIMARY KEY REFERENCES profiles(uid) ON DELETE CASCADE, data TEXT NOT NULL)')
             c.execute('CREATE TABLE IF NOT EXISTS profile_cards(uid TEXT PRIMARY KEY REFERENCES profiles(uid) ON DELETE CASCADE, streak INTEGER NOT NULL, day TEXT NOT NULL)')
             c.execute('CREATE TABLE IF NOT EXISTS deleted_accounts(digest TEXT PRIMARY KEY, at REAL NOT NULL)')
+            c.execute('CREATE TABLE IF NOT EXISTS blocks(blocker TEXT NOT NULL, blocked TEXT NOT NULL, PRIMARY KEY(blocker,blocked))')
+            c.execute('CREATE TABLE IF NOT EXISTS notice_keys(digest TEXT PRIMARY KEY, uid TEXT NOT NULL, at REAL NOT NULL)')
         yield c
+
+# Cuántas veces puede hacer cada persona algo: (veces, en tantos segundos).
+# Frena a quien pruebe usuarios al azar o llene a otros de solicitudes.
+LIMITS = {
+    'lookup': ((30, 60), (600, 86400)),
+    'request': ((10, 60), (40, 86400)),
+    'name': ((60, 60), (1000, 86400)),
+    'photo': ((240, 60), (5000, 86400)),
+    'notices': ((20, 60), (600, 86400)),
+}
+# Solicitudes enviadas y aún sin responder que puede tener alguien a la vez.
+MAX_PENDING = 50
+recent = {}
+limit_lock = Lock()
+
+def limit(uid, kind):
+    """Cuenta un intento; con demasiados, responde 429. Vive en memoria: el
+    servidor es un solo proceso y al reiniciarlo se empieza de cero."""
+    now = time.monotonic()
+    key = (DB, kind, uid)
+    with limit_lock:
+        stamps = [t for t in recent.get(key, []) if now - t < 86400]
+        for amount, window in LIMITS[kind]:
+            hits = [t for t in stamps if now - t < window]
+            if len(hits) >= amount:
+                recent[key] = stamps
+                wait = int(window - (now - hits[0])) + 1
+                raise HTTPException(429, 'Too many requests', headers={'Retry-After': str(wait)})
+        stamps.append(now)
+        recent[key] = stamps
 
 def bridged_code(old):
     # L0 is reserved, since 0 never occurs in the current generator.
@@ -150,6 +182,7 @@ def name_problem(c, name, uid):
 
 @app.get('/username/{name}')
 def username(name:str,uid=Depends(identity)):
+    limit(uid,'name')
     with db() as c:
         problem = name_problem(c, name, uid)
     return {'valid': problem != 'invalid', 'available': problem is None}
@@ -250,26 +283,95 @@ def target(c,name,uid):
         matches.update(row['uid'] for row in c.execute('SELECT uid FROM profiles WHERE code=? COLLATE NOCASE UNION ALL SELECT p.uid FROM friend_aliases a JOIN profiles p ON p.uid=a.uid WHERE a.code=?',(key,key)))
     matches.update(row['uid'] for row in c.execute('SELECT uid FROM profiles WHERE name=? COLLATE NOCASE',(name,)))
     if len(matches)!=1 or uid in matches:raise HTTPException(404,'User not found')
-    return next(iter(matches))
+    other=next(iter(matches))
+    # Para quien ha sido bloqueado, esa persona no existe.
+    if blocks(c,other,uid):raise HTTPException(404,'User not found')
+    return other
+def blocks(c,blocker,blocked):
+    return c.execute('SELECT 1 FROM blocks WHERE blocker=? AND blocked=?',(blocker,blocked)).fetchone() is not None
 @app.post('/friends/request')
 def request(v:Name,uid=Depends(identity)):
+    limit(uid,'request')
     with db() as c:
         c.execute('BEGIN IMMEDIATE')
         other=target(c,v.name,uid)
+        if blocks(c,uid,other):raise HTTPException(409,'User blocked')
+        pending=c.execute('SELECT count(*) FROM links WHERE sender=? AND accepted=0 AND receiver<>?',(uid,other)).fetchone()[0]
+        if pending>=MAX_PENDING:raise HTTPException(409,'Too many pending requests')
         if c.execute('SELECT 1 FROM links WHERE sender=? AND receiver=?',(other,uid)).fetchone():raise HTTPException(409,'Incoming request exists')
         c.execute('INSERT OR IGNORE INTO links VALUES(?,?,0)',(uid,other))
     return {'ok':True}
 @app.post('/friends/accept')
 def accept(v:Name,uid=Depends(identity)):
+    limit(uid,'lookup')
     with db() as c:
         other=target(c,v.name,uid)
         if not c.execute('UPDATE links SET accepted=1 WHERE sender=? AND receiver=?',(other,uid)).rowcount:raise HTTPException(404,'Request not found')
     return {'ok':True}
 @app.post('/friends/remove')
 def remove(v:Name,uid=Depends(identity)):
+    limit(uid,'lookup')
     with db() as c:
         other=target(c,v.name,uid);c.execute('DELETE FROM links WHERE (sender=? AND receiver=?) OR (sender=? AND receiver=?)',(uid,other,other,uid))
     return {'ok':True}
+@app.post('/blocks')
+def block(v:Name,uid=Depends(identity)):
+    """Corta la amistad, las solicitudes y los retos, y deja de existir para
+    la otra persona."""
+    limit(uid,'lookup')
+    with db() as c:
+        c.execute('BEGIN IMMEDIATE')
+        other=target(c,v.name,uid)
+        c.execute('INSERT OR IGNORE INTO blocks VALUES(?,?)',(uid,other))
+        c.execute('DELETE FROM links WHERE (sender=? AND receiver=?) OR (sender=? AND receiver=?)',(uid,other,other,uid))
+        c.execute('DELETE FROM challenges WHERE (creator=? AND rival=?) OR (creator=? AND rival=?)',(uid,other,other,uid))
+    return {'ok':True}
+@app.get('/blocks')
+def blocked_people(uid=Depends(identity)):
+    with db() as c:
+        return [{'name':r['name']} for r in c.execute('SELECT p.name FROM blocks b JOIN profiles p ON p.uid=b.blocked WHERE b.blocker=? ORDER BY p.name COLLATE NOCASE',(uid,))]
+@app.post('/blocks/remove')
+def unblock(v:Name,uid=Depends(identity)):
+    # Se busca entre los propios bloqueados: vale aunque la otra persona
+    # también te haya bloqueado.
+    with db() as c:
+        c.execute('DELETE FROM blocks WHERE blocker=? AND blocked IN (SELECT uid FROM profiles WHERE name=? COLLATE NOCASE)',(uid,v.name))
+    return {'ok':True}
+
+@app.post('/notices/key')
+def create_notice_key(uid=Depends(identity)):
+    """Una clave que solo sirve para consultar avisos. La usa Android con la
+    app cerrada, sin tener que guardar la sesión."""
+    limit(uid,'lookup')
+    key=secrets.token_urlsafe(32)
+    with db() as c:
+        c.execute('BEGIN IMMEDIATE')
+        c.execute('INSERT INTO notice_keys VALUES(?,?,?)',(digest(key),uid,time.time()))
+        # Un puñado de móviles por persona; las claves más viejas caducan.
+        c.execute('DELETE FROM notice_keys WHERE uid=? AND digest NOT IN (SELECT digest FROM notice_keys WHERE uid=? ORDER BY at DESC,rowid DESC LIMIT 5)',(uid,uid))
+    return {'key':key}
+class NoticeKey(BaseModel):key:str=Field(min_length=20,max_length=100)
+@app.post('/notices/key/remove')
+def remove_notice_key(v:NoticeKey,uid=Depends(identity)):
+    with db() as c:c.execute('DELETE FROM notice_keys WHERE digest=? AND uid=?',(digest(v.key),uid))
+    return {'ok':True}
+@app.get('/notices')
+def notices(authorization:str=Header(default='')):
+    if not authorization.startswith('Notice '):raise HTTPException(401,'Authentication required')
+    with db() as c:
+        row=c.execute('SELECT uid FROM notice_keys WHERE digest=?',(digest(authorization[7:]),)).fetchone()
+        if not row:raise HTTPException(401,'Unknown key')
+        uid=row['uid']
+        limit(uid,'notices')
+        def names(sql):
+            return [r['name'] for r in c.execute(sql,(uid,))]
+        waiting=names('SELECT p.name FROM links l JOIN profiles p ON p.uid=l.sender WHERE l.receiver=? AND l.accepted=0 ORDER BY p.name')
+        accepted=names('SELECT p.name FROM links l JOIN profiles p ON p.uid=l.receiver WHERE l.sender=? AND l.accepted=1 ORDER BY p.name')
+        duels=[dict(r) for r in c.execute('''SELECT h.id,p.name,h.kind,h.title,h.days FROM challenges h JOIN profiles p ON p.uid=h.creator
+            WHERE h.rival=? AND h.start IS NULL AND EXISTS (SELECT 1 FROM links l WHERE l.accepted=1 AND ((l.sender=h.creator AND l.receiver=h.rival) OR (l.sender=h.rival AND l.receiver=h.creator)))
+            ORDER BY h.id''',(uid,))]
+    return {'requests':waiting,'accepted':accepted,'challenges':duels}
+
 @app.get('/friends')
 def friends(uid=Depends(identity)):
     with db() as c:
@@ -359,6 +461,7 @@ def create_challenge(v:NewChallenge, uid=Depends(identity)):
     title = ' '.join(v.title.split())
     if v.kind not in ('xp','habit') or not 1 <= v.days <= 30 or (v.kind == 'habit' and not title):
         raise HTTPException(422,'Invalid challenge')
+    limit(uid,'lookup')
     with db() as c:
         c.execute('BEGIN IMMEDIATE')
         other = target(c, v.name, uid)
@@ -402,6 +505,7 @@ def shown_badges(state):
 
 def relation(c,viewer,owner):
     if viewer==owner:return 'self'
+    if blocks(c,viewer,owner):return 'blocked'
     row=c.execute('SELECT sender,accepted FROM links WHERE (sender=? AND receiver=?) OR (sender=? AND receiver=?) ORDER BY accepted DESC',(viewer,owner,owner,viewer)).fetchone()
     if not row:return 'none'
     if row['accepted']:return 'friend'
@@ -410,13 +514,16 @@ def relation(c,viewer,owner):
 def can_see(c,viewer,owner):
     """Una cuenta pública la ve cualquiera. Una privada, sus amigos y las
     personas a las que ella misma ha pedido amistad."""
-    if viewer==owner or relation(c,viewer,owner) in ('friend','incoming'):return True
+    if viewer==owner:return True
+    if blocks(c,viewer,owner) or blocks(c,owner,viewer):return False
+    if relation(c,viewer,owner) in ('friend','incoming'):return True
     row=c.execute('SELECT private FROM profiles WHERE uid=?',(owner,)).fetchone()
     return bool(row) and not row['private']
 
 @app.get('/people/{name}')
 def person_profile(name:str,uid=Depends(identity)):
     """El perfil de otra persona, buscada por su usuario o su código exactos."""
+    limit(uid,'lookup')
     with db() as c:
         other=target(c,name,uid)
         row=c.execute('SELECT name,private,state FROM profiles WHERE uid=?',(other,)).fetchone()
@@ -458,6 +565,7 @@ PERSONAL_TABLES = (
     ('challenges',('creator','rival')), ('avatars',('uid',)), ('profile_bios',('uid',)),
     ('profile_cards',('uid',)), ('user_settings',('uid',)), ('devices',('uid',)),
     ('notifications',('uid',)), ('season_results',('uid',)), ('season_awards',('uid',)),
+    ('blocks',('blocker','blocked')), ('notice_keys',('uid',)),
     ('profiles',('uid',)),
 )
 
@@ -534,6 +642,7 @@ def own_avatar(uid=Depends(identity)):
     with db() as c: return avatars.read(c,uid,uid)
 @app.get('/avatar/{name}')
 def friend_avatar(name:str,uid=Depends(identity)):
+    limit(uid,'photo')
     with db() as c:
         r=c.execute('SELECT uid FROM profiles WHERE name=? COLLATE NOCASE',(name,)).fetchone()
         if not r: raise HTTPException(404,'Avatar unavailable')

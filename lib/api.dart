@@ -111,6 +111,11 @@ String apiErrorMessage(Object e) {
       'Servidor no disponible. Comprueba tu conexión e inténtalo de nuevo.',
       'Server unavailable. Check your connection and try again.',
     );
+  if (text.contains('Servidor 429'))
+    return tr(
+      'Demasiados intentos seguidos. Espera un momento y vuelve a probar.',
+      'Too many attempts in a row. Wait a moment and try again.',
+    );
   if (text.contains('Servidor 401') || text.contains('Servidor 403'))
     return tr(
       'No tienes autorización para esta operación. Comprueba tu sesión.',

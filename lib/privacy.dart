@@ -9,7 +9,8 @@ import 'i18n.dart';
 class PrivacyPage extends StatefulWidget {
   final Future<dynamic> Function(String) read;
   final Future<void> Function(bool private)? write;
-  const PrivacyPage({super.key, this.read = api, this.write});
+  final Future<void> Function(String name)? unblock;
+  const PrivacyPage({super.key, this.read = api, this.write, this.unblock});
   @override
   State<PrivacyPage> createState() => _PrivacyPageState();
 }
@@ -137,7 +138,152 @@ class _PrivacyPageState extends State<PrivacyPage> {
                       ),
                       style: subtle,
                     ),
+                    const SizedBox(height: 14),
+                    Panel(
+                      ListTile(
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                        ),
+                        leading: const Icon(Icons.block),
+                        title: Text(
+                          tr('Personas bloqueadas', 'Blocked people'),
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        trailing: const Icon(Icons.chevron_right_rounded),
+                        onTap: () => Navigator.of(context).push<void>(
+                          MaterialPageRoute(
+                            builder: (_) => BlockedPage(
+                              read: widget.read,
+                              unblock: widget.unblock,
+                            ),
+                          ),
+                        ),
+                      ),
+                      inset: 5,
+                    ),
                   ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A quién has bloqueado. Desde aquí se puede deshacer.
+class BlockedPage extends StatefulWidget {
+  final Future<dynamic> Function(String) read;
+  final Future<void> Function(String name)? unblock;
+  const BlockedPage({super.key, this.read = api, this.unblock});
+  @override
+  State<BlockedPage> createState() => _BlockedPageState();
+}
+
+class _BlockedPageState extends State<BlockedPage> {
+  List<String>? names;
+  String? error;
+  bool busy = true;
+
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  Future<void> load() async {
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      final r = await widget.read('/blocks');
+      if (r is! List) throw const FormatException();
+      if (mounted) {
+        names = [
+          for (final row in r)
+            if (row is Map && row['name'] is String) row['name'] as String,
+        ];
+      }
+    } catch (e) {
+      if (mounted) error = apiErrorMessage(e);
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> unblock(String name) async {
+    if (busy) return;
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      final custom = widget.unblock;
+      if (custom != null) {
+        await custom(name);
+      } else {
+        await api('/blocks/remove', method: 'POST', body: {'name': name});
+      }
+      if (mounted) names = [...?names?.where((n) => n != name)];
+    } catch (e) {
+      if (mounted) error = apiErrorMessage(e);
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final list = names;
+    final subtle = TextStyle(color: context.lq.subtle);
+    return Scaffold(
+      appBar: AppBar(title: Text(tr('Personas bloqueadas', 'Blocked people'))),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(18),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (busy) const LoadingBar(),
+                  if (error != null)
+                    Panel(
+                      Column(
+                        children: [
+                          Announce(Text(error!, textAlign: TextAlign.center)),
+                          if (list == null)
+                            TextButton.icon(
+                              onPressed: busy ? null : load,
+                              icon: const Icon(Icons.refresh),
+                              label: Text(tr('Reintentar', 'Retry')),
+                            ),
+                        ],
+                      ),
+                    ),
+                  if (list != null && list.isEmpty)
+                    Text(
+                      tr(
+                        'No has bloqueado a nadie. Puedes hacerlo desde el menú de su perfil.',
+                        'You have not blocked anyone. You can do it from the menu on their profile.',
+                      ),
+                      textAlign: TextAlign.center,
+                      style: subtle,
+                    ),
+                  if (list != null)
+                    for (final name in list)
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.person_off_outlined),
+                        title: Text('@$name'),
+                        trailing: TextButton(
+                          onPressed: busy ? null : () => unblock(name),
+                          child: Text(tr('Desbloquear', 'Unblock')),
+                        ),
+                      ),
                 ],
               ),
             ),

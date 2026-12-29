@@ -33,7 +33,9 @@ class MainActivity : FlutterActivity() {
         /** La instalación en curso sobrevive aunque la pantalla se vuelva a crear. */
         private var sharedPack: ModelPack? = null
         @Volatile private var working: Map<String, Any>? = null
-        @Volatile private var visible = false
+        /** Para no avisar de lo que ya se está mirando. */
+        @Volatile var visible = false
+            private set
     }
     private val pack: ModelPack
         get() = sharedPack ?: ModelPack(applicationContext.noBackupFilesDir).also { sharedPack = it }
@@ -73,13 +75,13 @@ class MainActivity : FlutterActivity() {
     private var phone:MethodChannel?=null
     private var appChannel:MethodChannel?=null
     private var sounds: Sounds? = null
-    /** Lo que ha dejado LinkActivity: un amigo o una nota. Solo se entrega una vez. */
+    /** Lo que llega de fuera: un amigo, una nota o qué abrir desde un aviso. Una sola vez. */
     private fun takeIncoming(): Map<String, String>? {
         val source = intent ?: return null
-        val found = listOf("lq_friend", "lq_text", "lq_title")
+        val found = listOf("lq_friend", "lq_text", "lq_title", "lq_open")
             .mapNotNull { key -> source.getStringExtra(key)?.let { key.removePrefix("lq_") to it } }
             .toMap()
-        listOf("lq_friend", "lq_text", "lq_title").forEach(source::removeExtra)
+        listOf("lq_friend", "lq_text", "lq_title", "lq_open").forEach(source::removeExtra)
         if (source.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return null
         return found.ifEmpty { null }
     }
@@ -330,6 +332,9 @@ class MainActivity : FlutterActivity() {
                     result.success(null)
                 }
                 "welcome" -> welcome(result)
+                "notices" -> result.success(FriendNotices.configure(applicationContext,
+                    call.argument<String>("key"), call.argument<String>("url"),
+                    call.argument<Boolean>("english") == true))
                 "scanQr" -> scanQr(result)
                 "allowInstalls" -> {
                     if (android.os.Build.VERSION.SDK_INT >= 26) startActivity(Intent(

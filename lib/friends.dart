@@ -67,6 +67,16 @@ String friendIssue(Object e) {
       'Comprueba el usuario o el código de otra persona.',
       'Check the username or code of the other person.',
     );
+  if (message.contains('User blocked'))
+    return tr(
+      'Tienes bloqueada a esa persona. Desbloquéala para enviarle una solicitud.',
+      'You have blocked that person. Unblock them to send a request.',
+    );
+  if (message.contains('Too many pending requests'))
+    return tr(
+      'Tienes demasiadas solicitudes sin responder. Cancela alguna antes de enviar otra.',
+      'You have too many unanswered requests. Cancel some before sending another.',
+    );
   if (message.contains('Incoming request'))
     return tr(
       'Ya tienes una solicitud de esa persona. Ábrela en Amigos.',

@@ -354,6 +354,14 @@ List<_Guide> get _guides => [
         'Your account is public: anyone who knows your username or code can see your profile. So that only your friends see it, turn on Private account in Settings › Account privacy. If you send a request, that person can see you to decide.',
       ),
       tr(
+        'Para bloquear a alguien, abre su perfil y elige Bloquear en el menú. Dejáis de ser amigos, se borran vuestros retos y no podrá encontrarte ni escribirte solicitudes. No se le avisa. Puedes deshacerlo en Ajustes › Privacidad de la cuenta › Personas bloqueadas.',
+        'To block someone, open their profile and choose Block in the menu. You stop being friends, your challenges are deleted and they cannot find you or send you requests. They are not told. You can undo it in Settings › Account privacy › Blocked people.',
+      ),
+      tr(
+        'En Android, LifeQuest mira cada media hora más o menos si tienes solicitudes, amigos nuevos o retos y te manda una notificación. Se apaga en Ajustes › Notificaciones › Avisos de amigos. El ahorro de batería puede retrasarlos.',
+        'On Android, LifeQuest checks about every half hour for requests, new friends or challenges and sends you a notification. You can turn it off in Settings › Notifications › Friend alerts. Battery saving can delay them.',
+      ),
+      tr(
         'En modo local, abre Mi tarjeta. Tu código tiene 12 letras y números. El QR de tu perfil local incluye tu usuario, niveles, temporada, fecha e identificador de amistad del dispositivo.',
         'In local mode, open My card. Your code has 12 letters and numbers. The QR code of your local profile includes your username, levels, season, date and the device\'s friendship identifier.',
       ),

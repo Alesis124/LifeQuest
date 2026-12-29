@@ -30,6 +30,7 @@ Tareas sueltas o que se repiten (por días de la semana, del mes o cada cierto n
 - Amigos por usuario, código o QR, y clasificación del día, la semana, el mes o la temporada.
 - Perfil de cada persona con su foto, biografía, niveles, racha y logros.
 - Cuenta pública o privada: en privada, solo tus amigos ven tu perfil.
+- Bloqueo de usuarios: a quien bloquees deja de encontrarte y de enviarte solicitudes.
 - Imagen de tu progreso para compartir.
 
 <img src="assets/help/compartir.png" alt="Compartir progreso" width="240">
@@ -46,7 +47,7 @@ Texto, listas, audio, dibujo e imágenes, con búsqueda, notas fijadas y deshace
 
 ### Widgets y avisos
 
-Widgets de racha, tareas pendientes, notas, pase y resumen del día. Las tareas se pueden completar desde el widget o desde el aviso, sin abrir la app.
+Widgets de racha, tareas pendientes, notas, pase y resumen del día. Las tareas se pueden completar desde el widget o desde el aviso, sin abrir la app. Con cuenta, también te avisa de solicitudes de amistad y retos nuevos.
 
 | Widgets | Avisos |
 | --- | --- |
@@ -80,7 +81,7 @@ En **Agenda** pulsa **Conectar calendario** y elige calendarios visibles y sincr
 
 ## Tus datos
 
-Sin cuenta, todo se queda en el dispositivo. Con cuenta, tu progreso se sincroniza con el servidor de LifeQuest, que también guarda qué calendarios elegiste. La cuenta se puede eliminar, con todos sus datos, desde **Ajustes › Eliminar cuenta**. Las fotos y audios de las notas se guardan en los archivos privados de la app y se pierden al desinstalarla. En **Perfil › Ajustes › Tus datos** puedes hacer una copia.
+Sin cuenta, todo se queda en el dispositivo. Con cuenta, tu progreso se sincroniza con el servidor de LifeQuest, que también guarda qué calendarios elegiste. La cuenta se puede eliminar, con todos sus datos, desde **Ajustes › Eliminar cuenta**; en las copias de seguridad del servidor permanece como mucho 14 días. Las fotos y audios de las notas se guardan en los archivos privados de la app y se pierden al desinstalarla. En **Perfil › Ajustes › Tus datos** puedes hacer una copia.
 
 ## Desarrollo
 
@@ -90,6 +91,7 @@ Sin cuenta, todo se queda en el dispositivo. Con cuenta, tu progreso se sincroni
 | `backend` | Servidor en FastAPI, que se levanta con `docker-compose.yml` |
 | `test` | Pruebas de la app |
 | `docs` | Documentación y notas de pruebas |
+| `scripts` | Utilidades, como la copia diaria de la base de datos (`lifequest-backup.sh`) |
 
 Hace falta Flutter 3.50.2, Java 21 y Python 3.13. La primera compilación descarga dependencias.
 

@@ -34,6 +34,7 @@ import 'extras.dart';
 import 'cache.dart';
 import 'vector.dart';
 import 'identity.dart';
+import 'friend_notices.dart';
 import 'friends.dart';
 import 'friends_page.dart';
 import 'delete_account.dart';
@@ -435,6 +436,19 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         'takeIncoming',
       );
       if (data == null || !mounted) return;
+      // Se ha tocado un aviso de solicitud o de reto.
+      final open = data['open'];
+      if (open != null) {
+        if (local) return;
+        Navigator.of(context).popUntil((r) => r.isFirst);
+        if (open == 'retos') {
+          await openChallenges();
+        } else {
+          go(5);
+          await openFriends();
+        }
+        return;
+      }
       final text = data['text'], value = data['friend'];
       if (text != null) {
         final memo = memoFromShared(data['title'] ?? '', text);
@@ -565,7 +579,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           if (mounted && !loggingOut) checkForUpdate(context);
         });
       }
-      if (!damaged && !loggingOut) refreshReminders();
+      if (!damaged && !loggingOut) {
+        refreshReminders();
+        if (!welcoming) unawaited(friendAlerts());
+      }
     }
   }
 
@@ -590,10 +607,16 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       if (local) unawaited(addBirthdays());
       if (!mounted || loggingOut) return;
       if (!loadingAccount) refreshReminders();
+      unawaited(friendAlerts());
     }
     await openIncoming();
     if (mounted && !loggingOut) await checkForUpdate(context);
   }
+
+  /// Solo una cuenta en línea tiene solicitudes y retos de los que avisar.
+  Future<void> friendAlerts() => local
+      ? silenceFriendNotices()
+      : syncFriendNotices(widget.prefs, widget.uid);
 
   void resume() {
     if (!mounted || damaged || loggingOut) return;
@@ -2356,6 +2379,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           widget.onExit?.call();
         }
       } else {
+        await stopFriendNotices(widget.prefs, widget.uid);
         await LifeSession.signOut();
         if (androidPhone) {
           try {
@@ -2429,6 +2453,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     try {
       await QuestWidget.clear();
     } catch (_) {}
+    await silenceFriendNotices();
     if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
     try {
       await LifeSession.signOut();
