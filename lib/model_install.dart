@@ -1035,6 +1035,15 @@ class _InstallState extends State<ModelInstall> {
                         child: Text(tr('Quitar modelo', 'Remove model')),
                       ),
                   ],
+                  TextButton(
+                    onPressed: () => Navigator.pop(context, 'en'),
+                    child: Text(
+                      tr(
+                        'Usar el asistente en inglés',
+                        'Use the English assistant',
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),

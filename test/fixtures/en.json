@@ -1,0 +1,303 @@
+{
+ "format": 1,
+ "language": "en",
+ "weekdays": [
+  [
+   "monday",
+   "mondays"
+  ],
+  [
+   "tuesday",
+   "tuesdays"
+  ],
+  [
+   "wednesday",
+   "wednesdays"
+  ],
+  [
+   "thursday",
+   "thursdays"
+  ],
+  [
+   "friday",
+   "fridays"
+  ],
+  [
+   "saturday",
+   "saturdays"
+  ],
+  [
+   "sunday",
+   "sundays"
+  ]
+ ],
+ "months": [
+  [
+   "january",
+   "jan"
+  ],
+  [
+   "february",
+   "feb"
+  ],
+  [
+   "march",
+   "mar"
+  ],
+  [
+   "april",
+   "apr"
+  ],
+  [
+   "may"
+  ],
+  [
+   "june",
+   "jun"
+  ],
+  [
+   "july",
+   "jul"
+  ],
+  [
+   "august",
+   "aug"
+  ],
+  [
+   "september",
+   "sept",
+   "sep"
+  ],
+  [
+   "october",
+   "oct"
+  ],
+  [
+   "november",
+   "nov"
+  ],
+  [
+   "december",
+   "dec"
+  ]
+ ],
+ "numbers": {
+  "a": 1,
+  "an": 1,
+  "one": 1,
+  "two": 2,
+  "three": 3,
+  "four": 4,
+  "five": 5,
+  "six": 6,
+  "seven": 7,
+  "eight": 8,
+  "nine": 9,
+  "ten": 10,
+  "eleven": 11,
+  "twelve": 12,
+  "fifteen": 15,
+  "twenty": 20,
+  "thirty": 30,
+  "forty": 40,
+  "forty five": 45,
+  "a couple of": 2
+ },
+ "ordinals": {
+  "first": 1,
+  "second": 2,
+  "third": 3,
+  "fourth": 4,
+  "fifth": 5,
+  "sixth": 6,
+  "seventh": 7,
+  "eighth": 8,
+  "ninth": 9,
+  "tenth": 10
+ },
+ "prefixes": [
+  "please",
+  "hey",
+  "ok",
+  "okay",
+  "also",
+  "then",
+  "and",
+  "can you",
+  "could you",
+  "would you",
+  "i have to",
+  "i need to",
+  "i must",
+  "i want to",
+  "i would like to",
+  "i'd like to",
+  "i should",
+  "i've got to",
+  "i have got to",
+  "i gotta",
+  "i'm going to",
+  "i am going to",
+  "i will",
+  "i'll",
+  "remind me to",
+  "remind me that i have to",
+  "remember to",
+  "don't forget to",
+  "do not forget to",
+  "don't let me forget to",
+  "add a task to",
+  "add a reminder to",
+  "add task",
+  "new task",
+  "set a reminder to",
+  "note to self"
+ ],
+ "today": [
+  "today"
+ ],
+ "tonight": [
+  "tonight",
+  "this evening"
+ ],
+ "tomorrow": [
+  "tomorrow",
+  "tmrw",
+  "tmr"
+ ],
+ "dayAfterTomorrow": [
+  "the day after tomorrow",
+  "day after tomorrow"
+ ],
+ "daily": [
+  "every day",
+  "each day",
+  "everyday",
+  "daily",
+  "every single day",
+  "once a day"
+ ],
+ "weekdayDays": [
+  "every weekday",
+  "on weekdays",
+  "weekdays",
+  "every working day",
+  "every work day",
+  "from monday to friday",
+  "monday to friday",
+  "monday through friday"
+ ],
+ "weekends": [
+  "every weekend",
+  "on weekends",
+  "at weekends",
+  "weekends"
+ ],
+ "weekly": [
+  "every week",
+  "each week",
+  "weekly",
+  "once a week"
+ ],
+ "monthly": [
+  "every month",
+  "each month",
+  "monthly",
+  "once a month"
+ ],
+ "yearly": [
+  "every year",
+  "each year",
+  "yearly",
+  "annually",
+  "once a year"
+ ],
+ "parts": {
+  "morning": "am",
+  "afternoon": "pm",
+  "evening": "pm",
+  "night": "pm"
+ },
+ "noon": [
+  "noon",
+  "midday"
+ ],
+ "unsure": [
+  "maybe",
+  "perhaps",
+  "might",
+  "may",
+  "possibly",
+  "probably",
+  "not sure",
+  "i think",
+  "if",
+  "unless",
+  "either",
+  "should i",
+  "whether"
+ ],
+ "negations": [
+  "don't",
+  "dont",
+  "do not",
+  "not",
+  "never",
+  "won't",
+  "no longer",
+  "already"
+ ],
+ "manage": [
+  "cancel",
+  "delete",
+  "remove",
+  "change",
+  "move",
+  "reschedule",
+  "edit"
+ ],
+ "managed": [
+  "task",
+  "tasks",
+  "reminder",
+  "reminders"
+ ],
+ "medication": [
+  "pill",
+  "pills",
+  "medication",
+  "medications",
+  "medicine",
+  "medicines",
+  "meds",
+  "dose",
+  "doses",
+  "insulin",
+  "injection",
+  "injections",
+  "syrup",
+  "antibiotic",
+  "antibiotics",
+  "inhaler",
+  "paracetamol",
+  "ibuprofen",
+  "aspirin",
+  "tablets"
+ ],
+ "questions": [
+  "what",
+  "how",
+  "when",
+  "where",
+  "why",
+  "who",
+  "which",
+  "do i",
+  "did",
+  "is",
+  "are",
+  "am i",
+  "will i",
+  "have i"
+ ]
+}

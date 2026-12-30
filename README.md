@@ -57,6 +57,8 @@ Widgets de racha, tareas pendientes, notas, pase y resumen del día. Las tareas 
 
 Escribe tus planes con tus palabras y el asistente propone tareas que tú revisas antes de crearlas. Se descarga aparte, funciona sin conexión y está disponible en Android ARM64. El cálculo lo hace un motor propio escrito en Rust, con el motor clásico como alternativa.
 
+También hay un asistente en inglés, mucho más sencillo y con su propia descarga de unos pocos KB: saca de cada frase la tarea, la fecha, la hora y la repetición.
+
 ### A tu gusto
 
 En español o en inglés, con temas claro y oscuro, colores y efecto cristal.
@@ -81,7 +83,9 @@ En **Agenda** pulsa **Conectar calendario** y elige calendarios visibles y sincr
 
 ## Tus datos
 
-Sin cuenta, todo se queda en el dispositivo. Con cuenta, tu progreso se sincroniza con el servidor de LifeQuest, que también guarda qué calendarios elegiste. La cuenta se puede eliminar, con todos sus datos, desde **Ajustes › Eliminar cuenta**; en las copias de seguridad del servidor permanece como mucho 14 días. Las fotos y audios de las notas se guardan en los archivos privados de la app y se pierden al desinstalarla. En **Perfil › Ajustes › Tus datos** puedes hacer una copia.
+Sin cuenta, todo se queda en el dispositivo. Con cuenta, tu progreso se sincroniza con el servidor de LifeQuest, que también guarda qué calendarios elegiste. La cuenta se puede eliminar, con todos sus datos, desde **Ajustes › Eliminar cuenta**; en las copias de seguridad del servidor permanece como mucho 14 días. Las fotos y audios de las notas solo están en el móvil y se pierden al desinstalar la app, así que en **Perfil › Ajustes › Tus datos** puedes guardar antes una copia completa en un ZIP (no va cifrado) y restaurarla después.
+
+Qué se guarda, quién lo ve y cómo borrarlo está en la [política de privacidad](https://lifequest.alesis.es/privacidad).
 
 ## Desarrollo
 

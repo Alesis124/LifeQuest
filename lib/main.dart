@@ -35,6 +35,7 @@ import 'cache.dart';
 import 'vector.dart';
 import 'identity.dart';
 import 'friend_notices.dart';
+import 'full_backup.dart';
 import 'friends.dart';
 import 'friends_page.dart';
 import 'delete_account.dart';
@@ -65,6 +66,8 @@ import 'device_calendar.dart';
 import 'agenda_picker.dart';
 import 'i18n.dart';
 import 'language.dart';
+import 'language_models.dart';
+import 'english_assistant_page.dart';
 export 'editor.dart';
 
 Future<void> _restoreAccount() async {
@@ -1037,15 +1040,24 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   }
 
   Future<void> openAi() async {
+    final english = androidPhone && assistantLanguage(widget.prefs) == 'en';
     final result = await Navigator.push<Object>(
       context,
       MaterialPageRoute(
-        builder: (_) => androidPhone
+        builder: (_) => english
+            ? EnglishAssistantPage(prefs: widget.prefs)
+            : androidPhone
             ? ModelInstall(uid: space, prefs: widget.prefs)
             : LifeQuestAiPage(uid: space, prefs: widget.prefs, local: local),
       ),
     );
     if (!mounted) return;
+    // Desde un asistente se puede pasar al otro.
+    if (result == 'es' || result == 'en') {
+      await widget.prefs.setString(assistantLanguageKey, result as String);
+      if (mounted) await openAi();
+      return;
+    }
     if (result is Quest) await create(result);
     if (result is List<Quest>) addQuests(result);
   }
@@ -2167,27 +2179,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           ) ||
           !mounted)
         return;
-      // Never publish changes from a restored profile under an old calendar link.
-      final binding = 'google-device-v1-$space';
-      if (widget.prefs.containsKey(binding)) await widget.prefs.remove(binding);
-      for (final k in widget.prefs.getKeys().where(
-        (k) => k.startsWith('[${jsonEncode(binding)},'),
-      )) {
-        await widget.prefs.remove(k);
-      }
-      await cache.write(fresh, 0, false);
-      if (mounted) {
-        setState(() {
-          damaged = false;
-          g = fresh;
-          revision = 0;
-          dirty = false;
-          storageError = false;
-        });
-        timer ??= Timer.periodic(const Duration(minutes: 1), (_) => resume());
-        refreshReminders();
-        message(tr('Copia restaurada.', 'Copy restored.'));
-      }
+      await replaceLocal(fresh);
+      message(tr('Copia restaurada.', 'Copy restored.'));
     } catch (_) {
       message(
         tr(
@@ -2196,6 +2189,121 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         ),
       );
     }
+  }
+
+  /// Cambia el perfil local entero por el de una copia.
+  Future<void> replaceLocal(Game fresh) async {
+    // Never publish changes from a restored profile under an old calendar link.
+    final binding = 'google-device-v1-$space';
+    if (widget.prefs.containsKey(binding)) await widget.prefs.remove(binding);
+    for (final k in widget.prefs.getKeys().where(
+      (k) => k.startsWith('[${jsonEncode(binding)},'),
+    )) {
+      await widget.prefs.remove(k);
+    }
+    await cache.write(fresh, 0, false);
+    if (!mounted) return;
+    setState(() {
+      damaged = false;
+      g = fresh;
+      revision = 0;
+      dirty = false;
+      storageError = false;
+    });
+    timer ??= Timer.periodic(const Duration(minutes: 1), (_) => resume());
+    refreshReminders();
+  }
+
+  bool zipping = false;
+
+  Future<void> fullBackup() async {
+    if (zipping) return;
+    zipping = true;
+    try {
+      final saved = await saveFullBackup(g, DateTime.now());
+      if (saved != null) message(savedMessage(saved));
+    } catch (e) {
+      message(backupError(e));
+    } finally {
+      zipping = false;
+    }
+  }
+
+  Future<void> restoreFull() async {
+    if (zipping || importing || syncing) return;
+    zipping = true;
+    try {
+      final copy = await openFullBackup();
+      if (copy == null) return;
+      try {
+        await applyBackup(copy);
+      } finally {
+        await discardBackup();
+      }
+    } catch (e) {
+      message(
+        e is FormatException || e is PlatformException
+            ? backupError(e)
+            : apiErrorMessage(e),
+      );
+    } finally {
+      zipping = false;
+    }
+  }
+
+  /// Sin cuenta se restaura todo. Con cuenta, las tareas ya vienen del
+  /// servidor: solo si está vacía se importan; si no, se recuperan las fotos
+  /// y los audios de las notas.
+  Future<void> applyBackup(Game copy) async {
+    if (!mounted) return;
+    final media = noteMedia(copy);
+    final empty = !local && canImportState(revision, g, dirty: dirty);
+    if (local || empty) {
+      final what = tr(
+        '${copy.quests.length} tareas, ${copy.notes.length} notas y ${media.length} fotos o audios',
+        '${copy.quests.length} tasks, ${copy.notes.length} notes and ${media.length} photos or audio files',
+      );
+      if (!await confirm(
+            tr('Restaurar copia', 'Restore copy'),
+            local
+                ? tr(
+                    'Se reemplazarán tus tareas, notas y progreso por los de la copia: $what. Tendrás que volver a conectar tus calendarios. Las citas de Google se conservan.',
+                    'Your tasks, notes and progress will be replaced with those in the copy: $what. You will have to connect your calendars again. Google appointments are kept.',
+                  )
+                : tr(
+                    'Esta cuenta está vacía. Se enviará a tu servidor lo que hay en la copia: $what. Las fotos y los audios se quedan en este móvil.',
+                    'This account is empty. What is in the copy will be sent to your server: $what. Photos and audio stay on this phone.',
+                  ),
+            tr('Restaurar', 'Restore'),
+          ) ||
+          !mounted) {
+        return;
+      }
+      final found = await adoptBackupMedia(media);
+      if (local) {
+        await replaceLocal(copy);
+        message(
+          '${tr('Copia restaurada.', 'Copy restored.')} ${recoveredMessage(found)}',
+        );
+      } else {
+        await sendImport(copy, message);
+      }
+      return;
+    }
+    final mine = noteMedia(g);
+    if (mine.isEmpty) {
+      message(
+        tr(
+          'Tus notas no tienen fotos ni audios que recuperar. Lo demás ya está en tu cuenta.',
+          'Your notes have no photos or audio to recover. Everything else is already in your account.',
+        ),
+      );
+      return;
+    }
+    final found = await adoptBackupMedia(mine);
+    if (!mounted) return;
+    setState(() {});
+    message(recoveredMessage(found));
   }
 
   Widget showcaseEditor() =>
@@ -2497,49 +2605,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           !mounted ||
           !ctx.mounted)
         return;
-      final server = decodeState(
-        await api('/state', expectedUser: widget.uid),
-        previous: 0,
-      );
-      if (server.revision != 0 ||
-          server.game != null ||
-          !canImportState(revision, g, dirty: dirty)) {
-        report(
-          tr(
-            'Ya hay progreso en esta cuenta. Se conserva sin cambios.',
-            'This account already has progress. It is kept unchanged.',
-          ),
-        );
-        return;
-      }
-      final result = decodeState(
-        await api(
-          '/state',
-          method: 'PUT',
-          body: {
-            'revision': 0,
-            'state': jsonDecode(copy.encode()),
-            'only_empty': true,
-          },
-          expectedUser: widget.uid,
-        ),
-        previous: 0,
-        wrote: true,
-      );
-      if (!mounted) return;
-      setState(() {
-        g = result.game!;
-        edits++;
-        revision = result.revision;
-        dirty = false;
-        syncStatus = tr('Sincronizado', 'Synced');
-        storageError = false;
-      });
-      await persist();
-      await refreshReminders();
-      report(
-        tr('Copia importada y sincronizada.', 'Copy imported and synced.'),
-      );
+      await sendImport(copy, report);
     } on FormatException {
       report(
         tr(
@@ -2553,6 +2619,87 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       importing = false;
     }
   }
+
+  /// Sube una copia a una cuenta que todavía no tiene nada.
+  Future<void> sendImport(Game copy, void Function(String) report) async {
+    final server = decodeState(
+      await api('/state', expectedUser: widget.uid),
+      previous: 0,
+    );
+    if (server.revision != 0 ||
+        server.game != null ||
+        !canImportState(revision, g, dirty: dirty)) {
+      report(
+        tr(
+          'Ya hay progreso en esta cuenta. Se conserva sin cambios.',
+          'This account already has progress. It is kept unchanged.',
+        ),
+      );
+      return;
+    }
+    final result = decodeState(
+      await api(
+        '/state',
+        method: 'PUT',
+        body: {
+          'revision': 0,
+          'state': jsonDecode(copy.encode()),
+          'only_empty': true,
+        },
+        expectedUser: widget.uid,
+      ),
+      previous: 0,
+      wrote: true,
+    );
+    if (!mounted) return;
+    setState(() {
+      g = result.game!;
+      edits++;
+      revision = result.revision;
+      dirty = false;
+      syncStatus = tr('Sincronizado', 'Synced');
+      storageError = false;
+    });
+    await persist();
+    await refreshReminders();
+    report(tr('Copia importada y sincronizada.', 'Copy imported and synced.'));
+  }
+
+  Widget fullBackupPanel(BuildContext ctx, VoidCallback reload) => Panel(
+    Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Heading(
+          Text(
+            tr('Copia completa', 'Complete backup'),
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          ),
+        ),
+        const SizedBox(height: 10),
+        Text(
+          tr(
+            'Un archivo ZIP con tus tareas, progreso, notas, fotos y audios, para pasarlo a otro móvil o recuperarlo al reinstalar. No va cifrado: guárdalo en un sitio privado.',
+            'A ZIP file with your tasks, progress, notes, photos and audio, to move them to another phone or recover them after reinstalling. It is not encrypted: keep it somewhere private.',
+          ),
+        ),
+        const SizedBox(height: 16),
+        if (!damaged)
+          OutlinedButton.icon(
+            onPressed: fullBackup,
+            icon: const Icon(Icons.folder_zip_outlined),
+            label: Text(tr('Guardar copia completa', 'Save complete backup')),
+          ),
+        TextButton.icon(
+          onPressed: () async {
+            await restoreFull();
+            if (ctx.mounted) reload();
+          },
+          icon: const Icon(Icons.settings_backup_restore),
+          label: Text(tr('Restaurar desde un ZIP', 'Restore from a ZIP')),
+        ),
+      ],
+    ),
+  );
 
   Widget exportButton(BuildContext ctx) => TextButton.icon(
     onPressed: () => Navigator.of(
@@ -2578,8 +2725,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
               const SizedBox(height: 10),
               Text(
                 tr(
-                  'La copia incluye tareas, progreso, textos, listas y dibujos. El perfil, las tarjetas de amigos, los eventos locales, las fotos y los audios se quedan en este móvil y se pierden si desinstalas la app.',
-                  'The copy includes tasks, progress, texts, lists and drawings. The profile, friend cards, local events, photos and audio stay on this phone and are lost if you uninstall the app.',
+                  'La copia de texto incluye tareas, progreso, textos, listas y dibujos, pero no las fotos ni los audios. El perfil, las tarjetas de amigos y los eventos locales se quedan en este móvil.',
+                  'The text copy includes tasks, progress, texts, lists and drawings, but not photos or audio. The profile, friend cards and local events stay on this phone.',
                 ),
               ),
               const SizedBox(height: 16),
@@ -2627,8 +2774,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
               const SizedBox(height: 8),
               Text(
                 tr(
-                  'Tus tareas, días completados, subtareas, progreso y notas se guardan en el servidor de LifeQuest. Las fotos y los audios de las notas solo están en el dispositivo de origen.',
-                  'Your tasks, completed days, subtasks, progress and notes are saved on the LifeQuest server. Photos and audio in notes are only on the source device.',
+                  'Tus tareas, días completados, subtareas, progreso y notas se guardan en el servidor de LifeQuest. Las fotos y los audios de las notas solo están en el dispositivo donde se crearon; la copia completa sirve para llevarlos a otro.',
+                  'Your tasks, completed days, subtasks, progress and notes are saved on the LifeQuest server. Photos and audio in notes are only on the device where they were made; the complete backup moves them to another one.',
                 ),
               ),
             ],
@@ -2665,6 +2812,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           ),
         ],
       ],
+      if (androidPhone) fullBackupPanel(ctx, () => rebuild(() {})),
     ]),
   );
   Future<void> manual(BuildContext ctx, VoidCallback reload) async {
@@ -3079,6 +3227,17 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                 ),
                 tr('preguntas instrucciones', 'questions instructions'),
                 () => manual(ctx, reload),
+              ),
+              OptionRow(
+                tr('Ayuda', 'Help'),
+                Icons.policy_outlined,
+                tr('Política de privacidad', 'Privacy policy'),
+                tr(
+                  'Qué se guarda, quién lo ve y cómo borrarlo',
+                  'What is stored, who sees it and how to delete it',
+                ),
+                tr('datos legal cuenta', 'data legal account'),
+                () => openPrivacyPolicy(ctx),
               ),
               OptionRow(
                 tr('Sesión', 'Session'),

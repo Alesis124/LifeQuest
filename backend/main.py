@@ -12,6 +12,7 @@ from seasonal import schema,close_seasons,level_for
 from merge import merge
 from fastapi.responses import HTMLResponse
 from friend_page import PAGE as FRIEND_PAGE
+from privacy_page import page as privacy_page
 from app_links import router as app_links
 import avatars
 import asyncio,logging
@@ -149,6 +150,9 @@ def validate_state(data):
     except (ValueError,TypeError,KeyError,RecursionError):raise HTTPException(422,'Invalid state') from None
 @app.get('/amigo',response_class=HTMLResponse)
 def friend_invitation():return FRIEND_PAGE
+@app.get('/privacidad',response_class=HTMLResponse)
+def privacy_policy(lang:str|None=None,accept_language:str|None=Header(default=None)):
+    return privacy_page(lang,accept_language)
 app.include_router(app_links)
 @app.get('/health')
 def health():return {'status':'ok'}

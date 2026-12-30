@@ -358,6 +358,10 @@ List<_Guide> get _guides => [
         'To block someone, open their profile and choose Block in the menu. You stop being friends, your challenges are deleted and they cannot find you or send you requests. They are not told. You can undo it in Settings › Account privacy › Blocked people.',
       ),
       tr(
+        'Qué se guarda, quién puede verlo y cómo borrarlo está en Ajustes › Política de privacidad.',
+        'What is stored, who can see it and how to delete it is in Settings › Privacy policy.',
+      ),
+      tr(
         'En Android, LifeQuest mira cada media hora más o menos si tienes solicitudes, amigos nuevos o retos y te manda una notificación. Se apaga en Ajustes › Notificaciones › Avisos de amigos. El ahorro de batería puede retrasarlos.',
         'On Android, LifeQuest checks about every half hour for requests, new friends or challenges and sends you a notification. You can turn it off in Settings › Notifications › Friend alerts. Battery saving can delay them.',
       ),
@@ -418,8 +422,8 @@ List<_Guide> get _guides => [
         'If Google sign-in fails on Android, open Problems with Google? or See Google details. The fingerprint of this installation is shown there. The project administrator can check it in Firebase.',
       ),
       tr(
-        'En Ajustes › Idioma elige Español o English. La app cambia al momento. El asistente de IA solo entiende español.',
-        'In Settings › Language choose Español or English. The app changes right away. The AI assistant only understands Spanish.',
+        'En Ajustes › Idioma elige Español o English. La app cambia al momento. El idioma del asistente se elige aparte, en la misma pantalla.',
+        'In Settings › Language choose Español or English. The app changes right away. The assistant language is chosen separately on the same screen.',
       ),
       tr(
         'Cuando hay una versión nueva puedes seguir usando la app o minimizarla mientras se descarga. Si la quitas de las apps recientes, la descarga se para y tendrás que repetirla.',
@@ -619,8 +623,8 @@ List<_Guide> get _guides => [
         'To move from the previous edition to a new account, tap Copy data in the local profile. Sign in to the empty account, open Your data, choose Import local copy and check the summary before confirming. The local copy is kept. For a backup, tap Copy data and paste the whole clipboard content into a private file. Share progress is a summary and cannot be used to restore.',
       ),
       tr(
-        'La copia incluye tareas, progreso, texto, listas y dibujos. Guarda aparte los originales de fotos y audios. La foto de perfil, los amigos locales y los eventos locales tampoco se trasladan con esta copia.',
-        'The copy includes tasks, progress, text, lists and drawings. Keep the original photos and audio separately. The profile photo, local friends and local events are not moved with this copy either.',
+        'En Android, Guardar copia completa crea un ZIP con las tareas, el progreso, las notas y sus fotos y audios; para recuperarlo pulsa Restaurar desde un ZIP. El archivo no va cifrado, así que guárdalo en un sitio tuyo. Copiar datos solo lleva el texto, las listas y los dibujos. La foto de perfil, los amigos locales y los eventos locales no van en ninguna de las dos.',
+        'On Android, Save full backup creates a ZIP with your tasks, progress, notes and their photos and audio; to get it back tap Restore from a ZIP. The file is not encrypted, so keep it somewhere of your own. Copy data only carries text, lists and drawings. The profile photo, local friends and local events are in neither of them.',
       ),
       tr(
         'Antes de restaurar, guarda una copia de lo que ya tienes. Copia el texto del archivo, pulsa Restaurar desde el portapapeles y comprueba las cantidades antes de confirmar la sustitución.',
@@ -661,6 +665,10 @@ List<_Guide> get _guides => [
       tr(
         'Revisa cada borrador, corrige los datos en el editor y pulsa Crear tarea solo cuando esté listo. Una propuesta del chat no se añade por sí sola.',
         'Check each draft, correct the data in the editor and tap Create task only when it is ready. A proposal from the chat is not added on its own.',
+      ),
+      tr(
+        'En Android hay además un asistente en inglés, mucho más sencillo, que se descarga aparte. Elígelo en Ajustes › Idioma. Escribe una tarea por línea, por ejemplo «Gym every Monday and Friday at 7pm», y revisa las propuestas antes de añadirlas. Si no está seguro de algo, no lo propone.',
+        'On Android there is also an English assistant, much simpler, downloaded separately. Choose it in Settings › Language. Write one task per line, for example «Gym every Monday and Friday at 7pm», and check the suggestions before adding them. When it is not sure about something, it does not suggest it.',
       ),
     ],
   ),

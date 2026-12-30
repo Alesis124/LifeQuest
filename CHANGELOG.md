@@ -2,6 +2,14 @@
 
 Cada apartado «Novedades de la X» es el texto que acompaña a la versión X en GitHub Releases.
 
+## Novedades de la 2.0.0
+
+- **Copia completa:** en Ajustes › Tus datos puedes guardar en un ZIP tus tareas, progreso y notas con sus fotos y audios, y restaurarlo después. El archivo no va cifrado.
+- **Asistente en inglés:** se descarga aparte y ocupa unos pocos KB. Es mucho más sencillo que el español: saca tareas con fecha, hora y repetición, y no conversa. Se elige en Ajustes › Idioma.
+- **Política de privacidad:** qué se guarda, quién lo ve y cómo borrarlo, en Ajustes y en lifequest.alesis.es/privacidad.
+
+La página de privacidad necesita el servidor actualizado.
+
 ## Novedades de la 1.9.0
 
 - **Bloquear usuarios:** desde el menú de su perfil. Deja de encontrarte, de ver tu perfil y de enviarte solicitudes, sin que se le avise. Se deshace en Ajustes › Privacidad de la cuenta › Personas bloqueadas.

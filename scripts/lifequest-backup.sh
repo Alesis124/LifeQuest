@@ -21,4 +21,7 @@ gzip -t "$name.part"
 mv "$name.part" "$name"
 # Solo se borran copias con este nombre; las demás cosas de la carpeta no.
 ls -1 "$dest"/lifequest-*.db.gz | sort -r | tail -n +"$((keep + 1))" | xargs -r rm --
+# Las copias a mano que se hacen antes de actualizar duran lo mismo (14 días),
+# para que una cuenta borrada no se quede guardada para siempre.
+find "$HOME" -maxdepth 1 -type f -name 'lifequest-antes-*.db' -mtime +13 -delete
 echo "$(date -Is) copia hecha: $name"

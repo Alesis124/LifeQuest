@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'i18n.dart';
+import 'language_models.dart';
 import 'look.dart' show SettingsBody;
 import 'style.dart' show Panel;
 
@@ -89,14 +90,8 @@ class LanguagePage extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const LanguagePicker(),
-          const SizedBox(height: 14),
-          Text(
-            tr(
-              'El asistente de IA entiende y responde en español.',
-              'The AI assistant understands and answers in Spanish.',
-            ),
-            textAlign: TextAlign.center,
-          ),
+          const SizedBox(height: 18),
+          const AssistantLanguagePicker(),
         ],
       ),
     ),

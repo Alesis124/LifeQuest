@@ -2,8 +2,29 @@ import 'package:material_ui/material_ui.dart';
 
 import 'a11y.dart';
 import 'api.dart';
+import 'phone.dart';
 import 'style.dart';
 import 'i18n.dart';
+
+/// Abre en el navegador la política de privacidad, en el idioma de la app.
+Future<void> openPrivacyPolicy(BuildContext context) async {
+  try {
+    if (!androidPhone) throw UnsupportedError('browser');
+    await appChannel.invokeMethod<void>('openPrivacy', {'lang': appLanguage});
+  } catch (_) {
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          tr(
+            'La política está en lifequest.alesis.es/privacidad',
+            'The policy is at lifequest.alesis.es/privacidad',
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 /// Cuenta pública o privada. Es pública mientras no se cambie.
 class PrivacyPage extends StatefulWidget {
@@ -162,6 +183,12 @@ class _PrivacyPageState extends State<PrivacyPage> {
                       inset: 5,
                     ),
                   ],
+                  const SizedBox(height: 8),
+                  TextButton.icon(
+                    onPressed: () => openPrivacyPolicy(context),
+                    icon: const Icon(Icons.policy_outlined),
+                    label: Text(tr('Política de privacidad', 'Privacy policy')),
+                  ),
                 ],
               ),
             ),

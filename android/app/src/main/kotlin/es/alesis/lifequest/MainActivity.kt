@@ -18,6 +18,7 @@ import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.MethodCall
+import java.io.File
 import java.util.concurrent.Executors
 import java.util.zip.ZipException
 
@@ -90,6 +91,11 @@ class MainActivity : FlutterActivity() {
         setIntent(intent)
     }
     private var saving: Pair<MethodChannel.Result, ByteArray>? = null
+    /** Copia completa que espera a que se elija dónde guardarla o cuál abrir. */
+    private var zipping: Triple<MethodChannel.Result, ByteArray, List<String>>? = null
+    private var unzipping: MethodChannel.Result? = null
+    private val noteFiles by lazy { File(noBackupFilesDir, "noteMedia") }
+    private val backupStage by lazy { File(noBackupFilesDir, "backupStage") }
     private var request:MethodChannel.Result?=null
     private var selector:MethodChannel.Result?=null
     override fun configureFlutterEngine(engine: FlutterEngine) {
@@ -301,6 +307,32 @@ class MainActivity : FlutterActivity() {
                         putExtra(Intent.EXTRA_TITLE, call.argument<String>("name"))
                     }, 4106) } catch (e: Exception) { saving = null; throw e }
                 }
+                "saveBackup" -> {
+                    check(zipping == null)
+                    zipping = Triple(result, call.argument<ByteArray>("json")!!,
+                        call.argument<List<String>>("media")!!)
+                    try { startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = "application/zip"
+                        putExtra(Intent.EXTRA_TITLE, call.argument<String>("name"))
+                    }, 4107) } catch (e: Exception) { zipping = null; throw e }
+                }
+                "openBackup" -> {
+                    check(unzipping == null)
+                    unzipping = result
+                    try { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = "*/*"
+                    }, 4108) } catch (e: Exception) { unzipping = null; throw e }
+                }
+                "adoptBackup" -> {
+                    val ids = call.argument<List<String>>("media")!!
+                    async(result) {
+                        val (files, missing) = BackupZip.adopt(backupStage, noteFiles, ids)
+                        mapOf("files" to files, "missing" to missing)
+                    }
+                }
+                "discardBackup" -> async(result) { BackupZip.clear(backupStage); null }
                 "appVersion" -> {
                     val info = packageManager.getPackageInfo(packageName, 0)
                     result.success(mapOf("name" to info.versionName,
@@ -475,6 +507,11 @@ class MainActivity : FlutterActivity() {
                     startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/$repo/releases")))
                     result.success(null)
                 }
+                "openPrivacy" -> {
+                    val lang = if (call.argument<String>("lang") == "en") "en" else "es"
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://lifequest.alesis.es/privacidad?lang=$lang")))
+                    result.success(null)
+                }
                 "settings" -> {
                     startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+packageName)))
                     result.success(null)
@@ -509,6 +546,31 @@ class MainActivity : FlutterActivity() {
             else async(result) {
                 contentResolver.openOutputStream(uri, "wt")!!.use { it.write(bytes) }
                 true
+            }
+        } else if (requestCode == 4107) {
+            val (result, json, ids) = zipping ?: return
+            zipping = null
+            val uri = data?.data
+            if (resultCode != RESULT_OK || uri == null) result.success(null)
+            else async(result) {
+                try {
+                    val (files, missing) = contentResolver.openOutputStream(uri, "wt")!!.use {
+                        BackupZip.write(it, json, noteFiles, ids)
+                    }
+                    mapOf("files" to files, "missing" to missing)
+                } catch (e: Exception) {
+                    // Mejor sin archivo que con una copia a medias.
+                    runCatching { android.provider.DocumentsContract.deleteDocument(contentResolver, uri) }
+                    throw e
+                }
+            }
+        } else if (requestCode == 4108) {
+            val result = unzipping ?: return
+            unzipping = null
+            val uri = data?.data
+            if (resultCode != RESULT_OK || uri == null) result.success(null)
+            else async(result) {
+                contentResolver.openInputStream(uri)!!.use { BackupZip.read(it, backupStage) }
             }
         } else if (requestCode==4104){
             val result=googleChoice ?: return
