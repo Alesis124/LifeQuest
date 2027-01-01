@@ -1,0 +1,441 @@
+Resolving dependencies...
+Downloading packages...
+  _flutterfire_internals 1.3.59 (1.4.0 available)
+  archive 4.7.1 (4.8.3 available)
+  cross_file 0.3.5+5 (0.4.1 available)
+  dbus 0.7.15 (0.8.1 available)
+  firebase_auth 5.7.0 (7.2.0 available)
+  firebase_auth_platform_interface 7.7.3 (9.3.0 available)
+  firebase_auth_web 5.15.3 (6.5.0 available)
+  firebase_core 3.15.2 (5.3.0 available)
+  firebase_core_platform_interface 6.0.3 (8.2.0 available)
+  firebase_core_web 2.24.1 (4.3.0 available)
+  flutter_local_notifications 18.0.1 (23.2.0 available)
+  flutter_local_notifications_linux 5.0.0 (9.0.0 available)
+  flutter_local_notifications_platform_interface 8.0.0 (13.0.0 available)
+  flutter_secure_storage 10.3.4 (11.2.0 available)
+  flutter_secure_storage_darwin 0.3.2 (0.4.3 available)
+  flutter_secure_storage_windows 4.1.0 (4.2.2 available)
+  google_sign_in 6.3.0 (7.2.0 available)
+  google_sign_in_android 6.2.1 (7.2.20 available)
+  google_sign_in_ios 5.9.0 (6.4.1 available)
+  google_sign_in_platform_interface 2.5.0 (3.1.0 available)
+  google_sign_in_web 0.12.4+4 (1.1.3 available)
+  home_widget 0.7.0+1 (0.11.0 available)
+  image 4.13.1 (4.15.1 available)
+  image_picker_android 0.8.13+25 (0.8.13+26 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+  path_provider 2.1.6 (2.1.7 available)
+  path_provider_android 2.3.1 (2.3.2 available)
+  path_provider_foundation 2.6.0 (2.6.1 available)
+  path_provider_linux 2.2.2 (2.2.3 available)
+  path_provider_windows 2.3.0 (2.3.1 available)
+  petitparser 7.3.0 (7.4.0 available)
+  qr 3.0.3 (4.0.1 available)
+  share_plus 10.1.4 (13.3.1 available)
+  share_plus_platform_interface 5.0.2 (7.2.0 available)
+  test_api 0.7.14 (0.7.16 available)
+  timezone 0.10.1 (0.11.2 available)
+  vector_graphics_compiler 1.3.9 (1.3.10 available)
+  win32 5.15.0 (6.4.0 available)
+  xml 7.0.1 (7.4.0 available)
+Got dependencies!
+39 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+00:00 +0: loading /home/runner/work/LifeQuest/LifeQuest/test/lifequest07_test.dart
+00:00 +0: /home/runner/work/LifeQuest/LifeQuest/test/lifequest07_test.dart: al posponer dos veces se mueve una única ocurrencia sin romper la racha
+00:00 +1: /home/runner/work/LifeQuest/LifeQuest/test/assistant40_test.dart: Dictado en horizontal con el teclado abierto
+00:00 +2: /home/runner/work/LifeQuest/LifeQuest/test/assistant40_test.dart: Dictado en horizontal con el teclado abierto
+00:00 +3: /home/runner/work/LifeQuest/LifeQuest/test/assistant40_test.dart: Dictado en horizontal con el teclado abierto
+00:00 +4: /home/runner/work/LifeQuest/LifeQuest/test/assistant40_test.dart: Dictado en horizontal con el teclado abierto
+00:00 +5: /home/runner/work/LifeQuest/LifeQuest/test/assistant40_test.dart: Dictado en horizontal con el teclado abierto
+00:00 +6: /home/runner/work/LifeQuest/LifeQuest/test/assistant40_test.dart: Dictado en horizontal con el teclado abierto
+00:00 +7: /home/runner/work/LifeQuest/LifeQuest/test/assistant40_test.dart: Dictado en horizontal con el teclado abierto
+00:00 +8: /home/runner/work/LifeQuest/LifeQuest/test/assistant40_test.dart: Dictado en horizontal con el teclado abierto
+00:00 +9: /home/runner/work/LifeQuest/LifeQuest/test/assistant40_test.dart: Dictado en horizontal con el teclado abierto
+00:00 +10: /home/runner/work/LifeQuest/LifeQuest/test/assistant40_test.dart: Dictado en horizontal con el teclado abierto
+00:01 +11: /home/runner/work/LifeQuest/LifeQuest/test/lifequest07_test.dart: Navegación local Size(320.0, 680.0)
+00:01 +12: /home/runner/work/LifeQuest/LifeQuest/test/lifequest07_test.dart: Navegación local Size(320.0, 680.0)
+00:01 +13: /home/runner/work/LifeQuest/LifeQuest/test/lifequest07_test.dart: Navegación local Size(320.0, 680.0)
+00:01 +14: /home/runner/work/LifeQuest/LifeQuest/test/lifequest07_test.dart: Navegación local Size(320.0, 680.0)
+00:01 +15: /home/runner/work/LifeQuest/LifeQuest/test/assistant40_test.dart: Una expresión personal llega al canal solo tras guardarla
+00:02 +16: /home/runner/work/LifeQuest/LifeQuest/test/lifequest07_test.dart: Navegación local Size(393.0, 851.0)
+00:02 +17: /home/runner/work/LifeQuest/LifeQuest/test/lifequest07_test.dart: Navegación local Size(393.0, 851.0)
+00:02 +18: /home/runner/work/LifeQuest/LifeQuest/test/lifequest07_test.dart: Navegación local Size(1360.0, 940.0)
+00:03 +19: /home/runner/work/LifeQuest/LifeQuest/test/lifequest07_test.dart: Navegación local Size(1360.0, 940.0)
+00:03 +20: /home/runner/work/LifeQuest/LifeQuest/test/lifequest07_test.dart: Navegación local Size(1360.0, 940.0)
+00:03 +21: /home/runner/work/LifeQuest/LifeQuest/test/social095_test.dart: Sin historial ni galardones no hay cabeceras ni relleno
+00:03 +22: /home/runner/work/LifeQuest/LifeQuest/test/lifequest07_test.dart: Crear, completar, reabrir y deshacer en móvil
+00:03 +23: /home/runner/work/LifeQuest/LifeQuest/test/lifequest07_test.dart: Crear, completar, reabrir y deshacer en móvil
+00:04 +24: /home/runner/work/LifeQuest/LifeQuest/test/social095_test.dart: Mi código muestra exactamente el valor codificado y Add evita el propio
+00:04 +25: /home/runner/work/LifeQuest/LifeQuest/test/lifequest07_test.dart: El asistente de Android espera a la instalación y no inicia la IA
+00:04 +26: /home/runner/work/LifeQuest/LifeQuest/test/lifequest07_test.dart: El asistente de Android espera a la instalación y no inicia la IA
+00:04 +27: /home/runner/work/LifeQuest/LifeQuest/test/social095_test.dart: Vista estrecha y letra grande. Se muestran el empate y la diferencia real
+00:04 +28: /home/runner/work/LifeQuest/LifeQuest/test/lifequest07_test.dart: Editar una nota y volver a verla
+00:05 +29: /home/runner/work/LifeQuest/LifeQuest/test/lifequest07_test.dart: El perfil abre el selector de fotos sin pedir permisos al inicio
+00:06 +30: /home/runner/work/LifeQuest/LifeQuest/test/sdk_sync098_test.dart: Android con SDK simulado lee, escribe y recupera cambios externos (variant: TargetPlatform.android)
+00:06 +31: /home/runner/work/LifeQuest/LifeQuest/test/sdk_sync098_test.dart: Android con SDK simulado lee, escribe y recupera cambios externos (variant: TargetPlatform.android)
+LifeQuest API GET /profile: HTTP 200
+LifeQuest API GET /state: HTTP 200
+LifeQuest API PUT /card: HTTP 200
+LifeQuest API GET /challenges: HTTP 200
+LifeQuest API GET /state: HTTP 200
+LifeQuest API GET /profile: HTTP 200
+LifeQuest API GET /ranking: HTTP 200
+00:06 +32: /home/runner/work/LifeQuest/LifeQuest/test/sdk_sync098_test.dart: Android con SDK simulado lee, escribe y recupera cambios externos (variant: TargetPlatform.android)
+00:07 +33: /home/runner/work/LifeQuest/LifeQuest/test/sdk_sync098_test.dart: Android con SDK simulado lee, escribe y recupera cambios externos (variant: TargetPlatform.android)
+LifeQuest API PUT /state: HTTP 200
+LifeQuest API PUT /card: HTTP 200
+LifeQuest API GET /state: HTTP 200
+LifeQuest API PUT /card: HTTP 200
+00:07 +34: /home/runner/work/LifeQuest/LifeQuest/test/language_test.dart: Se puede pasar del inglés al español sin reiniciar
+00:07 +34: /home/runner/work/LifeQuest/LifeQuest/test/sdk_sync098_test.dart: Arranque Android · perfil pendiente · ok (variant: TargetPlatform.android)
+LifeQuest API GET /profile: HTTP 200
+LifeQuest API GET /state: HTTP 200
+LifeQuest API PUT /card: HTTP 200
+LifeQuest API GET /challenges: HTTP 200
+00:07 +35: /home/runner/work/LifeQuest/LifeQuest/test/language_test.dart: Se puede pasar del inglés al español sin reiniciar
+00:07 +35: /home/runner/work/LifeQuest/LifeQuest/test/sdk_sync098_test.dart: Arranque Android · perfil pendiente · offline (variant: TargetPlatform.android)
+LifeQuest API GET /state: HTTP 200
+LifeQuest API PUT /card: HTTP 200
+LifeQuest API GET /challenges: HTTP 200
+00:07 +36: /home/runner/work/LifeQuest/LifeQuest/test/language_test.dart: Se puede pasar del inglés al español sin reiniciar
+Pending marks unavailable
+Pending marks unavailable
+Pending marks unavailable
+00:08 +36: /home/runner/work/LifeQuest/LifeQuest/test/sdk_sync098_test.dart: Arranque Android · perfil pendiente · forbidden (variant: TargetPlatform.android)
+LifeQuest API GET /profile: HTTP 403
+LifeQuest API GET /state: HTTP 200
+LifeQuest API PUT /card: HTTP 200
+LifeQuest API GET /challenges: HTTP 200
+00:08 +37: /home/runner/work/LifeQuest/LifeQuest/test/language_test.dart: Se puede pasar del inglés al español sin reiniciar
+00:08 +37: /home/runner/work/LifeQuest/LifeQuest/test/sdk_sync098_test.dart: Arranque Android · perfil pendiente · new (variant: TargetPlatform.android)
+LifeQuest API GET /profile: HTTP 200
+LifeQuest API GET /state: HTTP 200
+LifeQuest API PUT /card: HTTP 200
+LifeQuest API GET /challenges: HTTP 200
+00:08 +38: /home/runner/work/LifeQuest/LifeQuest/test/language_test.dart: Se puede pasar del inglés al español sin reiniciar
+00:08 +38: /home/runner/work/LifeQuest/LifeQuest/test/sdk_sync098_test.dart: Arranque Android · perfil pendiente · another (variant: TargetPlatform.android)
+LifeQuest API GET /profile: HTTP 200
+LifeQuest API GET /state: HTTP 200
+LifeQuest API PUT /card: HTTP 200
+LifeQuest API GET /challenges: HTTP 200
+00:08 +39: /home/runner/work/LifeQuest/LifeQuest/test/sdk_sync098_test.dart: Arranque Android · perfil pendiente · another (variant: TargetPlatform.android)
+00:08 +40: /home/runner/work/LifeQuest/LifeQuest/test/sdk_sync098_test.dart: Arranque Android · perfil pendiente · another (variant: TargetPlatform.android)
+00:09 +41: /home/runner/work/LifeQuest/LifeQuest/test/safety_test.dart: Se bloquea desde el menú del perfil y se puede deshacer
+00:09 +42: /home/runner/work/LifeQuest/LifeQuest/test/safety_test.dart: Se bloquea desde el menú del perfil y se puede deshacer
+00:09 +43: /home/runner/work/LifeQuest/LifeQuest/test/safety_test.dart: Se bloquea desde el menú del perfil y se puede deshacer
+00:09 +44: /home/runner/work/LifeQuest/LifeQuest/test/safety_test.dart: Se bloquea desde el menú del perfil y se puede deshacer
+00:09 +45: /home/runner/work/LifeQuest/LifeQuest/test/safety_test.dart: Se bloquea desde el menú del perfil y se puede deshacer
+00:10 +46: /home/runner/work/LifeQuest/LifeQuest/test/safety_test.dart: Se bloquea desde el menú del perfil y se puede deshacer
+00:10 +47: /home/runner/work/LifeQuest/LifeQuest/test/safety_test.dart: Se bloquea desde el menú del perfil y se puede deshacer
+00:10 +48: /home/runner/work/LifeQuest/LifeQuest/test/safety_test.dart: Se bloquea desde el menú del perfil y se puede deshacer
+00:10 +49: /home/runner/work/LifeQuest/LifeQuest/test/safety_test.dart: La lista de bloqueados está en la privacidad de la cuenta
+00:10 +50: /home/runner/work/LifeQuest/LifeQuest/test/safety_test.dart: Los errores de bloqueo y de límites se explican
+00:10 +51: /home/runner/work/LifeQuest/LifeQuest/test/safety_test.dart: La clave de avisos se pide una vez y se entrega a Android
+00:10 +52: /home/runner/work/LifeQuest/LifeQuest/test/safety_test.dart: Una clave que el servidor ya no reconoce se cambia
+00:10 +53: /home/runner/work/LifeQuest/LifeQuest/test/safety_test.dart: Al apagar los avisos se paran y se anula la clave
+00:10 +54: /home/runner/work/LifeQuest/LifeQuest/test/safety_test.dart: Sin conexión no falla y la clave se conserva
+00:10 +55: /home/runner/work/LifeQuest/LifeQuest/test/update094_test.dart: Llama apagada mantiene el contador. Una opcional no impide encenderlo.
+00:11 +56: /home/runner/work/LifeQuest/LifeQuest/test/update094_test.dart: Día libre, nueva temporada y paletas de racha
+00:11 +57: /home/runner/work/LifeQuest/LifeQuest/test/update094_test.dart: Solo se puede importar una cuenta vacía. Se conservan tareas, fechas, XP e insignias antiguas.
+00:11 +58: /home/runner/work/LifeQuest/LifeQuest/test/update094_test.dart: Una respuesta vacía, antigua o inválida no sustituye un estado ya sincronizado
+00:11 +59: /home/runner/work/LifeQuest/LifeQuest/test/update094_test.dart: No cambia el día al cancelar el mes y limita el 31 al fin de febrero
+00:11 +60: /home/runner/work/LifeQuest/LifeQuest/test/update094_test.dart: No cambia el día al cancelar el mes y limita el 31 al fin de febrero
+00:11 +61: /home/runner/work/LifeQuest/LifeQuest/test/update094_test.dart: No cambia el día al cancelar el mes y limita el 31 al fin de febrero
+00:12 +62: /home/runner/work/LifeQuest/LifeQuest/test/update095_test.dart: Ayuda en el acceso lee el certificado local y solo copia la huella al pedirlo
+00:12 +63: /home/runner/work/LifeQuest/LifeQuest/test/update094_test.dart: Los ajustes de cuenta solo se abren con el engranaje. El pase se reclama por nivel.
+00:12 +64: /home/runner/work/LifeQuest/LifeQuest/test/update094_test.dart: Los ajustes de cuenta solo se abren con el engranaje. El pase se reclama por nivel.
+00:12 +65: /home/runner/work/LifeQuest/LifeQuest/test/update094_test.dart: Los ajustes de cuenta solo se abren con el engranaje. El pase se reclama por nivel.
+00:13 +66: /home/runner/work/LifeQuest/LifeQuest/test/update094_test.dart: Botón del manual abre el editor de hábitos y no añade nada sin confirmar
+00:14 +66: /home/runner/work/LifeQuest/LifeQuest/test/layout097_test.dart: Android móvil · 393.0 × 851.0 · tareas, secciones y preferencias (variant: TargetPlatform.android)
+Pending marks unavailable
+Pending marks unavailable
+00:14 +67: /home/runner/work/LifeQuest/LifeQuest/test/layout097_test.dart: Android móvil · 393.0 × 851.0 · tareas, secciones y preferencias (variant: TargetPlatform.android)
+00:15 +68: /home/runner/work/LifeQuest/LifeQuest/test/update094_test.dart: Acceso directo a Interfaz y reducir movimiento
+00:15 +69: /home/runner/work/LifeQuest/LifeQuest/test/layout097_test.dart: Android tablet vertical · 800.0 × 1280.0 · tareas, secciones y preferencias (variant: TargetPlatform.android)
+Pending marks unavailable
+00:16 +70: /home/runner/work/LifeQuest/LifeQuest/test/layout097_test.dart: Android tablet vertical · 800.0 × 1280.0 · tareas, secciones y preferencias (variant: TargetPlatform.android)
+Pending marks unavailable
+00:16 +71: /home/runner/work/LifeQuest/LifeQuest/test/layout097_test.dart: Android tablet vertical · 800.0 × 1280.0 · tareas, secciones y preferencias (variant: TargetPlatform.android)
+00:16 +72: /home/runner/work/LifeQuest/LifeQuest/test/layout097_test.dart: Android tablet vertical · 800.0 × 1280.0 · tareas, secciones y preferencias (variant: TargetPlatform.android)
+00:16 +73: /home/runner/work/LifeQuest/LifeQuest/test/layout097_test.dart: Android tablet vertical · 800.0 × 1280.0 · tareas, secciones y preferencias (variant: TargetPlatform.android)
+00:16 +74: /home/runner/work/LifeQuest/LifeQuest/test/layout097_test.dart: Android tablet vertical · 800.0 × 1280.0 · tareas, secciones y preferencias (variant: TargetPlatform.android)
+00:17 +75: /home/runner/work/LifeQuest/LifeQuest/test/calendar09_test.dart: Conexión a petición, copia de evento, envío, vuelta y conflicto
+00:17 +75: /home/runner/work/LifeQuest/LifeQuest/test/layout097_test.dart: Android tablet horizontal · 1280.0 × 800.0 · tareas, secciones y preferencias (variant: TargetPlatform.android)
+Pending marks unavailable
+Pending marks unavailable
+00:17 +76: /home/runner/work/LifeQuest/LifeQuest/test/calendar09_test.dart: Conexión a petición, copia de evento, envío, vuelta y conflicto
+00:18 +77: /home/runner/work/LifeQuest/LifeQuest/test/layout097_test.dart: iPhone · 390.0 × 844.0 · tareas, secciones y preferencias (variant: TargetPlatform.iOS)
+00:18 +78: /home/runner/work/LifeQuest/LifeQuest/test/layout097_test.dart: iPhone · 390.0 × 844.0 · tareas, secciones y preferencias (variant: TargetPlatform.iOS)
+00:18 +79: /home/runner/work/LifeQuest/LifeQuest/test/session098_test.dart: Una única renovación aunque lleguen varias consultas y solo persistimos la sesión renovable
+00:18 +80: /home/runner/work/LifeQuest/LifeQuest/test/layout097_test.dart: iPad vertical · 820.0 × 1180.0 · tareas, secciones y preferencias (variant: TargetPlatform.iOS)
+00:18 +81: /home/runner/work/LifeQuest/LifeQuest/test/layout097_test.dart: iPad vertical · 820.0 × 1180.0 · tareas, secciones y preferencias (variant: TargetPlatform.iOS)
+00:18 +82: /home/runner/work/LifeQuest/LifeQuest/test/layout097_test.dart: iPad vertical · 820.0 × 1180.0 · tareas, secciones y preferencias (variant: TargetPlatform.iOS)
+00:18 +83: /home/runner/work/LifeQuest/LifeQuest/test/layout097_test.dart: iPad vertical · 820.0 × 1180.0 · tareas, secciones y preferencias (variant: TargetPlatform.iOS)
+00:18 +84: /home/runner/work/LifeQuest/LifeQuest/test/layout097_test.dart: iPad vertical · 820.0 × 1180.0 · tareas, secciones y preferencias (variant: TargetPlatform.iOS)
+00:19 +85: /home/runner/work/LifeQuest/LifeQuest/test/session098_test.dart: La ruta de acceso nativa Android o web conserva Google y la cuenta de invitado (variant: TargetPlatform.android)
+00:19 +86: /home/runner/work/LifeQuest/LifeQuest/test/layout097_test.dart: iPad horizontal · 1180.0 × 820.0 · tareas, secciones y preferencias (variant: TargetPlatform.iOS)
+00:19 +86: /home/runner/work/LifeQuest/LifeQuest/test/session098_test.dart: Un 401 solo se reintenta una vez. Un conflicto conserva los datos y nunca se envían a otra cuenta (variant: TargetPlatform.windows)
+LifeQuest API GET /state: HTTP 200
+LifeQuest API PUT /state: HTTP 409
+00:19 +87: /home/runner/work/LifeQuest/LifeQuest/test/layout097_test.dart: iPad horizontal · 1180.0 × 820.0 · tareas, secciones y preferencias (variant: TargetPlatform.iOS)
+00:19 +87: /home/runner/work/LifeQuest/LifeQuest/test/session098_test.dart: Windows conserva una marca al perder la red, reintenta y cierra las pantallas privadas si se revoca el acceso (variant: TargetPlatform.windows)
+LifeQuest API GET /profile: HTTP 200
+LifeQuest API GET /state: HTTP 200
+LifeQuest API PUT /card: HTTP 200
+LifeQuest API GET /challenges: HTTP 200
+00:20 +88: /home/runner/work/LifeQuest/LifeQuest/test/session098_test.dart: Windows conserva una marca al perder la red, reintenta y cierra las pantallas privadas si se revoca el acceso (variant: TargetPlatform.windows)
+LifeQuest API PUT /state: HTTP 200
+LifeQuest API PUT /card: HTTP 200
+00:20 +89: /home/runner/work/LifeQuest/LifeQuest/test/layout097_test.dart: Windows · 1366.0 × 768.0 · tareas, secciones y preferencias (variant: TargetPlatform.windows)
+00:20 +90: /home/runner/work/LifeQuest/LifeQuest/test/session098_test.dart: Windows abre la cuenta, baja la tarea y envía la marca de hoy (variant: TargetPlatform.windows)
+LifeQuest API GET /profile: HTTP 200
+LifeQuest API GET /state: HTTP 200
+LifeQuest API PUT /card: HTTP 200
+LifeQuest API GET /challenges: HTTP 200
+LifeQuest API PUT /state: HTTP 200
+LifeQuest API PUT /card: HTTP 200
+00:21 +91: /home/runner/work/LifeQuest/LifeQuest/test/layout097_test.dart: Linux · 1920.0 × 1080.0 · tareas, secciones y preferencias (variant: TargetPlatform.linux)
+00:21 +91: /home/runner/work/LifeQuest/LifeQuest/test/session098_test.dart: Linux abre la cuenta, baja la tarea y envía la marca de hoy (variant: TargetPlatform.linux)
+LifeQuest API GET /profile: HTTP 200
+LifeQuest API GET /state: HTTP 200
+LifeQuest API PUT /card: HTTP 200
+LifeQuest API GET /challenges: HTTP 200
+00:21 +92: /home/runner/work/LifeQuest/LifeQuest/test/session098_test.dart: Linux abre la cuenta, baja la tarea y envía la marca de hoy (variant: TargetPlatform.linux)
+LifeQuest API PUT /state: HTTP 200
+LifeQuest API PUT /card: HTTP 200
+00:21 +93: /home/runner/work/LifeQuest/LifeQuest/test/layout097_test.dart: macOS · 1440.0 × 900.0 · tareas, secciones y preferencias (variant: TargetPlatform.macOS)
+00:21 +93: /home/runner/work/LifeQuest/LifeQuest/test/session098_test.dart: iPhone abre la cuenta, baja la tarea y envía la marca de hoy (variant: TargetPlatform.iOS)
+LifeQuest API GET /profile: HTTP 200
+LifeQuest API GET /state: HTTP 200
+LifeQuest API PUT /card: HTTP 200
+LifeQuest API GET /challenges: HTTP 200
+LifeQuest API PUT /state: HTTP 200
+LifeQuest API PUT /card: HTTP 200
+00:22 +94: /home/runner/work/LifeQuest/LifeQuest/test/session098_test.dart: iPhone abre la cuenta, baja la tarea y envía la marca de hoy (variant: TargetPlatform.iOS)
+00:22 +94: /home/runner/work/LifeQuest/LifeQuest/test/layout097_test.dart: Redimensionar mantiene la tarea y la pestaña activa al pasar de barra a menú lateral
+Pending marks unavailable
+00:22 +95: /home/runner/work/LifeQuest/LifeQuest/test/layout097_test.dart: Redimensionar mantiene la tarea y la pestaña activa al pasar de barra a menú lateral
+00:22 +95: /home/runner/work/LifeQuest/LifeQuest/test/session098_test.dart: iPad abre la cuenta, baja la tarea y envía la marca de hoy (variant: TargetPlatform.iOS)
+LifeQuest API GET /profile: HTTP 200
+LifeQuest API GET /state: HTTP 200
+LifeQuest API PUT /card: HTTP 200
+LifeQuest API GET /challenges: HTTP 200
+LifeQuest API PUT /state: HTTP 200
+LifeQuest API PUT /card: HTTP 200
+00:22 +96: /home/runner/work/LifeQuest/LifeQuest/test/session098_test.dart: iPad abre la cuenta, baja la tarea y envía la marca de hoy (variant: TargetPlatform.iOS)
+00:22 +97: /home/runner/work/LifeQuest/LifeQuest/test/session098_test.dart: macOS abre la cuenta, baja la tarea y envía la marca de hoy (variant: TargetPlatform.macOS)
+LifeQuest API GET /profile: HTTP 200
+LifeQuest API GET /state: HTTP 200
+LifeQuest API PUT /card: HTTP 200
+LifeQuest API GET /challenges: HTTP 200
+LifeQuest API PUT /state: HTTP 200
+LifeQuest API PUT /card: HTTP 200
+00:23 +98: /home/runner/work/LifeQuest/LifeQuest/test/quick_done_test.dart: Las marcas completan una vez y se ignora lo que no se puede
+00:23 +99: /home/runner/work/LifeQuest/LifeQuest/test/quick_done_test.dart: El widget conserva la fila marcada y no enseña títulos ocultos
+00:23 +100: /home/runner/work/LifeQuest/LifeQuest/test/quick_done_test.dart: La carga del botón «Hecho» guarda el día y la tarea
+00:23 +101: /home/runner/work/LifeQuest/LifeQuest/test/onboarding_test.dart: Reconoce de quién es cada cumpleaños
+00:23 +102: /home/runner/work/LifeQuest/LifeQuest/test/onboarding_test.dart: Propone un usuario válido a partir de la cuenta
+00:23 +103: /home/runner/work/LifeQuest/LifeQuest/test/onboarding_test.dart: Los cumpleaños cercanos se convierten en tareas opcionales
+00:23 +104: /home/runner/work/LifeQuest/LifeQuest/test/onboarding_test.dart: Al reinstalar vuelven los calendarios sin elegirlos otra vez
+00:23 +105: /home/runner/work/LifeQuest/LifeQuest/test/onboarding_test.dart: Sin cuenta no se sube nada
+00:23 +106: /home/runner/work/LifeQuest/LifeQuest/test/onboarding_test.dart: La bienvenida propone usuario, avisa si está ocupado y sigue con la foto (variant: TargetPlatform.linux)
+LifeQuest API GET /username/Vida: HTTP 200
+LifeQuest API GET /username/Vida2: HTTP 200
+LifeQuest API GET /username/Ocupado: HTTP 200
+LifeQuest API GET /username/Libre_1: HTTP 200
+LifeQuest API PUT /profile: HTTP 200
+LifeQuest API GET /avatar: HTTP 200
+00:24 +107: /home/runner/work/LifeQuest/LifeQuest/test/ranking_start_test.dart: La primera carga espera al padre y comparte el perfil al cambiar de periodo
+00:25 +108: /home/runner/work/LifeQuest/LifeQuest/test/ranking_start_test.dart: Salir antes de que termine la sincronización evita lecturas tardías
+00:25 +109: /home/runner/work/LifeQuest/LifeQuest/test/ranking_start_test.dart: Un error real permite reintentar sin repetir automáticamente la operación
+00:25 +110: /home/runner/work/LifeQuest/LifeQuest/test/ranking_start_test.dart: Reabrir con sesión y envío pendiente: Ranking espera, incluso al ir a Pase y volver (variant: TargetPlatform.windows)
+LifeQuest API GET /profile: HTTP 200
+00:25 +111: /home/runner/work/LifeQuest/LifeQuest/test/ranking_start_test.dart: Reabrir con sesión y envío pendiente: Ranking espera, incluso al ir a Pase y volver (variant: TargetPlatform.windows)
+00:25 +112: /home/runner/work/LifeQuest/LifeQuest/test/ranking_start_test.dart: Reabrir con sesión y envío pendiente: Ranking espera, incluso al ir a Pase y volver (variant: TargetPlatform.windows)
+00:25 +113: /home/runner/work/LifeQuest/LifeQuest/test/ranking_start_test.dart: Reabrir con sesión y envío pendiente: Ranking espera, incluso al ir a Pase y volver (variant: TargetPlatform.windows)
+00:25 +114: /home/runner/work/LifeQuest/LifeQuest/test/ranking_start_test.dart: Reabrir con sesión y envío pendiente: Ranking espera, incluso al ir a Pase y volver (variant: TargetPlatform.windows)
+LifeQuest API PUT /state: HTTP 200
+LifeQuest API PUT /card: HTTP 200
+LifeQuest API GET /challenges: HTTP 200
+LifeQuest API GET /profile: HTTP 200
+LifeQuest API GET /ranking: HTTP 200
+00:25 +115: /home/runner/work/LifeQuest/LifeQuest/test/update093_test.dart: Ajustes busca sin acentos y conserva color y cristal entre sesiones
+Pending marks unavailable
+00:26 +116: /home/runner/work/LifeQuest/LifeQuest/test/update093_test.dart: Ajustes busca sin acentos y conserva color y cristal entre sesiones
+00:27 +117: /home/runner/work/LifeQuest/LifeQuest/test/update093_test.dart: Ajustes busca sin acentos y conserva color y cristal entre sesiones
+00:27 +118: /home/runner/work/LifeQuest/LifeQuest/test/update093_test.dart: Ajustes busca sin acentos y conserva color y cristal entre sesiones
+Pending marks unavailable
+00:27 +119: /home/runner/work/LifeQuest/LifeQuest/test/update093_test.dart: Ajustes busca sin acentos y conserva color y cristal entre sesiones
+00:27 +120: /home/runner/work/LifeQuest/LifeQuest/test/update093_test.dart: Ajustes busca sin acentos y conserva color y cristal entre sesiones
+00:28 +121: /home/runner/work/LifeQuest/LifeQuest/test/update093_test.dart: Ajustes busca sin acentos y conserva color y cristal entre sesiones
+00:28 +122: /home/runner/work/LifeQuest/LifeQuest/test/update093_test.dart: Ajustes busca sin acentos y conserva color y cristal entre sesiones
+00:28 +123: /home/runner/work/LifeQuest/LifeQuest/test/update093_test.dart: Ajustes busca sin acentos y conserva color y cristal entre sesiones
+Pending marks unavailable
+00:28 +124: /home/runner/work/LifeQuest/LifeQuest/test/update093_test.dart: Ajustes busca sin acentos y conserva color y cristal entre sesiones
+00:28 +125: /home/runner/work/LifeQuest/LifeQuest/test/update093_test.dart: Ajustes busca sin acentos y conserva color y cristal entre sesiones
+Pending marks unavailable
+Pending marks unavailable
+Pending marks unavailable
+00:29 +126: /home/runner/work/LifeQuest/LifeQuest/test/navigation11_test.dart: Notas a Agenda y Hoy, vuelta, límites y calendario
+00:29 +126: /home/runner/work/LifeQuest/LifeQuest/test/update093_test.dart: La tarjeta y la imagen se identifican con el usuario, sin nombre ni correo
+Pending marks unavailable
+00:30 +127: /home/runner/work/LifeQuest/LifeQuest/test/navigation11_test.dart: Notas a Agenda y Hoy, vuelta, límites y calendario
+00:30 +127: /home/runner/work/LifeQuest/LifeQuest/test/update093_test.dart: Solo acepta por Wi-Fi la tarjeta de la identidad buscada y exige confirmación
+Pending marks unavailable
+00:31 +128: /home/runner/work/LifeQuest/LifeQuest/test/navigation11_test.dart: Notas a Agenda y Hoy, vuelta, límites y calendario
+00:31 +128: /home/runner/work/LifeQuest/LifeQuest/test/update093_test.dart: La preferencia de Google se elige y se retira sin modificar el contacto ni las citas
+Pending marks unavailable
+00:31 +129: /home/runner/work/LifeQuest/LifeQuest/test/update093_test.dart: La preferencia de Google se elige y se retira sin modificar el contacto ni las citas
+00:31 +130: /home/runner/work/LifeQuest/LifeQuest/test/navigation11_test.dart: Arrastre breve, vertical y diagonal no cambian de sección
+00:31 +131: /home/runner/work/LifeQuest/LifeQuest/test/update093_test.dart: Salir persiste al reiniciar, oculta el perfil y conserva sus datos
+Pending marks unavailable
+00:32 +132: /home/runner/work/LifeQuest/LifeQuest/test/update093_test.dart: Salir persiste al reiniciar, oculta el perfil y conserva sus datos
+Pending marks unavailable
+00:32 +133: /home/runner/work/LifeQuest/LifeQuest/test/navigation11_test.dart: Se respeta la navegación accesible del sistema y la barra sigue operativa
+00:32 +133: /home/runner/work/LifeQuest/LifeQuest/test/update093_test.dart: Las guías de usuario tienen capturas locales con zoom
+Pending marks unavailable
+00:32 +134: /home/runner/work/LifeQuest/LifeQuest/test/update093_test.dart: Las guías de usuario tienen capturas locales con zoom
+00:33 +135: /home/runner/work/LifeQuest/LifeQuest/test/update093_test.dart: Las guías de usuario tienen capturas locales con zoom
+00:33 +136: /home/runner/work/LifeQuest/LifeQuest/test/navigation11_test.dart: Barra lateral con nombre, posición y acceso por teclado
+00:33 +137: /home/runner/work/LifeQuest/LifeQuest/test/update093_test.dart: Android recibe la petición de anclaje por clase y respeta los títulos opcionales
+Pending marks unavailable
+Pending marks unavailable
+Pending marks unavailable
+00:33 +138: /home/runner/work/LifeQuest/LifeQuest/test/navigation11_test.dart: Ajustes accesibles en vivo y persistentes
+00:34 +138: /home/runner/work/LifeQuest/LifeQuest/test/update093_test.dart: Los recordatorios solo piden permiso al activarse y no envían avisos inmediatos
+Pending marks unavailable
+Pending marks unavailable
+Pending marks unavailable
+Pending marks unavailable
+Pending marks unavailable
+00:34 +139: /home/runner/work/LifeQuest/LifeQuest/test/navigation11_test.dart: Ajustes accesibles en vivo y persistentes
+00:34 +140: /home/runner/work/LifeQuest/LifeQuest/test/navigation11_test.dart: Ajustes accesibles en vivo y persistentes
+00:35 +141: /home/runner/work/LifeQuest/LifeQuest/test/navigation11_test.dart: Ajustes accesibles en vivo y persistentes
+00:35 +142: /home/runner/work/LifeQuest/LifeQuest/test/photo_colors_test.dart: Foto sin insignias y con cambio de color en directo
+00:35 +143: /home/runner/work/LifeQuest/LifeQuest/test/photo_colors_test.dart: Foto sin insignias y con cambio de color en directo
+00:35 +144: /home/runner/work/LifeQuest/LifeQuest/test/photo_colors_test.dart: Foto sin insignias y con cambio de color en directo
+00:36 +145: /home/runner/work/LifeQuest/LifeQuest/test/navigation11_test.dart: El manual lleva directamente a Accesibilidad
+00:36 +146: /home/runner/work/LifeQuest/LifeQuest/test/navigation11_test.dart: El manual lleva directamente a Accesibilidad
+00:36 +147: /home/runner/work/LifeQuest/LifeQuest/test/full_backup_test.dart: what is saved can be read back
+00:36 +148: /home/runner/work/LifeQuest/LifeQuest/test/full_backup_test.dart: another file is refused and its contents thrown away
+00:36 +149: /home/runner/work/LifeQuest/LifeQuest/test/full_backup_test.dart: cancelling does nothing
+00:36 +150: /home/runner/work/LifeQuest/LifeQuest/test/full_backup_test.dart: messages say what is missing
+00:37 +151: /home/runner/work/LifeQuest/LifeQuest/test/avatar_edit_test.dart: Alternativa al arrastre para encuadrar la foto
+00:37 +152: /home/runner/work/LifeQuest/LifeQuest/test/avatar_edit_test.dart: Alternativa al arrastre para encuadrar la foto
+00:38 +153: /home/runner/work/LifeQuest/LifeQuest/test/avatar_crop_test.dart: AvatarCropPage permite acercar, girar, restablecer y confirmar
+00:38 +154: /home/runner/work/LifeQuest/LifeQuest/test/avatar_crop_test.dart: AvatarCropPage permite acercar, girar, restablecer y confirmar
+00:38 +155: /home/runner/work/LifeQuest/LifeQuest/test/avatar_crop_test.dart: AvatarCropPage permite acercar, girar, restablecer y confirmar
+00:38 +156: /home/runner/work/LifeQuest/LifeQuest/test/avatar_crop_test.dart: AvatarCropPage permite acercar, girar, restablecer y confirmar
+00:38 +157: /home/runner/work/LifeQuest/LifeQuest/test/avatar_crop_test.dart: AvatarCropPage permite acercar, girar, restablecer y confirmar
+00:38 +158: /home/runner/work/LifeQuest/LifeQuest/test/avatar_crop_test.dart: AvatarCropPage permite acercar, girar, restablecer y confirmar
+00:38 +159: /home/runner/work/LifeQuest/LifeQuest/test/avatar_edit_test.dart: Editar, guardar, volver a abrir y cancelar no degrada la fuente
+00:40 +160: /home/runner/work/LifeQuest/LifeQuest/test/preview095_test.dart: La demo aislada usa datos de ejemplo y responde al progreso
+00:40 +161: /home/runner/work/LifeQuest/LifeQuest/test/preview095_test.dart: La demo aislada usa datos de ejemplo y responde al progreso
+00:40 +161: /home/runner/work/LifeQuest/LifeQuest/test/avatar_edit_test.dart: La API solo recibe el cuadrado de 512. Recupera el encuadre aunque el servidor normalice la foto (variant: TargetPlatform.windows)
+LifeQuest API GET /avatar: HTTP 200
+LifeQuest API PUT /avatar: HTTP 200
+LifeQuest API GET /avatar: HTTP 200
+00:41 +162: /home/runner/work/LifeQuest/LifeQuest/test/avatar_edit_test.dart: La API solo recibe el cuadrado de 512. Recupera el encuadre aunque el servidor normalice la foto (variant: TargetPlatform.windows)
+LifeQuest API GET /avatar: HTTP 200
+00:42 +163: /home/runner/work/LifeQuest/LifeQuest/test/update091_test.dart: La nota se conserva antes de salir, al pausar y al pulsar Atrás sin duplicarse
+00:43 +164: /home/runner/work/LifeQuest/LifeQuest/test/update091_test.dart: La nota se conserva antes de salir, al pausar y al pulsar Atrás sin duplicarse
+00:44 +165: /home/runner/work/LifeQuest/LifeQuest/test/update091_test.dart: Un error de escritura mantiene el texto y permite reintentar
+00:44 +166: /home/runner/work/LifeQuest/LifeQuest/test/update091_test.dart: Un error de escritura mantiene el texto y permite reintentar
+00:45 +167: /home/runner/work/LifeQuest/LifeQuest/test/update092_test.dart: Perfil, engranaje, búsqueda sin tildes y manual sin conexión
+00:45 +168: /home/runner/work/LifeQuest/LifeQuest/test/update092_test.dart: Perfil, engranaje, búsqueda sin tildes y manual sin conexión
+00:47 +169: /home/runner/work/LifeQuest/LifeQuest/test/update091_test.dart: Secuencia de años del Pixel y navegación Agenda → Notas → Atrás
+00:48 +170: /home/runner/work/LifeQuest/LifeQuest/test/update091_test.dart: Secuencia de años del Pixel y navegación Agenda → Notas → Atrás
+00:48 +171: /home/runner/work/LifeQuest/LifeQuest/test/update092_test.dart: Solo la cámara pide permiso y cancelar la galería conserva el perfil
+00:48 +172: /home/runner/work/LifeQuest/LifeQuest/test/update092_test.dart: Solo la cámara pide permiso y cancelar la galería conserva el perfil
+00:48 +173: /home/runner/work/LifeQuest/LifeQuest/test/update091_test.dart: Sistema, claro y oscuro conservan la selección al reiniciar
+00:48 +174: /home/runner/work/LifeQuest/LifeQuest/test/update091_test.dart: Sistema, claro y oscuro conservan la selección al reiniciar
+00:49 +175: /home/runner/work/LifeQuest/LifeQuest/test/update091_test.dart: Sistema, claro y oscuro conservan la selección al reiniciar
+00:49 +176: /home/runner/work/LifeQuest/LifeQuest/test/update091_test.dart: Sistema, claro y oscuro conservan la selección al reiniciar
+00:49 +177: /home/runner/work/LifeQuest/LifeQuest/test/update091_test.dart: Sistema, claro y oscuro conservan la selección al reiniciar
+00:50 +178: /home/runner/work/LifeQuest/LifeQuest/test/update092_test.dart: Evento local sin permisos, persistencia, edición y eliminación
+00:51 +179: /home/runner/work/LifeQuest/LifeQuest/test/update091_test.dart: Horizontal con recorte, giro y teclado Size(851.0, 393.0)
+00:51 +180: /home/runner/work/LifeQuest/LifeQuest/test/update092_test.dart: Google Calendar solo escribe en el destino elegido y permite corregir un permiso denegado
+00:52 +181: /home/runner/work/LifeQuest/LifeQuest/test/update091_test.dart: Horizontal con recorte, giro y teclado Size(640.0, 320.0)
+00:52 +182: /home/runner/work/LifeQuest/LifeQuest/test/update092_test.dart: Protección local exige confirmación y valida la contraseña al configurarla
+00:52 +183: /home/runner/work/LifeQuest/LifeQuest/test/update091_test.dart: Horizontal con recorte, giro y teclado Size(915.0, 412.0)
+00:52 +184: /home/runner/work/LifeQuest/LifeQuest/test/update092_test.dart: Ajustes y manual siguen accesibles al girar y con teclado pequeño
+00:52 +185: /home/runner/work/LifeQuest/LifeQuest/test/update092_test.dart: Ajustes y manual siguen accesibles al girar y con teclado pequeño
+00:52 +186: /home/runner/work/LifeQuest/LifeQuest/test/update092_test.dart: Ajustes y manual siguen accesibles al girar y con teclado pequeño
+00:52 +187: /home/runner/work/LifeQuest/LifeQuest/test/update092_test.dart: Ajustes y manual siguen accesibles al girar y con teclado pequeño
+00:53 +188: /home/runner/work/LifeQuest/LifeQuest/test/update091_test.dart: Después de añadir una cuenta se puede elegir su calendario y ver el próximo evento tras girar
+00:53 +189: /home/runner/work/LifeQuest/LifeQuest/test/update092_test.dart: Atajo laborable conserva subtareas y opciones avanzadas
+00:53 +190: /home/runner/work/LifeQuest/LifeQuest/test/update091_test.dart: Migra una cuenta, agrega otra, combina eventos, soporta un fallo y separa los vínculos
+00:54 +191: /home/runner/work/LifeQuest/LifeQuest/test/model_install09_test.dart: Rust 45 y clásico conservan el perfil y el texto pendiente
+00:56 +192: /home/runner/work/LifeQuest/LifeQuest/test/motion096_test.dart: La primera tarea anima el progreso. La última enciende la racha. Deshacer revierte los XP.
+00:56 +193: /home/runner/work/LifeQuest/LifeQuest/test/model_install09_test.dart: Modelo previo · IA 44 y 45 sin descargar los pesos ni perder texto
+00:56 +194: /home/runner/work/LifeQuest/LifeQuest/test/motion096_test.dart: Cambiar de pestaña y volver no repite eventos ni deja iconos de sincronización en la barra
+00:56 +195: /home/runner/work/LifeQuest/LifeQuest/test/motion096_test.dart: Cambiar de pestaña y volver no repite eventos ni deja iconos de sincronización en la barra
+00:56 +196: /home/runner/work/LifeQuest/LifeQuest/test/model_install09_test.dart: IA 44 desde un archivo con GitHub fuera de línea
+00:56 +197: /home/runner/work/LifeQuest/LifeQuest/test/motion096_test.dart: Las tareas opcionales dan XP sin activar la racha
+00:57 +198: /home/runner/work/LifeQuest/LifeQuest/test/motion096_test.dart: Las tareas opcionales dan XP sin activar la racha
+00:57 +199: /home/runner/work/LifeQuest/LifeQuest/test/motion096_test.dart: Las tareas opcionales dan XP sin activar la racha
+00:57 +200: /home/runner/work/LifeQuest/LifeQuest/test/model_install09_test.dart: Solo se pide acceso privado como alternativa y nunca se guarda
+00:57 +201: /home/runner/work/LifeQuest/LifeQuest/test/motion096_test.dart: Una tarea antigua en Agenda da XP sin premiar hoy
+00:57 +202: /home/runner/work/LifeQuest/LifeQuest/test/motion096_test.dart: Una tarea antigua en Agenda da XP sin premiar hoy
+00:57 +203: /home/runner/work/LifeQuest/LifeQuest/test/motion096_test.dart: Una tarea antigua en Agenda da XP sin premiar hoy
+00:57 +204: /home/runner/work/LifeQuest/LifeQuest/test/motion096_test.dart: Una tarea antigua en Agenda da XP sin premiar hoy
+00:57 +205: /home/runner/work/LifeQuest/LifeQuest/test/motion096_test.dart: Una tarea antigua en Agenda da XP sin premiar hoy
+00:57 +206: /home/runner/work/LifeQuest/LifeQuest/test/motion096_test.dart: Una tarea antigua en Agenda da XP sin premiar hoy
+00:57 +207: /home/runner/work/LifeQuest/LifeQuest/test/motion096_test.dart: Una tarea antigua en Agenda da XP sin premiar hoy
+00:57 +208: /home/runner/work/LifeQuest/LifeQuest/test/model_install09_test.dart: Abre sin esperar a GitHub, ofrece la actualización y mantiene el borrador
+00:58 +209: /home/runner/work/LifeQuest/LifeQuest/test/model_install09_test.dart: Abre sin esperar a GitHub, ofrece la actualización y mantiene el borrador
+00:58 +210: /home/runner/work/LifeQuest/LifeQuest/test/motion096_test.dart: Reducir movimiento deja el aviso visible, estático y temporal
+00:58 +211: /home/runner/work/LifeQuest/LifeQuest/test/motion096_test.dart: Reducir movimiento deja el aviso visible, estático y temporal
+00:58 +212: /home/runner/work/LifeQuest/LifeQuest/test/model_install09_test.dart: IA instalada sigue disponible si el catálogo indica offline
+00:58 +213: /home/runner/work/LifeQuest/LifeQuest/test/motion096_test.dart: La llama permanece quieta al montar, ocultar y volver
+00:58 +214: /home/runner/work/LifeQuest/LifeQuest/test/model_install09_test.dart: IA instalada sigue disponible si el catálogo indica same
+00:58 +215: /home/runner/work/LifeQuest/LifeQuest/test/model_install09_test.dart: IA instalada sigue disponible si el catálogo indica same
+00:58 +216: /home/runner/work/LifeQuest/LifeQuest/test/model_install09_test.dart: IA instalada sigue disponible si el catálogo indica older
+00:58 +217: /home/runner/work/LifeQuest/LifeQuest/test/model_install09_test.dart: Interrumpir descarga y ofrecer reanudar sin abrir el motor
+00:58 +218: /home/runner/work/LifeQuest/LifeQuest/test/model_install09_test.dart: Rechazar ZIP ante error de storage y permitir reintento
+00:58 +219: /home/runner/work/LifeQuest/LifeQuest/test/model_install09_test.dart: Rechazar ZIP ante error de integrity y permitir reintento
+00:59 +220: /home/runner/work/LifeQuest/LifeQuest/test/model_install09_test.dart: Importar, abrir chat y quitar los datos del modelo
+00:59 +221: /home/runner/work/LifeQuest/LifeQuest/test/accessibility_test.dart: Las esperas, los errores y los títulos se anuncian
+00:59 +222: /home/runner/work/LifeQuest/LifeQuest/test/accessibility_test.dart: En las pantallas principales todo lo que se pulsa tiene nombre
+00:59 +223: /home/runner/work/LifeQuest/LifeQuest/test/accessibility_test.dart: En las pantallas principales todo lo que se pulsa tiene nombre
+00:59 +224: /home/runner/work/LifeQuest/LifeQuest/test/accessibility_test.dart: En las pantallas principales todo lo que se pulsa tiene nombre
+Pending marks unavailable
+Pending marks unavailable
+01:00 +225: /home/runner/work/LifeQuest/LifeQuest/test/accessibility_test.dart: En las pantallas principales todo lo que se pulsa tiene nombre
+01:00 +226: /home/runner/work/LifeQuest/LifeQuest/test/english_page_test.dart: returns the checked suggestions
+01:00 +227: /home/runner/work/LifeQuest/LifeQuest/test/english_page_test.dart: returns the checked suggestions
+01:01 +228: /home/runner/work/LifeQuest/LifeQuest/test/notes09_test.dart: Conserva notas antiguas y busca por palabra, con y sin tilde
+01:01 +229: /home/runner/work/LifeQuest/LifeQuest/test/notes09_test.dart: Lista sin título, marcar, buscar lo oculto, reabrir y desmarcar
+01:02 +230: /home/runner/work/LifeQuest/LifeQuest/test/notes09_test.dart: Lista sin título, marcar, buscar lo oculto, reabrir y desmarcar
+01:03 +231: /home/runner/work/LifeQuest/LifeQuest/test/notes09_test.dart: Lista sin título, marcar, buscar lo oculto, reabrir y desmarcar
+01:03 +232: /home/runner/work/LifeQuest/LifeQuest/test/notes09_test.dart: Lista sin título, marcar, buscar lo oculto, reabrir y desmarcar
+01:04 +233: /home/runner/work/LifeQuest/LifeQuest/test/schedule_matrix_test.dart: 50 400 frases simples sin red con 1 440 horas y cinco verbos
+01:04 +234: /home/runner/work/LifeQuest/LifeQuest/test/notes09_test.dart: Quitar un elemento de una lista se puede deshacer
+01:05 +235: /home/runner/work/LifeQuest/LifeQuest/test/notes09_test.dart: Quitar un elemento de una lista se puede deshacer
+01:05 +236: /home/runner/work/LifeQuest/LifeQuest/test/notes09_test.dart: Quitar un elemento de una lista se puede deshacer
+01:05 +237: /home/runner/work/LifeQuest/LifeQuest/test/notes09_test.dart: Quitar un elemento de una lista se puede deshacer
+01:05 +238: /home/runner/work/LifeQuest/LifeQuest/test/notes09_test.dart: Quitar un elemento de una lista se puede deshacer
+01:05 +239: /home/runner/work/LifeQuest/LifeQuest/test/notes09_test.dart: Dibujo, deshacer, rehacer y guardar en una nota sin texto
+01:06 +240: /home/runner/work/LifeQuest/LifeQuest/test/expressions42_test.dart: IA 43 · Recordar envía una sola decisión y respeta el perfil
+01:06 +241: /home/runner/work/LifeQuest/LifeQuest/test/expressions42_test.dart: IA 43 · Recordar envía una sola decisión y respeta el perfil
+01:07 +242: /home/runner/work/LifeQuest/LifeQuest/test/expressions42_test.dart: IA 43 · Recordar envía una sola decisión y respeta el perfil
+01:07 +243: /home/runner/work/LifeQuest/LifeQuest/test/expressions42_test.dart: IA 43 · Solo esta vez envía una sola decisión y respeta el perfil
+01:07 +244: /home/runner/work/LifeQuest/LifeQuest/test/expressions42_test.dart: IA 43 · Solo esta vez envía una sola decisión y respeta el perfil
+01:07 +245: /home/runner/work/LifeQuest/LifeQuest/test/expressions42_test.dart: IA 43 · Solo esta vez envía una sola decisión y respeta el perfil
+01:07 +246: /home/runner/work/LifeQuest/LifeQuest/test/expressions42_test.dart: IA 43 · Solo esta vez envía una sola decisión y respeta el perfil
+01:07 +247: /home/runner/work/LifeQuest/LifeQuest/test/expressions42_test.dart: IA 43 · Solo esta vez envía una sola decisión y respeta el perfil
+01:07 +248: /home/runner/work/LifeQuest/LifeQuest/test/expressions42_test.dart: IA 43 · Solo esta vez envía una sola decisión y respeta el perfil
+01:07 +249: /home/runner/work/LifeQuest/LifeQuest/test/expressions42_test.dart: IA 43 · Solo esta vez envía una sola decisión y respeta el perfil
+01:07 +250: /home/runner/work/LifeQuest/LifeQuest/test/challenges_test.dart: Apuntarse, marcar, aceptar y retar a un amigo
+01:08 +251: /home/runner/work/LifeQuest/LifeQuest/test/challenges_test.dart: Apuntarse, marcar, aceptar y retar a un amigo
+01:08 +252: /home/runner/work/LifeQuest/LifeQuest/test/challenges_test.dart: Apuntarse, marcar, aceptar y retar a un amigo
+01:08 +253: /home/runner/work/LifeQuest/LifeQuest/test/challenges_test.dart: Apuntarse, marcar, aceptar y retar a un amigo
+01:08 +254: /home/runner/work/LifeQuest/LifeQuest/test/challenges_test.dart: Apuntarse, marcar, aceptar y retar a un amigo
+01:08 +255: /home/runner/work/LifeQuest/LifeQuest/test/expressions42_test.dart: Incluidas busca por significado, expresión o tema sin modificar el perfil
+01:09 +256: /home/runner/work/LifeQuest/LifeQuest/test/challenges_test.dart: Sin cuenta hay reto semanal desde la pantalla Hoy
+01:09 +257: /home/runner/work/LifeQuest/LifeQuest/test/expressions42_test.dart: Más de tres mil entradas personales, búsqueda, alta, cambio y baja
+01:09 +258: /home/runner/work/LifeQuest/LifeQuest/test/expressions42_test.dart: Más de tres mil entradas personales, búsqueda, alta, cambio y baja
+01:09 +259: /home/runner/work/LifeQuest/LifeQuest/test/expressions42_test.dart: Una respuesta abreviada conserva las expresiones locales
+01:09 +260: All tests passed!
